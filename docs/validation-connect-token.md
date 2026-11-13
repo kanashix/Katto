@@ -23,4 +23,4 @@ Live Pluggy issuance, Pluggy Connect, reconnection/Item ownership, production ho
 
 ## GitHub Actions
 
-The `Connect Token server` workflow installs locked dependencies, runs tests and TypeScript checks, and builds without real Pluggy credentials. Its result will be linked after publishing this change.
+The [Connect Token server run](https://github.com/kanashix/Katto/actions/runs/43529260745) passed for source commit [`7999ca4`](https://github.com/kanashix/Katto/commit/7999ca498fdf00d4ea68d3aa9ebf7e14530cd4b2). It installed locked dependencies, passed the 18 tests and TypeScript checks, and built without real Pluggy credentials.
