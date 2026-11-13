@@ -50,3 +50,11 @@ Para tentar recuperar apenas o AVD, foram desativadas animações e diálogos de
 - Conexão Pluggy real, backend autenticado e importação bancária, ainda fora da entrega funcional desta versão.
 
 O desempenho percebido no AVD TCG não deve ser usado como benchmark do Katto.
+
+## GitHub Actions
+
+A execução [43517785294](https://github.com/kanashix/Katto/actions/runs/43517785294), no commit de código `0d029947f949f3aeb9382d62266f986997993b55`, terminou com **success**. Executou testes, lint e `assembleDebug` em runner Ubuntu com JDK 17; o log de build registra `BUILD SUCCESSFUL in 6m 47s`.
+
+O [artefato katto-debug](https://github.com/kanashix/Katto/actions/runs/43517785294/artifacts/14080529823) contém APK debug e relatórios de testes/lint. Seu acesso depende da autenticação no repositório privado e da retenção de artefatos do GitHub. O checksum acima identifica o APK compilado localmente; builds debug do CI podem usar outra chave de assinatura.
+
+A primeira execução falhou antes de compilar por ausência de `sdkmanager` no runner. O commit `43b0bb5` passou a preparar o SDK explicitamente, conforme o [setup-android](https://github.com/android-actions/setup-android). A nova execução confirmou a correção. Alterações apenas em documentação não disparam novamente o build.
