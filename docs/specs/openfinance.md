@@ -1,12 +1,12 @@
 # Preparação do plugin Open Finance / Pluggy
 
-Status: contrato proposto para integração futura; não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
+Status: endpoint de Connect Token preparado e protegido em `server/`; restante do contrato é integração futura. Não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
 
 ## Stack recomendada do endpoint
 
 Para o backend novo do Katto, recomenda-se **Node.js com TypeScript e o SDK oficial `pluggy-sdk`**. A escolha favorece integração curta e contratos tipados, com exemplo oficial de emissão de token. Não significa que o Android precise abandonar Kotlin. C#/.NET e Java também possuem SDKs oficiais; Python e PHP podem usar a API REST. cURL serve para fazer requisições e diagnosticar o fluxo, não para hospedar um endpoint autenticado. A comparação, as hipóteses e o contrato estão no [ADR 0003](../adr/0003-connect-token-backend.md).
 
-A recomendação é documental nesta versão. Não há backend novo implantado, credenciais provisionadas ou conexão real ativada. O preview interativo usa somente dados locais de demonstração.
+A stack foi adotada no endpoint Next.js preparado. Não há backend implantado, credenciais provisionadas ou conexão real ativada. O preview interativo usa somente dados locais de demonstração.
 
 ## Distinção do serviço
 
@@ -28,6 +28,14 @@ Fluxo proposto:
 6. App aplica importação em transação local e registra origem, ID externo, horário da última sincronização e cursor confirmado.
 
 Somente leitura nesta fase. Não incluir criação de pagamentos, transferências ou alteração de dados bancários.
+
+## Endpoint preparado
+
+`POST /api/connect-token` está implementado em `server/app/api/connect-token/route.ts`. O adaptador de autenticação retorna `null` por padrão, portanto a rota responde 401 até configurar login. O usuário escolheu explicitamente deixar essa integração para depois.
+
+O servidor usa `process.env.CLIENT_ID` e `process.env.CLIENT_SECRET`, configurados manualmente pelo usuário, apenas no módulo `server-only`. O corpo pode ser `{}`; `clientUserId` opcional precisa corresponder à sessão verificada. O SDK recebe `createConnectToken(undefined, { clientUserId: user.id, avoidDuplicates: true })`. A resposta bem-sucedida contém somente `accessToken`, sem cache. Não há suporte a reconexão/`itemId` nesta rota.
+
+A implementação inclui limite por usuário/processo, validação de corpo de até 4 KiB e sanitização de erros. Não foram enviadas chamadas reais à Pluggy. Veja [execução e autenticação](../../server/README.md) e [evidência de validação](../validation-connect-token.md).
 
 ## Contrato proposto entre app e backend
 

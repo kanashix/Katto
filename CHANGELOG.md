@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — servidor Connect Token
+
+- Adicionado `server/app/api/connect-token/route.ts`, com SDK Pluggy fixado e credenciais lidas somente em módulos server-side.
+- Corrigida a chamada para `createConnectToken(undefined, options)` e identidade derivada de sessão verificada.
+- Adaptador de autenticação fechado por padrão (401), a configurar posteriormente conforme escolha do usuário.
+- Validação de entrada/tamanho, rate limit por processo, respostas sem cache e erros sanitizados.
+- Dezoito testes sem credenciais reais, type-check e build Next.js; API não implantada.
+
 ## 0.2.0 — 2026-11-13
 
 ### Alterado

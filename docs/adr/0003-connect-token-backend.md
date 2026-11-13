@@ -1,12 +1,12 @@
 # ADR 0003 — Node.js com TypeScript para emissão de Connect Tokens
 
-- Estado: recomendado para o próximo backend; não implantado.
+- Estado: adotado no backend Next.js preparado em `server/`; autenticação e implantação ainda pendentes.
 - Data da pesquisa: 13/11/2026.
 - Escopo: escolher a tecnologia do endpoint server-side de conexão Pluggy. O Android continua em Kotlin/Compose e o modo local não depende desse servidor.
 
 ## Contexto e decisão
 
-O Katto ainda não tem backend, infraestrutura ou linguagem de servidor estabelecidos. O endpoint inicial faz autenticação, autorização de propriedade e chamadas HTTP ao provedor; não exige processamento numérico pesado. A escolha recomendada é **Node.js com TypeScript**, usando `pluggy-sdk` e um cliente reutilizado por processo.
+Antes desta integração, o Katto não tinha backend, infraestrutura ou linguagem de servidor estabelecidos. O endpoint inicial faz autenticação, autorização de propriedade e chamadas HTTP ao provedor; não exige processamento numérico pesado. A escolha recomendada é **Node.js com TypeScript**, usando `pluggy-sdk` e um cliente reutilizado por processo.
 
 O principal motivo é reduzir código de integração mantido pelo Katto: há SDK oficial tipado e exemplo oficial de endpoint de token nessa stack. A escolha é de adequação ao projeto, não uma medição de que Node.js seja mais rápido ou mais seguro que as alternativas. O código do exemplo oficial não deve ser publicado sem acrescentar autenticação e autorização próprias. [SDK oficial Node](https://github.com/pluggyai/pluggy-node), [quickstart de token](https://github.com/pluggyai/quickstart/tree/master/examples/vercel-node-connect-token).
 
@@ -27,7 +27,7 @@ As avaliações de custo de manutenção e preferência da tabela são inferênc
 
 ## Contrato do endpoint
 
-`POST /v1/openfinance/connect-sessions` exige a sessão autenticada do Katto. O corpo pode conter um `connectionId` local para reconexão; não aceita `clientUserId`, segredo Pluggy, URL de webhook ou callback arbitrários do aplicativo.
+A implementação inicial usa `POST /api/connect-token` e exige uma sessão autenticada do Katto. O adaptador de autenticação retorna `null` até a integração de login, conforme escolha explícita do usuário. Um `clientUserId` opcional no corpo só é aceito se coincidir com a identidade verificada; o valor enviado à Pluggy vem sempre da sessão. Segredos, `itemId`, URLs de webhook e callbacks arbitrários não são aceitos. Reconexão ainda não foi implementada.
 
 O servidor deriva uma referência estável e opaca do usuário autenticado. Em uma atualização, resolve o `itemId` da conexão persistida e verifica que pertence ao mesmo usuário **antes** de pedir o token. `clientUserId` auxilia associação, mas não substitui a autorização do Katto. Nova conexão e atualização precisam de testes de isolamento entre dois usuários.
 
@@ -50,7 +50,7 @@ O exemplo abaixo demonstra a chamada correta do SDK, não um servidor pronto. `r
 ```ts
 import { PluggyClient } from 'pluggy-sdk';
 
-function requiredEnv(name: 'PLUGGY_CLIENT_ID' | 'PLUGGY_CLIENT_SECRET'): string {
+function requiredEnv(name: 'CLIENT_ID' | 'CLIENT_SECRET'): string {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`Configuração ausente: ${name}`);
   return value;
@@ -58,8 +58,8 @@ function requiredEnv(name: 'PLUGGY_CLIENT_ID' | 'PLUGGY_CLIENT_SECRET'): string 
 
 // Instanciar no servidor e falhar na inicialização se as variáveis faltarem.
 const pluggy = new PluggyClient({
-  clientId: requiredEnv('PLUGGY_CLIENT_ID'),
-  clientSecret: requiredEnv('PLUGGY_CLIENT_SECRET'),
+  clientId: requiredEnv('CLIENT_ID'),
+  clientSecret: requiredEnv('CLIENT_SECRET'),
 });
 
 async function createConnectSession(request: ValidatedRequest) {
@@ -91,3 +91,9 @@ Não adotar a menor versão de Node mencionada em um README histórico sem confe
 - Segredos e tokens ausentes de APK, bundle do preview, banco, backup e logs.
 
 O preview visual não cria Connect Tokens e não faz chamadas bancárias. Escolher a stack não equivale a implantar ou contratar o serviço.
+
+## Implementação preparada
+
+A [rota Next.js](../../server/app/api/connect-token/route.ts) usa um singleton lazy protegido por `server-only`. O usuário deve preencher o ambiente do servidor manualmente; nenhum segredo real foi lido ou alterado durante a implementação. A rota permanece fechada até a configuração de login. Para sessões com cookies, a integração deve incluir proteção CSRF/SameSite ou validação de origem; aceitar JSON não substitui essa proteção.
+
+Foram adicionados 18 testes de fronteiras e verificadas tipagem, build e resposta HTTP 401 sem cache. O limitador atual é por processo; produção com múltiplas instâncias exige armazenamento compartilhado. A [documentação do serviço](../../server/README.md) registra execução, contrato e limites.

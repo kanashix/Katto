@@ -16,7 +16,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem
 | Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
-| Open Finance | Interface de plugin e especificação de backend Pluggy; conexão bancária desativada e identificada na interface. |
+| Open Finance | Interface de plugin, endpoint Next.js protegido e especificação Pluggy; autenticação e conexão bancária real ainda não ativadas. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
@@ -25,6 +25,12 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 Abra [preview/index.html](preview/index.html) no navegador, sem instalar dependências. Os dados são fictícios, identificados como demonstração. É possível navegar, editar categorias, reordenar os blocos do resumo, selecionar cores de cartões, explorar os gráficos e alternar o tema. As escolhas do preview ficam no navegador e não alteram o banco do Android.
 
 A revisão deixou de usar Figma a pedido do usuário. O [relatório de design](docs/design/review-v2.md) registra como os anexos e as bibliotecas influenciaram a implementação. A [validação 0.2](docs/validation-v2.md) separa testes Android da inspeção do preview.
+
+## Servidor de Connect Tokens
+
+O diretório [server/](server/README.md) contém o endpoint Next.js `POST /api/connect-token`, com `pluggy-sdk` e credenciais exclusivamente server-side. Por escolha do usuário, o adaptador de login fica para uma etapa posterior: a rota retorna **401** até uma sessão real ser integrada. Informar credenciais Pluggy, sozinho, não remove essa proteção.
+
+Configure você mesmo `CLIENT_ID` e `CLIENT_SECRET` no ambiente do servidor ou em `server/.env.local` ignorado pelo Git. Não envie esses valores no chat, APK, preview ou variáveis `NEXT_PUBLIC_*`. O backend tem instalação e validação próprias; não foi implantado e não altera os dados locais do Android. Veja a [validação do endpoint](docs/validation-connect-token.md).
 
 ## Executar e compilar
 
