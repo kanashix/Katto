@@ -18,7 +18,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
 | Open Finance | Interface de plugin e especificação de backend Pluggy; conexão bancária desativada e identificada na interface. |
 
-O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do Figma são demonstração e não são carregados no aplicativo.
+O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
 ## Preview interativo
 

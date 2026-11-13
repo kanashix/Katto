@@ -26,7 +26,7 @@ Todos os valores persistidos usam centavos inteiros, moeda BRL explícita e limi
 
 Quatro destinos principais: Resumo, Extrato, Agenda e Planejar. Planejar reúne Cartões, Recorrências, Assinaturas, Cofrinhos, Investimentos, Categorias, Backup e Conexões. Uma ação de lançamento fica disponível nos destinos financeiros. Evitar colocar onze módulos na navegação inferior.
 
-A primeira abertura começa com base vazia. A proposta Figma usa demonstração identificada; seus dados não são patrimônio real. Exclusão de dados e restauração de backup exigem confirmação contextual com consequência concreta.
+A primeira abertura começa com base vazia. O preview local usa demonstração identificada; seus dados não são patrimônio real. Exclusão de dados e restauração de backup exigem confirmação contextual com consequência concreta.
 
 ## Limite da primeira versão e evolução proposta
 
@@ -123,3 +123,9 @@ Preparação inicial por interface e contrato; conexão real depende de backend 
 6. Restaurar arquivo inválido: base original, preferências e lembretes continuam coerentes.
 7. Negar notificações: calendário continua utilizável, status da permissão é verdadeiro.
 8. Sincronizar duas vezes a mesma transação externa: apenas um registro local, mantendo correção manual de categoria conforme política definida.
+
+## Revisão implementada na versão 0.2
+
+O resumo permite reordenar e ocultar blocos, mantendo saldo e previsão disponíveis. Categorias ganharam ícones e grupos; cartões têm escolha de cor; os gráficos incluem evolução acumulada, barras do período e anel com legenda selecionável. A personalização está no SQLite e no backup 2, com migração do banco 1 e importação de backups anteriores.
+
+O preview substitui o fluxo Figma nesta revisão e usa cenários fictícios independentes de outubro a dezembro de 2026. Não cria tokens nem altera o banco Android. A decisão para o futuro servidor de Connect Tokens é Node.js com TypeScript, documentada no ADR 0003; o plugin bancário segue inativo.

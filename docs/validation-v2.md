@@ -53,4 +53,6 @@ A recomendação de Node.js/TypeScript foi baseada nas fontes oficiais registrad
 
 ## GitHub Actions
 
-O resultado remoto desta revisão será vinculado após a publicação do código. O resultado local acima já foi concluído; não confundir com o CI aprovado da versão anterior.
+A execução [43525953947](https://github.com/kanashix/Katto/actions/runs/43525953947), no commit de código `21cd76ad24f34c964f1ad9d653896fd6dc605793`, terminou com **success**. Os passos de testes, lint, build e upload passaram no runner com Java 17; o log registra `BUILD SUCCESSFUL in 2m 20s`, com 53 tarefas executadas.
+
+O [artefato katto-debug](https://github.com/kanashix/Katto/actions/runs/43525953947/artifacts/14085291360) contém APK e relatórios. A autenticação no repositório privado e a retenção do GitHub se aplicam. O checksum deste documento corresponde ao APK local; a assinatura debug do CI pode ser diferente. As alterações posteriores de README/spec/relatório não modificam o código validado.
