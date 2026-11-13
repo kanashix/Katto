@@ -21,8 +21,35 @@ fun amountOf(text: String): Long {
     }
 }
 fun hexColor(value: String): Color = runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(Color(0xFF607D6A))
-@Composable fun KattoTheme(content: @Composable () -> Unit) {
-    val light = lightColorScheme(primary=Color(0xFF275C45), onPrimary=Color.White, primaryContainer=Color(0xFFDCEBDC), onPrimaryContainer=Color(0xFF123723), secondary=Color(0xFF79533E), secondaryContainer=Color(0xFFF9DCCB), onSecondaryContainer=Color(0xFF382617), background=Color(0xFFF8F8F4), onBackground=Color(0xFF202B24), surface=Color(0xFFF8F8F4), onSurface=Color(0xFF202B24), surfaceVariant=Color(0xFFE4E8DF), onSurfaceVariant=Color(0xFF48554B), outline=Color(0xFF737E74), surfaceContainer=Color(0xFFF0F1EA), surfaceContainerLow=Color(0xFFF3F4EF), surfaceContainerHigh=Color(0xFFE9ECE3), surfaceContainerHighest=Color(0xFFE4E8DF), error=Color(0xFFA92F2B))
-    val dark = darkColorScheme(primary=Color(0xFFA8D5B7), onPrimary=Color(0xFF0F3824), primaryContainer=Color(0xFF274C35), onPrimaryContainer=Color(0xFFDCEBDC), secondary=Color(0xFFECA98B), secondaryContainer=Color(0xFF503A2D), onSecondaryContainer=Color(0xFFFFDBC7), background=Color(0xFF141C17), surface=Color(0xFF141C17), onBackground=Color(0xFFE1E9DF), onSurface=Color(0xFFE1E9DF), surfaceVariant=Color(0xFF28352C), onSurfaceVariant=Color(0xFFBFCABE), outline=Color(0xFF899789), surfaceContainer=Color(0xFF1C2820), surfaceContainerLow=Color(0xFF19231D), surfaceContainerHigh=Color(0xFF243128), surfaceContainerHighest=Color(0xFF2D3A31), error=Color(0xFFFFB4AB))
-    MaterialTheme(colorScheme=if(isSystemInDarkTheme()) dark else light, content=content)
+@Composable
+fun KattoTheme(content: @Composable () -> Unit) {
+    val light = lightColorScheme(
+        primary = Color(0xFF235A43), onPrimary = Color.White,
+        primaryContainer = Color(0xFFDDEDE3), onPrimaryContainer = Color(0xFF173D2C),
+        secondary = Color(0xFF705A91), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFEAE4F4), onSecondaryContainer = Color(0xFF382A4F),
+        tertiary = Color(0xFF865342), tertiaryContainer = Color(0xFFF5DFD2),
+        background = Color(0xFFF5F6F3), onBackground = Color(0xFF1D2923),
+        surface = Color(0xFFF5F6F3), onSurface = Color(0xFF1D2923),
+        surfaceVariant = Color(0xFFE6EAE4), onSurfaceVariant = Color(0xFF536158),
+        outline = Color(0xFF748178), outlineVariant = Color(0xFFDCE3DB),
+        surfaceContainer = Color(0xFFEDF1EB), surfaceContainerLow = Color.White,
+        surfaceContainerHigh = Color(0xFFE7EDE5), surfaceContainerHighest = Color(0xFFE0E8DE),
+        error = Color(0xFFA92F2B),
+    )
+    val dark = darkColorScheme(
+        primary = Color(0xFFA8D5B7), onPrimary = Color(0xFF133B28),
+        primaryContainer = Color(0xFF274D39), onPrimaryContainer = Color(0xFFDDEDE3),
+        secondary = Color(0xFFD0BDEB), onSecondary = Color(0xFF392951),
+        secondaryContainer = Color(0xFF49385F), onSecondaryContainer = Color(0xFFEAE4F4),
+        tertiary = Color(0xFFE9B99E), tertiaryContainer = Color(0xFF624534),
+        background = Color(0xFF141C17), onBackground = Color(0xFFE2EAE1),
+        surface = Color(0xFF141C17), onSurface = Color(0xFFE2EAE1),
+        surfaceVariant = Color(0xFF2A382F), onSurfaceVariant = Color(0xFFC1CCC1),
+        outline = Color(0xFF8A998B), outlineVariant = Color(0xFF3B4B3F),
+        surfaceContainer = Color(0xFF1E2B22), surfaceContainerLow = Color(0xFF1A261E),
+        surfaceContainerHigh = Color(0xFF27362B), surfaceContainerHighest = Color(0xFF304133),
+        error = Color(0xFFFFB4AB),
+    )
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, content = content)
 }

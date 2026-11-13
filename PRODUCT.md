@@ -19,7 +19,7 @@ Sem anúncios. Escala de espaçamento 4/8/16/24/32/48/64 dp. Dados reais apenas 
 Hipótese desta versão: uso pessoal no Brasil, valores em reais, organização manual em um aparelho. Uso familiar, múltiplas moedas e sincronização entre dispositivos são decisões abertas.
 
 ## Evidence on Hand
-Requisitos e referências fornecidos pelo usuário. O repositório remoto tinha apenas README inicial. Não havia aplicativo executável a auditar. As telas do Figma usam exemplos identificados como demonstração.
+Requisitos e referências fornecidos pelo usuário. O repositório remoto tinha apenas README inicial. Não havia aplicativo executável a auditar. O preview usa exemplos identificados como demonstração. O usuário substituiu o fluxo Figma por preview local na revisão 0.2.
 
 ## Product Principles
 - Explicar saldo realizado, compromissos e projeção separadamente.

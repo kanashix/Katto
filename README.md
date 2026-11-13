@@ -1,24 +1,30 @@
 # Katto
 
-Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Versão inicial **0.1.0** criada a partir dos requisitos de 13/11/2026.
+Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Versão inicial **0.2.0** criada a partir dos requisitos de 13/11/2026.
 
 ## O que esta versão faz
 
 | Módulo | Comportamento implementado |
 | --- | --- |
-| Resumo | Saldo realizado hoje, saldo projetado até o fim do mês selecionado, receitas/despesas e gráfico de barras por categoria. |
+| Resumo | Saldo realizado hoje, saldo projetado, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
 | Extrato | Cadastro, busca, filtros, edição e exclusão de receitas/despesas de caixa; confirmação de pagamento/recebimento. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
-| Cartões | Cadastro de limite/fechamento/vencimento; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
+| Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
 | Recorrências | Receitas/despesas mensais e assinaturas; geração idempotente ao abrir o mês; encerramento de novas gerações preservando histórico. |
-| Categorias | Criar, renomear, escolher cor e reordenar; identificadores estáveis preservam o histórico. |
+| Categorias | Criar, renomear, escolher ícone/cor/grupo e reordenar; identificadores estáveis preservam o histórico. |
 | Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
 | Open Finance | Interface de plugin e especificação de backend Pluggy; conexão bancária desativada e identificada na interface. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do Figma são demonstração e não são carregados no aplicativo.
+
+## Preview interativo
+
+Abra [preview/index.html](preview/index.html) no navegador, sem instalar dependências. Os dados são fictícios, identificados como demonstração. É possível navegar, editar categorias, reordenar os blocos do resumo, selecionar cores de cartões, explorar os gráficos e alternar o tema. As escolhas do preview ficam no navegador e não alteram o banco do Android.
+
+A revisão deixou de usar Figma a pedido do usuário. O [relatório de design](docs/design/review-v2.md) registra como os anexos e as bibliotecas influenciaram a implementação. A [validação 0.2](docs/validation-v2.md) separa testes Android da inspeção do preview.
 
 ## Executar e compilar
 
@@ -38,7 +44,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 ## Dados e decisões
 
 - Kotlin, Compose e componentes Material 3 mantêm navegação, teclado, acessibilidade e tema coerentes com Android.
-- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema do banco e do backup começam na versão 1; alterações futuras exigem migração explícita.
+- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema do banco e do backup estão na versão 2; a migração preserva o banco anterior e a importação continua aceitando backups da versão 1.
 - Dinheiro é `Long` em centavos, BRL. A divisão de parcelas distribui o resto de forma determinística, sem ponto flutuante.
 - `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. Fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.
@@ -51,7 +57,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 
 Os dados ficam na área privada do aplicativo; não há telemetria nem upload automático. O banco não usa criptografia adicional à proteção do sistema Android. Auto Backup do Android está desativado para evitar cópia silenciosa de dados financeiros.
 
-O arquivo JSON exportado **não é criptografado**. Use um destino privado. A restauração substitui o banco apenas após validação integral e confirmação; salve um backup atual antes. A seleção aceita até 10 MB pela interface. Não há recuperação após desinstalação sem backup exportado. Exportação não inclui a preferência de notificações do Android.
+O arquivo JSON exportado **não é criptografado**. Use um destino privado. A restauração substitui o banco apenas após validação integral e confirmação; salve um backup atual antes. A seleção aceita até 10 MB pela interface. Não há recuperação após desinstalação sem backup exportado. Exportação inclui a personalização do resumo, ícones/grupos das categorias e cores dos cartões. Não inclui a preferência de notificações do Android.
 
 Avisos dependem da permissão, canal de notificações, bateria e agendador do sistema; não há garantia de horário exato. Não mostramos nomes de contas ou valores na notificação bloqueada.
 
@@ -63,8 +69,12 @@ Avisos dependem da permissão, canal de notificações, bateria e agendador do s
 - [ADRs](docs/adr/)
 - [Padrões de implementação](docs/standards.md)
 - [Sistema visual](DESIGN.md)
-- [Figma e evidências do design](docs/design/figma.md)
-- [Validação e limites observados](docs/validation.md)
+- [Revisão visual e referências](docs/design/review-v2.md)
+- [Decisão de backend Pluggy](docs/adr/0003-connect-token-backend.md)
+- [Preview interativo](preview/index.html)
+- [Figma anterior, somente histórico](docs/design/figma.md)
+- [Validação atual e limites observados](docs/validation-v2.md)
+- [Validação histórica 0.1](docs/validation.md)
 - [Changelog](CHANGELOG.md)
 
 O diretório `app/src/main/java/dev/katto/app` separa domínio (`Finance`), persistência (`FinanceStore`), lembretes, contrato de plugin, tema e telas. As especificações incluem propostas para próximas versões; a tabela acima e o relatório de validação indicam o que foi efetivamente entregue.

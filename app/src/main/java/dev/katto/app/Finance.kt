@@ -24,8 +24,61 @@ data class Entry(
     val settledOn: String = "",
 )
 
-data class Category(val id: String = identifier(), val name: String, val color: String = "#447A65", val position: Int = 0)
-data class Card(val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int)
+data class Category(
+    val id: String = identifier(), val name: String, val color: String = "#447A65", val position: Int = 0,
+    val icon: String = CategoryStyles.defaultIcon(id), val group: String = CategoryStyles.defaultGroup(id),
+)
+data class Card(
+    val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int,
+    val color: String = "#235A43",
+)
+
+object CategoryStyles {
+    val icons: Set<String> = setOf("shopping-cart", "home", "bus", "health", "gamepad", "shopping-bag", "restaurant", "repeat", "banknote", "plane", "school", "pets", "coffee", "category")
+    val groups: Set<String> = setOf("everyday", "lifestyle", "income")
+    fun defaultIcon(id: String): String = when (id) {
+        "food" -> "shopping-cart"
+        "home" -> "home"
+        "transport" -> "bus"
+        "health" -> "health"
+        "leisure" -> "gamepad"
+        "subscriptions" -> "repeat"
+        "income" -> "banknote"
+        else -> "category"
+    }
+    fun defaultGroup(id: String): String = when (id) {
+        "income" -> "income"
+        "leisure", "subscriptions" -> "lifestyle"
+        else -> "everyday"
+    }
+}
+
+data class DashboardLayout(
+    val order: List<String> = DEFAULT,
+    val hidden: Set<String> = emptySet(),
+) {
+    fun validate() {
+        require(order.size == DEFAULT.size && order.toSet() == DEFAULT.toSet()) { "A ordem do resumo deve conter cada bloco exatamente uma vez." }
+        require(hidden.all { it in DEFAULT }) { "Bloco oculto do resumo desconhecido." }
+    }
+    fun moved(widget: String, delta: Int): DashboardLayout {
+        validate()
+        val from = order.indexOf(widget)
+        require(from >= 0) { "Bloco do resumo desconhecido." }
+        val next = order.toMutableList()
+        val item = next.removeAt(from)
+        next.add((from + delta.coerceIn(-1, 1)).coerceIn(0, order.lastIndex), item)
+        return copy(order = next)
+    }
+    fun toggled(widget: String): DashboardLayout {
+        validate()
+        require(widget in DEFAULT) { "Bloco do resumo desconhecido." }
+        return copy(hidden = if (widget in hidden) hidden - widget else hidden + widget)
+    }
+    companion object {
+        val DEFAULT: List<String> = listOf("evolution", "accounts", "upcoming", "categories")
+    }
+}
 data class Recurring(
     val id: String = identifier(), val title: String, val amount: Long, val kind: String,
     val category: String, val day: Int, val subscription: Boolean = false,
@@ -37,6 +90,7 @@ data class Snapshot(
     val entries: List<Entry> = emptyList(), val categories: List<Category> = emptyList(),
     val cards: List<Card> = emptyList(), val recurring: List<Recurring> = emptyList(),
     val goals: List<Goal> = emptyList(), val investments: List<Investment> = emptyList(),
+    val dashboard: DashboardLayout = DashboardLayout(),
 )
 
 /** Valores em centavos de BRL. Nenhuma função depende de saldo ou cotação remotos. */
@@ -63,11 +117,14 @@ object Finance {
         text(c.id); text(c.name)
         require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor inválida." }
         require(c.position in 0..100_000) { "Posição inválida." }
+        require(c.icon in CategoryStyles.icons) { "Ícone de categoria inválido." }
+        require(c.group in CategoryStyles.groups) { "Grupo de categoria inválido." }
     }
     fun validate(c: Card) {
         text(c.id); text(c.name)
         require(c.limit in 1..MAX_AMOUNT) { "Limite inválido." }
         require(c.closingDay in 1..31 && c.dueDay in 1..31) { "Dia deve estar entre 1 e 31." }
+        require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor do cartão inválida." }
     }
     fun validate(r: Recurring) {
         text(r.id); text(r.title); text(r.category)

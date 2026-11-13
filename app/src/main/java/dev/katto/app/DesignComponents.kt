@@ -1,0 +1,227 @@
+package dev.katto.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+
+val categoryIconChoices = listOf(
+    "shopping-cart" to "Mercado", "home" to "Casa", "bus" to "Transporte",
+    "health" to "Saúde", "gamepad" to "Lazer", "shopping-bag" to "Compras",
+    "restaurant" to "Restaurantes", "repeat" to "Assinaturas", "banknote" to "Receitas",
+    "plane" to "Viagens", "school" to "Estudos", "pets" to "Pets",
+    "coffee" to "Café", "category" to "Outros",
+)
+val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
+val cardColorChoices = listOf(
+    "#235A43" to "Floresta", "#315DE2" to "Azul", "#252832" to "Grafite",
+    "#8063BF" to "Lavanda", "#F0C8A2" to "Areia", "#A8405A" to "Cereja",
+)
+
+fun categoryIcon(name: String): ImageVector = when (name) {
+    "shopping-cart", "food" -> Icons.Outlined.ShoppingCart
+    "home" -> Icons.Outlined.Home
+    "bus", "transport" -> Icons.Outlined.DirectionsBus
+    "health" -> Icons.Outlined.HealthAndSafety
+    "gamepad", "leisure" -> Icons.Outlined.SportsEsports
+    "shopping-bag" -> Icons.Outlined.ShoppingBag
+    "restaurant" -> Icons.Outlined.Restaurant
+    "repeat", "subscriptions" -> Icons.Outlined.Subscriptions
+    "banknote", "income" -> Icons.Outlined.Payments
+    "plane" -> Icons.Outlined.Flight
+    "school" -> Icons.Outlined.School
+    "pets" -> Icons.Outlined.Pets
+    "coffee" -> Icons.Outlined.Coffee
+    else -> Icons.Outlined.Category
+}
+
+@Composable
+fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
+    val color = hexColor(category?.color ?: "#64786B")
+    Surface(color = color.copy(alpha = 0.15f), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null, tint = color)
+        }
+    }
+}
+
+@Composable
+fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md), content = content)
+    }
+}
+
+@Composable
+fun CardVisual(name: String, color: String, amount: Long?, detail: String, modifier: Modifier = Modifier) {
+    val background = hexColor(color)
+    val foreground = if (background.luminance() > 0.179f) Color.Black else Color.White
+    Surface(modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Icon(Icons.Outlined.CreditCard, null)
+                    Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, false))
+                }
+                Icon(Icons.Outlined.Contactless, null)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(if (amount == null) "Seu cartão no Katto" else "Fatura do mês", style = MaterialTheme.typography.bodyMedium, color = foreground)
+                Text(amount?.let(::money) ?: "Personalize do seu jeito", style = if (amount == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+            }
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = foreground)
+        }
+    }
+}
+
+@Composable
+fun CumulativeSpending(s: Snapshot, month: YearMonth) {
+    val expenses = s.entries.filter { it.kind == "expense" && inMonth(it, month) }
+    val daily = (1..month.lengthOfMonth()).map { day -> expenses.filter { LocalDate.parse(it.date).dayOfMonth <= day }.sumOf { it.amount } }
+    val total = daily.lastOrNull() ?: 0L
+    val primary = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        Text("Gastos no mês", style = MaterialTheme.typography.titleMedium)
+        Text(money(total), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+        Text("Despesas cadastradas, previstas e realizadas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Canvas(Modifier.fillMaxWidth().height(136.dp).semantics { contentDescription = "Evolução acumulada de despesas em ${month.monthValue}/${month.year}: ${money(total)}. O detalhe por categoria aparece abaixo." }) {
+            val floor = size.height - 2.dp.toPx()
+            val ceiling = 8.dp.toPx()
+            listOf(0f, 0.5f, 1f).forEach { fraction ->
+                val y = ceiling + (floor - ceiling) * fraction
+                drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            if (total > 0) {
+                val line = Path()
+                val fill = Path().apply { moveTo(0f, floor) }
+                daily.forEachIndexed { index, value ->
+                    val x = size.width * index / (daily.size - 1).coerceAtLeast(1)
+                    val y = floor - (floor - ceiling) * (value.toDouble() / total).toFloat()
+                    if (index == 0) line.moveTo(x, y) else line.lineTo(x, y)
+                    fill.lineTo(x, y)
+                }
+                fill.lineTo(size.width, floor)
+                fill.close()
+                drawPath(fill, primary.copy(alpha = 0.11f))
+                drawPath(line, primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Dia 1", style = MaterialTheme.typography.labelSmall)
+            Text("Dia 15", style = MaterialTheme.typography.labelSmall)
+            Text("Dia ${month.lengthOfMonth()}", style = MaterialTheme.typography.labelSmall)
+        }
+        if (total == 0L) Text("O gráfico começa quando você cadastrar uma despesa.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
+    val rows = s.entries.filter { inMonth(it, month) }
+    val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount }, Finance.projected(s.entries, month.atEndOfMonth()))
+    val labels = listOf("Receitas", "Despesas", "Previsto")
+    val colors = listOf(MaterialTheme.colorScheme.primary, Color(0xFFBC646B), Color(0xFF8C77B9))
+    val max = values.maxOf { abs(it) }.coerceAtLeast(1L)
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        Text("Entradas, gastos e previsão", style = MaterialTheme.typography.titleMedium)
+        Text("Valores em reais", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = labels.zip(values).joinToString { (label, value) -> "$label: ${money(value)}" } }) {
+            val hasNegative = values.any { it < 0 }
+            val baseline = if (hasNegative) size.height / 2 else size.height
+            val availableHeight = if (hasNegative) size.height / 2 else size.height
+            drawLine(grid, Offset(0f, baseline), Offset(size.width, baseline), 1.dp.toPx())
+            values.forEachIndexed { index, value ->
+                val width = size.width / 7f
+                val height = (abs(value).toDouble() / max).toFloat() * (availableHeight - 8.dp.toPx())
+                val x = size.width * (index + 0.5f) / 3f - width / 2f
+                drawRoundRect(colors[index], Offset(x, if (value < 0) baseline else baseline - height), Size(width, height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            values.forEachIndexed { index, value -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(money(value), style = MaterialTheme.typography.labelLarge)
+                Text(labels[index], style = MaterialTheme.typography.bodySmall)
+            } }
+        }
+    }
+}
+
+fun dashboardWidgetName(id: String) = when (id) {
+    "evolution" -> "Evolução dos gastos"
+    "accounts" -> "Seu dinheiro"
+    "upcoming" -> "Próximos compromissos"
+    "categories" -> "Gastos por categoria"
+    else -> id
+}
+
+@Composable
+fun DragHandle(label: String, onMove: (Int) -> Unit) {
+    val density = LocalDensity.current
+    val threshold = with(density) { 48.dp.toPx() }
+    var movement by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier.size(Space.xxl).semantics { contentDescription = "Segure e arraste para mover $label. As setas também alteram a ordem." }
+            .pointerInput(label, threshold) {
+                detectDragGesturesAfterLongPress(onDragStart = { movement = 0f }, onDragCancel = { movement = 0f }, onDragEnd = { movement = 0f }) { change, amount ->
+                    change.consume()
+                    movement += amount.y
+                    if (abs(movement) >= threshold) { onMove(if (movement > 0) 1 else -1); movement = 0f }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Outlined.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, Int) -> Unit, onToggle: (String) -> Unit, onClose: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Space.lg).padding(bottom = Space.huge), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+        Text("Seu resumo, do seu jeito", style = MaterialTheme.typography.headlineSmall)
+        Text("Escolha o que aparece e altere a ordem. O saldo continua sempre visível.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        order.forEachIndexed { index, id ->
+            KattoPanel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(id !in hidden, { onToggle(id) })
+                    Text(dashboardWidgetName(id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(Icons.Outlined.ArrowUpward, null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(Icons.Outlined.ArrowDownward, null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                }
+            }
+        }
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
+    }
+    }
+}

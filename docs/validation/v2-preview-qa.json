@@ -1,0 +1,43 @@
+{
+  "checks": [
+    "file:// abre sem dependências de rede",
+    "categoria editada preserva ID e persiste após recarregar",
+    "Escape fecha editor e devolve foco",
+    "ordem e visibilidade do resumo persistem",
+    "alça permite arrastar blocos com Pointer Events",
+    "modelo e nome do cartão são salvos",
+    "seleção de categoria atualiza o centro do gráfico",
+    "mudar mês atualiza os valores do cenário",
+    "busca filtra o extrato",
+    "previsão negativa fica abaixo do eixo zero",
+    "tema escuro aplicado",
+    "ocultar valores inclui descrição acessível do gráfico",
+    "sete telas sem overflow horizontal em 320,390,768,1440px",
+    "nenhum erro JavaScript ou chamada de rede"
+  ],
+  "errors": [],
+  "network": [],
+  "viewports": [
+    {
+      "width": 320,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "pages": 7,
+      "overflow": false
+    }
+  ],
+  "status": "passed"
+}

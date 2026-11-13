@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(page in listOf("Resumo","Extrato","Agenda","Cartões")) MonthSelector(month, { month=month.minusMonths(1) }, { month=month.plusMonths(1) })
             when(page) {
-                "Resumo" -> Overview(s,month,{page=it},{dialog="entry"})
+                "Resumo" -> Overview(s,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
                 "Extrato" -> Ledger(s,month) { selectedEntry=it; dialog="detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner(s) { page=it }
@@ -127,17 +127,24 @@ class MainActivity : ComponentActivity() {
     }
     snapshot?.let { s ->
         when(dialog) {
+            "dashboard" -> DashboardEditor(
+                order=s.dashboard.order,
+                hidden=s.dashboard.hidden,
+                onMove={ id,direction -> mutate { val current=store.read().dashboard;store.saveDashboardLayout(current.moved(id,direction)) } },
+                onToggle={ id -> mutate { val current=store.read().dashboard;store.saveDashboardLayout(current.toggled(id)) } },
+                onClose={dialog=""}
+            )
             "entry", "purchase" -> EntryForm(s,if(dialog=="purchase") selectedCard else null,{dialog=""}) {title,amount,kind,date,category,paid,card,count ->
                 mutate { if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) };dialog=""
             }
-            "card" -> CardForm({dialog=""}) { name,limit,closing,due -> mutate {store.saveCard(Card(name=name,limit=limit,closingDay=closing,dueDay=due))};dialog="" }
+            "card" -> CardForm({dialog=""}) { name,limit,closing,due,color -> mutate {store.saveCard(Card(name=name,limit=limit,closingDay=closing,dueDay=due,color=color))};dialog="" }
             "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day ->
                 val subscription=dialog=="subscription"; mutate{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription));store.generateMonth(month)};dialog=""
             }
             "goal" -> GoalForm({dialog=""}) {name,target->mutate{store.saveGoal(Goal(name=name,target=target,saved=0))};dialog=""}
             "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> mutate{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)};dialog="" } }
             "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> mutate{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))};dialog=""}
-            "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color->mutate{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size))};dialog=""}
+            "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->mutate{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))};dialog=""}
             "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={mutate{store.saveEntry(entry.copy(paid=!entry.paid))};dialog=""},onDelete={mutate{store.deleteEntry(entry.id)};dialog=""},onUpdate={updated->mutate{store.saveEntry(updated)};dialog=""}) }
         }
     }

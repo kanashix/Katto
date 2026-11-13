@@ -2,6 +2,12 @@
 
 Status: contrato proposto para integração futura; não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
 
+## Stack recomendada do endpoint
+
+Para o backend novo do Katto, recomenda-se **Node.js com TypeScript e o SDK oficial `pluggy-sdk`**. A escolha favorece integração curta e contratos tipados, com exemplo oficial de emissão de token. Não significa que o Android precise abandonar Kotlin. C#/.NET e Java também possuem SDKs oficiais; Python e PHP podem usar a API REST. cURL serve para fazer requisições e diagnosticar o fluxo, não para hospedar um endpoint autenticado. A comparação, as hipóteses e o contrato estão no [ADR 0003](../adr/0003-connect-token-backend.md).
+
+A recomendação é documental nesta versão. Não há backend novo implantado, credenciais provisionadas ou conexão real ativada. O preview interativo usa somente dados locais de demonstração.
+
 ## Distinção do serviço
 
 [Meu Pluggy](https://meu.pluggy.ai/) é apresentado pela Pluggy como carteira de dados para Open Finance do consumidor. O link não fornece, sozinho, uma API autenticada para o Katto. A integração de aplicativo deve seguir a [documentação oficial Pluggy](https://docs.pluggy.ai/en/docs/authentication) e usar o Connect Widget para consentimento e autenticação.
@@ -9,6 +15,8 @@ Status: contrato proposto para integração futura; não é backend implantado n
 ## Fronteira de confiança
 
 A API Key da Pluggy é de acesso amplo e pertence ao servidor. `CLIENT_ID`, `CLIENT_SECRET` e API Keys nunca vão no APK, no banco local, em backups, em campos de configuração da UI, em logs nem no Git. O app recebe somente uma sessão própria e um Connect Token com escopo restrito. A documentação consultada informa validade de 30 minutos para Connect Token e recomenda um por nova conexão/atualização; tratar esses limites como contrato do provedor sujeito a revisão.
+
+A API Key expira em duas horas e deve ser reutilizada até sua renovação no backend; não chamar `/auth` para cada requisição do aplicativo. Reutilizar a instância do SDK é a linha de base de cache por processo; testar renovação concorrente e coordenar instâncias quando necessário. Configurar limite próprio por usuário/IP no endpoint Katto e respeitar `429` do fornecedor. Esses controles são requisitos do futuro backend, não funcionalidades já ativas. [Autenticação](https://docs.pluggy.ai/en/reference/authentication), [limites](https://docs.pluggy.ai/en/reference/rate-limits).
 
 Fluxo proposto:
 
@@ -36,6 +44,8 @@ Os caminhos abaixo são do Katto e não reproduzem endpoints da Pluggy. Precisam
 | `DELETE /v1/openfinance/connections/{id}` | confirmação de revogação/remoção | Distinguir revogar no provedor e apagar cópia local; preservar/excluir histórico conforme escolha. |
 
 DTO de transação normalizada deve carregar `provider`, `connectionId`, `accountId`, `externalId`, `amountMinor`, `currency`, `occurredOn`, `description`, `status`, `updatedAt` e relação com fatura quando disponível. Não usar `Double` para centavos. Preservar metadados externos separadamente de campos ajustados pelo usuário.
+
+Na criação da sessão, o servidor deriva `options.clientUserId` da identidade autenticada. Em reconexões, recebe no máximo um `connectionId` local, resolve o `itemId` e verifica propriedade antes de emitir o token. Não repassar `options`, `clientUserId`, webhook ou callback arbitrários do cliente. A resposta de token recebe `Cache-Control: no-store`. O SDK atual usa `createConnectToken(itemId?, options?)`; verificar assinatura e requisitos `engines` da versão fixada no lockfile ao implementar. [SDK Node](https://github.com/pluggyai/pluggy-node/blob/master/src/client.ts).
 
 ## Estados e tratamento de erro
 
@@ -71,3 +81,7 @@ Webhooks HTTPS são recebidos pelo backend, não pelo Android. Aplicar a verific
 - [Connect Widget: plataformas e callbacks](https://v2.docs.pluggy.ai/en/docs/connect-widget/introduction)
 - [Referência de API e sandbox](https://docs.pluggy.ai/en/reference)
 - [Webhooks e eventos de dados](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref)
+- [SDKs server-side oficiais](https://docs.pluggy.ai/en/reference/server-sdks)
+- [SDK oficial Node.js/TypeScript](https://github.com/pluggyai/pluggy-node)
+- [Exemplo oficial de endpoint de Connect Token](https://github.com/pluggyai/quickstart/tree/master/examples/vercel-node-connect-token)
+- [Limites por endpoint](https://docs.pluggy.ai/en/reference/rate-limits)

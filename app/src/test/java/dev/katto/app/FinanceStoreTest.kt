@@ -1,6 +1,8 @@
 package dev.katto.app
 
 import android.content.Context
+import android.content.ContentValues
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -28,6 +30,17 @@ class FinanceStoreTest {
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
     private fun expectInvalid(action: () -> Unit) {
         try { action(); fail("A restauração deveria ser recusada.") } catch (_: IllegalArgumentException) { }
+    }
+    private fun legacyBackup(): JSONObject = JSONObject(store.exportBackup()).apply {
+        put("version", 1)
+        remove("preferences")
+        val categories = getJSONArray("categories")
+        for (index in 0 until categories.length()) {
+            categories.getJSONObject(index).remove("icon")
+            categories.getJSONObject(index).remove("group")
+        }
+        val cards = getJSONArray("cards")
+        for (index in 0 until cards.length()) cards.getJSONObject(index).remove("color")
     }
 
     @Test fun backupRoundTripPreservesEveryCollectionAndTransfer() {
@@ -211,5 +224,107 @@ class FinanceStoreTest {
         expectInvalid { store.deleteGoal("reserve") }
         expectInvalid { store.deleteInvestment("fund") }
         assertEquals(before, store.read())
+    }
+
+    @Test fun databaseVersionOneMigratesWithoutLosingFinancialRows() {
+        store.saveEntry(expense("legacy-entry", 4321))
+        store.saveCard(Card("legacy-card", "Cartão legado", 100_000, 20, 5))
+        val legacy = legacyBackup()
+        val expectedEntries = store.read().entries
+        store.close()
+        context.deleteDatabase("katto.db")
+        // Recria um arquivo real com schema1 e JSON anterior aos metadados de UI.
+        context.openOrCreateDatabase("katto.db", Context.MODE_PRIVATE, null).use { db ->
+            for (table in listOf("entries", "categories", "cards", "recurring", "goals", "investments", "deleted_occurrences")) {
+                db.execSQL("CREATE TABLE $table (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
+                val rows = legacy.getJSONArray(table)
+                for (index in 0 until rows.length()) {
+                    val row = rows.getJSONObject(index)
+                    db.insertOrThrow(table, null, ContentValues().apply { put("id", row.getString("id")); put("body", row.toString()) })
+                }
+            }
+            db.version = 1
+        }
+        store = FinanceStore(context)
+        val restored = store.read()
+        assertEquals(2, store.readableDatabase.version)
+        assertEquals(expectedEntries, restored.entries)
+        assertEquals("#235A43", restored.cards.single().color)
+        assertEquals("shopping-cart", restored.categories.single { it.id == "food" }.icon)
+        assertEquals(DashboardLayout(), restored.dashboard)
+        val layout = DashboardLayout().moved("categories", -1).toggled("upcoming")
+        store.saveDashboardLayout(layout)
+        store.close()
+        store = FinanceStore(context)
+        assertEquals(layout, store.read().dashboard)
+        assertEquals(expectedEntries, store.read().entries)
+    }
+
+    @Test fun legacyBackupRestoresUiDefaultsAndClearsPreviousLayout() {
+        store.saveEntry(expense())
+        store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#112233"))
+        val legacy = legacyBackup()
+        store.saveDashboardLayout(DashboardLayout().toggled("accounts").moved("accounts", -1))
+        store.saveCategory(store.read().categories.first { it.id == "food" }.copy(icon = "coffee", group = "lifestyle"))
+        store.importBackup(legacy.toString())
+        val restored = store.read()
+        assertEquals(DashboardLayout(), restored.dashboard)
+        assertEquals("shopping-cart", restored.categories.single { it.id == "food" }.icon)
+        assertEquals("everyday", restored.categories.single { it.id == "food" }.group)
+        assertEquals("lifestyle", restored.categories.single { it.id == "leisure" }.group)
+        assertEquals("#235A43", restored.cards.single().color)
+        assertEquals(1, restored.entries.size)
+    }
+
+    @Test fun versionTwoRoundTripPreservesCategoryCardAndDashboardStyles() {
+        store.saveCategory(store.read().categories.first { it.id == "food" }.copy(icon = "coffee", group = "lifestyle", color = "#654321"))
+        store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#123456"))
+        store.saveDashboardLayout(DashboardLayout().moved("categories", -1).moved("accounts", -1).toggled("evolution"))
+        val expected = store.read()
+        val backup = store.exportBackup()
+        assertEquals(2, JSONObject(backup).getInt("version"))
+        store.saveDashboardLayout(DashboardLayout())
+        store.saveCategory(expected.categories.first { it.id == "food" }.copy(icon = "restaurant", group = "everyday"))
+        store.importBackup(backup)
+        assertEquals(expected, store.read())
+    }
+
+    @Test fun invalidDashboardWidgetsAndDuplicatesNeverModifyTheDatabase() {
+        store.saveEntry(expense())
+        store.saveDashboardLayout(DashboardLayout().toggled("accounts"))
+        val expected = store.read()
+        val backup = store.exportBackup()
+        val invalidOrders = listOf(listOf("evolution", "accounts", "upcoming", "unknown"), listOf("evolution", "accounts", "accounts", "categories"))
+        for (order in invalidOrders) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("preferences").getJSONObject(0).put("order", JSONArray(order))
+            expectInvalid { store.importBackup(malformed.toString()) }
+            expectInvalid { store.saveDashboardLayout(DashboardLayout(order)) }
+            assertEquals(expected, store.read())
+        }
+        for (hidden in listOf(listOf("unknown"), listOf("accounts", "accounts"))) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("preferences").getJSONObject(0).put("hidden", JSONArray(hidden))
+            expectInvalid { store.importBackup(malformed.toString()) }
+            assertEquals(expected, store.read())
+        }
+    }
+
+    @Test fun presentStyleFieldsMustHaveStrictTypesAndKnownValues() {
+        store.saveCard(Card("card", "Cartão", 100_000, 20, 5))
+        val expected = store.read()
+        val backup = store.exportBackup()
+        for ((key, value) in listOf("icon" to 123, "group" to true, "icon" to "unknown", "group" to "unknown")) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("categories").getJSONObject(0).put(key, value)
+            expectInvalid { store.importBackup(malformed.toString()) }
+            assertEquals(expected, store.read())
+        }
+        for (value in listOf<Any>(123, "not-a-color")) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("cards").getJSONObject(0).put("color", value)
+            expectInvalid { store.importBackup(malformed.toString()) }
+            assertEquals(expected, store.read())
+        }
     }
 }

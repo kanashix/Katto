@@ -9,13 +9,14 @@ import org.json.JSONObject
 import java.time.YearMonth
 
 /** Banco privado do aplicativo. Toda restauração é validada antes da transação destrutiva. */
-class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 1) {
+class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         TABLES.forEach { db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)") }
         defaultCategories().forEach { insert(db, "categories", it.id, Json.category(it)) }
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Migração de banco não implementada para $oldVersion → $newVersion.")
+        require(oldVersion == 1 && newVersion == 2) { "Migração de banco não implementada para $oldVersion → $newVersion." }
+        db.execSQL("CREATE TABLE preferences (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
     }
 
     @Synchronized fun read(): Snapshot = Snapshot(
@@ -23,7 +24,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         rows("categories").map(Json::category).sortedBy { it.position },
         rows("cards").map(Json::card), rows("recurring").map(Json::recurring),
         rows("goals").map(Json::goal), rows("investments").map(Json::investment),
+        rows("preferences").firstOrNull { it.getString("id") == "dashboard" }?.let(Json::dashboard) ?: DashboardLayout(),
     )
+
+    @Synchronized fun saveDashboardLayout(layout: DashboardLayout) {
+        layout.validate()
+        insert(writableDatabase, "preferences", "dashboard", Json.dashboard(layout))
+    }
 
     @Synchronized fun saveEntry(entry: Entry) = saveEntries(listOf(entry))
     @Synchronized fun saveEntries(entries: List<Entry>) {
@@ -166,8 +173,17 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
         require(recordCount <= MAX_ROWS) { "Não foi possível exportar: o backup excederia o limite de 100 mil registros aceito na restauração." }
         require(bodyBytes <= MAX_BACKUP_BYTES) { "Não foi possível exportar: o backup excederia o limite de 10 MB aceito na restauração." }
-        val json = JSONObject().put("format", "katto-backup").put("version", 1).put("currency", "BRL")
-        TABLES.forEach { table -> json.put(table, JSONArray(rows(table))) }
+        val json = JSONObject().put("format", "katto-backup").put("version", 2).put("currency", "BRL")
+        TABLES.forEach { table ->
+            // Explicita no backup2 os defaults inferidos de um banco legado, sem reescrevê-lo.
+            val values = rows(table).map { row -> when (table) {
+                "categories" -> Json.category(Json.category(row))
+                "cards" -> Json.card(Json.card(row))
+                else -> row
+            } }
+            val exported = if (table == "preferences" && values.isEmpty()) listOf(Json.dashboard(DashboardLayout())) else values
+            json.put(table, JSONArray(exported))
+        }
         val content = json.toString(2)
         // A mesma validação de tipos, datas, IDs, referências e limites vale nos dois sentidos.
         validateBackup(content)
@@ -186,9 +202,11 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     private fun validateBackup(content: String): Map<String, List<JSONObject>> {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Backup excede 10 MB." }
         val json = JSONObject(content)
-        require(json.getString("format") == "katto-backup" && json.get("version") == 1 && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
+        val version = json.get("version")
+        require(json.getString("format") == "katto-backup" && version is Int && version in 1..2 && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
+        require(version != 1 || !json.has("preferences")) { "Backup versão 1 não pode conter preferências da versão 2." }
         val decoded = TABLES.associateWith { table ->
-            val array = json.getJSONArray(table)
+            val array = if (table == "preferences" && version == 1) JSONArray() else json.getJSONArray(table)
             require(array.length() <= MAX_ROWS) { "Backup contém registros demais." }
             (0 until array.length()).map { array.getJSONObject(it) }.also { values ->
                 val ids = values.map { it.getString("id") }
@@ -205,6 +223,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         require(categories.isNotEmpty()) { "Backup deve conter ao menos uma categoria." }
         validateReferences(entries, rules, Snapshot(categories = categories, cards = cards, goals = goals, investments = investments))
         decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").startsWith("recurring:")) { "Ocorrência excluída inválida." } }
+        decoded.getValue("preferences").forEach { Json.dashboard(it) }
         return decoded
     }
 
@@ -231,7 +250,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
         private const val MAX_CATCH_UP_MONTHS = 120
-        private val TABLES = listOf("entries", "categories", "cards", "recurring", "goals", "investments", "deleted_occurrences")
+        private val TABLES = listOf("entries", "categories", "cards", "recurring", "goals", "investments", "deleted_occurrences", "preferences")
         private fun insert(db: SQLiteDatabase, table: String, id: String, body: JSONObject) {
             val values = ContentValues().apply { put("id", id); put("body", body.toString()) }
             check(db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Não foi possível salvar o registro." }
@@ -249,10 +268,35 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 private object Json {
     fun entry(e: Entry) = JSONObject().put("id", e.id).put("title", e.title).put("amount", e.amount).put("kind", e.kind).put("date", e.date).put("category", e.category).put("paid", e.paid).put("cardId", e.cardId).put("purchaseId", e.purchaseId).put("installment", e.installment).put("installmentCount", e.installmentCount).put("assetId", e.assetId).put("transferIn", e.transferIn).put("invoiceMonth", e.invoiceMonth).put("settledOn", e.settledOn)
     fun entry(j: JSONObject) = Entry(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("date"), j.getString("category"), bool(j, "paid"), j.getString("cardId"), j.getString("purchaseId"), integer(j, "installment"), integer(j, "installmentCount"), j.getString("assetId"), bool(j, "transferIn"), j.getString("invoiceMonth"), j.getString("settledOn"))
-    fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position)
-    fun category(j: JSONObject) = Category(j.getString("id"), j.getString("name"), j.getString("color"), integer(j, "position"))
-    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay)
-    fun card(j: JSONObject) = Card(j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"))
+    fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position).put("icon", c.icon).put("group", c.group)
+    fun category(j: JSONObject): Category {
+        val id = j.getString("id")
+        return Category(id, j.getString("name"), j.getString("color"), integer(j, "position"), optionalString(j, "icon", CategoryStyles.defaultIcon(id)), optionalString(j, "group", CategoryStyles.defaultGroup(id)))
+    }
+    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color)
+    fun card(j: JSONObject) = Card(j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"), optionalString(j, "color", "#235A43"))
+    fun dashboard(layout: DashboardLayout): JSONObject = JSONObject().put("id", "dashboard").put("order", JSONArray(layout.order)).put("hidden", JSONArray(layout.hidden.sorted()))
+    fun dashboard(j: JSONObject): DashboardLayout {
+        require(j.get("id") == "dashboard") { "Preferência desconhecida no backup." }
+        fun strings(key: String): List<String> {
+            val array = j.getJSONArray(key)
+            return (0 until array.length()).map { index ->
+                val value = array.get(index)
+                require(value is String) { "Campo $key deve conter somente nomes de blocos." }
+                value
+            }
+        }
+        val order = strings("order")
+        val hidden = strings("hidden")
+        require(hidden.size == hidden.toSet().size) { "Blocos ocultos duplicados no resumo." }
+        return DashboardLayout(order, hidden.toSet()).also { it.validate() }
+    }
+    private fun optionalString(j: JSONObject, key: String, fallback: String): String {
+        if (!j.has(key)) return fallback
+        val value = j.get(key)
+        require(value is String) { "Campo $key deve ser texto." }
+        return value
+    }
     fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth)
     fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"))
     fun goal(g: Goal) = JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)

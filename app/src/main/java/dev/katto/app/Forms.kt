@@ -1,6 +1,16 @@
 package dev.katto.app
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,13 +74,48 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
         } else Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {Checkbox(paid,{paid=it});Text(if(kind=="income")"Já recebi este valor" else "Já paguei este valor")}
     }
 }
-@Composable fun CardForm(onClose:()->Unit,onSave:(String,Long,Int,Int)->Unit) {
-    var name by remember{mutableStateOf("")};var limit by remember{mutableStateOf("")};var close by remember{mutableStateOf("")};var due by remember{mutableStateOf("")}
-    FormSheet("Adicionar cartão",onClose,{onSave(validTitle(name),amountOf(limit),validDay(close),validDay(due))}) {
-        Field("Nome do cartão",name,{name=it});Field("Limite em reais",limit,{limit=it},true);Field("Dia do fechamento",close,{close=it},true);Field("Dia do vencimento",due,{due=it},true)
-        Text("Não informe número do cartão, código de segurança ou senha. No dia do fechamento, a compra entra na fatura atual.",style=MaterialTheme.typography.bodySmall)
+@Composable
+fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var limit by remember { mutableStateOf("") }
+    var close by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf(cardColorChoices.first().first) }
+    FormSheet("Seu novo cartão", onClose, { onSave(validTitle(name), amountOf(limit), validDay(close), validDay(due), color) }) {
+        CardVisual(name, color, null, "Um lugar para acompanhar faturas e parcelas")
+        Text("Escolha uma cor", style = MaterialTheme.typography.titleSmall)
+        ColorChoices(cardColorChoices, color) { color = it }
+        Field("Nome do cartão", name, { name = it })
+        Field("Limite em reais", limit, { limit = it }, true)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+            Column(Modifier.weight(1f)) { Field("Fechamento", close, { close = it }, true, "Dia do mês") }
+            Column(Modifier.weight(1f)) { Field("Vencimento", due, { due = it }, true, "Dia do mês") }
+        }
+        Text("Não informe número, código de segurança ou senha. Compras no dia do fechamento entram na fatura atual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        choices.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                row.forEach { (hex, label) ->
+                    Surface(
+                        modifier = Modifier.size(Space.xxl).clickable { onSelect(hex) },
+                        color = hexColor(hex), shape = CircleShape,
+                        border = if (hex == selected) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
+                    ) {
+                        Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
+                            if (hex == selected) Icon(Icons.Outlined.Check, null, tint = if (hexColor(hex).luminance() > 0.48f) Color(0xFF1D2923) else Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf(s.categories.firstOrNull()?.id.orEmpty())}
     FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(validTitle(title),amountOf(amount),kind,category,validDay(day))}) {
@@ -104,10 +149,42 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
         Text("Cadastro de patrimônio existente. Os valores não alteram o saldo de caixa e não representam cotação em tempo real.",style=MaterialTheme.typography.bodySmall)
     }
 }
-@Composable fun CategoryForm(initial:Category?,onClose:()->Unit,onSave:(String,String)->Unit) {
-    var name by remember{mutableStateOf(initial?.name ?: "")};var color by remember{mutableStateOf(initial?.color ?: "#447A65")}
-    val colors=listOf("#447A65" to "Verde","#9B5739" to "Terracota","#536E97" to "Azul","#845B8C" to "Violeta","#767034" to "Oliva","#A94141" to "Vermelho")
-    FormSheet(if(initial==null)"Nova categoria" else "Editar categoria",onClose,{onSave(validTitle(name),color)}) {Field("Nome",name,{name=it});Text("Cor");Choices(colors,color,{color=it})}
+@Composable
+fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, String, String, String) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var color by remember { mutableStateOf(initial?.color ?: "#447A65") }
+    var icon by remember { mutableStateOf(initial?.icon ?: "category") }
+    var group by remember { mutableStateOf(initial?.group ?: "everyday") }
+    val colors = listOf("#447A65" to "Verde", "#9B5739" to "Terracota", "#536E97" to "Azul", "#845B8C" to "Violeta", "#767034" to "Oliva", "#A94141" to "Coral")
+    FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(validTitle(name), color, icon, group) }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            CategoryBadge(Category(name = name.ifBlank { "Categoria" }, color = color, icon = icon, group = group), Modifier)
+        }
+        Field("Nome", name, { name = it })
+        Text("Grupo", style = MaterialTheme.typography.titleSmall)
+        Choices(categoryGroupChoices, group) { group = it }
+        Text("Ícone", style = MaterialTheme.typography.titleSmall)
+        categoryIconChoices.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                row.forEach { (id, label) ->
+                    Surface(
+                        color = if (icon == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = Space.huge).clickable { icon = id },
+                    ) {
+                        Column(Modifier.padding(Space.sm).semantics { contentDescription = "$label${if (icon == id) ", selecionado" else ""}" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            Icon(categoryIcon(id), null)
+                            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text("Cor", style = MaterialTheme.typography.titleSmall)
+        ColorChoices(colors, color) { color = it }
+        Text("Renomear e trocar o visual preserva os lançamentos e seus valores.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable fun EntryDetail(e:Entry,s:Snapshot,onClose:()->Unit,onPaid:()->Unit,onDelete:()->Unit,onUpdate:(Entry)->Unit) {

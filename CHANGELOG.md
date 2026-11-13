@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-11-13
+
+### Alterado
+- Revisão do resumo, cartões, gráficos e categorias com base nos seis anexos e bibliotecas fornecidos.
+- Personalização da ordem e visibilidade dos blocos do resumo; alças de arraste e botões acessíveis.
+- Ícones e grupos de categoria, escolha de cores de cartão e gráficos com legenda selecionável.
+- Preview interativo local com dados fictícios, substituindo o fluxo de Figma.
+- SQLite e backup na versão 2, com migração preservando dados e leitura de backups anteriores.
+- ADR que recomenda Node.js com TypeScript para o futuro endpoint de Connect Tokens, sem ativar conexão bancária.
+
 ## 0.1.0 — 2026-11-13
 
 ### Adicionado

@@ -1,0 +1,49 @@
+# Prévia interativa do Katto
+
+Abra `index.html` diretamente em um navegador moderno. Não exige instalação, servidor, Figma, conta, conexão bancária ou acesso à rede. HTML, CSS, JavaScript e ícones vetoriais de geometria simples estão no próprio arquivo.
+
+A prévia apresenta a proposta visual com **dados fictícios identificados como demonstração**. Não é uma execução do APK e não substitui a validação em Android.
+
+## Interações
+
+- Navegar entre Resumo, Extrato, Agenda e Planejar, além de Cartões, Categorias, Gráficos, Editar resumo e demais exemplos auxiliares.
+- Alternar tema claro/escuro, ocultar valores e selecionar outubro, novembro ou dezembro de 2026. Cada mês usa uma fixture própria derivada do mesmo conjunto; os cálculos e as legendas mudam juntos. São cenários mensais independentes, sem carregar saldo anterior. A compra parcelada mantém R$ 845,60 por parcela: outubro mostra 1/6, novembro 2/6 e dezembro 3/6, com 6/5/4 parcelas pendentes incluindo a atual.
+- Consultar receitas, despesas e pendentes no extrato, buscar descrição e abrir os detalhes de um lançamento.
+- Adicionar receita/despesa fictícia com data, categoria, valor e liquidação; o lançamento altera os totais e gráficos da demonstração.
+- Selecionar uma categoria no gráfico circular para atualizar o valor central e a participação.
+- Criar/editar categorias: nome, grupo, ícone e cor. Os lançamentos preservam o ID da categoria.
+- Reordenar categorias ou blocos do resumo pelas alças de arrastar (mouse ou toque) e por botões de mover para cima/baixo. Ocultar/mostrar blocos do resumo sem alterar valores financeiros.
+- Personalizar nome e aparência do cartão por modelos de cor.
+- Exportar as escolhas da demonstração em JSON. Esse formato é identificado como `katto-design-demo` e não é um backup do aplicativo Android.
+- Restaurar o estado inicial por confirmação contextual.
+
+As escolhas de aparência, categorias, organização e lançamentos adicionados ficam no `localStorage` do navegador, na chave `katto-preview-v2`. Navegadores privados podem impedir a persistência; a interação continua funcionando na sessão.
+
+## Dados e limites
+
+Todos os valores são representados em centavos inteiros. Receitas, despesas, compromissos e gráficos são derivados do mesmo conjunto de exemplos; o pagamento de fatura não é adicionado como nova despesa. As colunas de saldo negativo são desenhadas abaixo de uma linha de zero explícita. A fixture contém caixa agregado único, uma compra de cartão, duas reservas e uma posição manual de investimento. As reservas e o investimento representam patrimônio anterior informado; não são somados às receitas do mês.
+
+O calendário mostra compromissos e o dia selecionado. Lembretes de vencimento, operações reais de fatura, backup do SQLite, cofrinhos e investimentos pertencem ao aplicativo Android; esta prévia ilustra esses módulos sem executar transações reais. Open Finance aparece explicitamente indisponível.
+
+O layout responde a larguras de 320 a 1440 px. Controles usam HTML semântico, rótulos acessíveis, foco visível, `dialog` nativo com Escape e retorno de foco, alternativas por botão para arrastar e respeito a `prefers-reduced-motion`. A comprovação da renderização e das interações deve ser registrada no relatório de validação do projeto.
+
+## Decisões visuais
+
+- Verde floresta mantém a identidade do Katto; branco e fundo `#F5F6F3` favorecem leitura.
+- A referência de dashboard orienta o gráfico de evolução e a seção agrupada de dinheiro. Não há indicação fictícia de sincronização.
+- Categorias usam emblemas vetoriais coloridos; reordenação tem alças e botões; cartão tem modelos de aparência; gráfico circular segmentado possui legenda selecionável e valores equivalentes.
+- Espaçamentos de layout reutilizam 4, 8, 16, 24, 32, 48 e 64 px.
+- Sem anúncios, afiliados, marcas copiadas ou dependências promocionais.
+
+## Reproduzir a verificação do preview
+
+Abrir a prévia não exige Node nem instalação. Apenas para executar os testes automatizados, use Node.js compatível com Playwright 1.62.1 e pnpm:
+
+```bash
+cd preview
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium --only-shell
+pnpm test
+```
+
+O script abre o arquivo local, testa navegação, edição, persistência, arraste, foco, valores negativos, temas e overflow em 320/390/768/1440 px. Relatórios e capturas vão para `../build/preview-qa`, ignorado pelo Git. `KATTO_QA_OUTPUT` permite outro destino; `KATTO_PLAYWRIGHT_MODULE` permite reutilizar uma instalação local da mesma versão do Playwright.
