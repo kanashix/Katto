@@ -18,3 +18,6 @@
 
 ### Ainda indisponível
 - Conexão bancária, sincronização, assinatura anual, cotações e assinatura de release.
+
+### Corrigido
+- Preparação explícita do Android SDK no GitHub Actions, sem depender de `sdkmanager` pré-instalado no runner.
