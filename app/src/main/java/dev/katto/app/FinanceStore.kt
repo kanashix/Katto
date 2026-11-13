@@ -28,7 +28,6 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun saveEntry(entry: Entry) = saveEntries(listOf(entry))
     @Synchronized fun saveEntries(entries: List<Entry>) {
         val before = read()
-        val cards = before.cards.map { it.id }.toSet()
         val normalized = entries.map { entry ->
             val previous = before.entries.firstOrNull { it.id == entry.id }
             when {
@@ -39,8 +38,8 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
         normalized.forEach {
             Finance.validate(it)
-            require(it.cardId.isEmpty() || it.cardId in cards) { "Cartão não encontrado." }
         }
+        validateReferences(normalized, emptyList(), before)
         transaction { db -> normalized.forEach {
             insert(db, "entries", it.id, Json.entry(it))
             db.delete("deleted_occurrences", "id = ?", arrayOf(it.id))
@@ -74,6 +73,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
     @Synchronized fun saveRecurring(recurring: Recurring) {
         Finance.validate(recurring)
+        validateReferences(emptyList(), listOf(recurring), read())
         insert(writableDatabase, "recurring", recurring.id, Json.recurring(recurring))
     }
     /** Encerra gerações futuras. Ocorrências já geradas são preservadas para manter histórico. */
@@ -111,7 +111,10 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun saveGoal(goal: Goal) {
         Finance.validate(goal); insert(writableDatabase, "goals", goal.id, Json.goal(goal))
     }
-    @Synchronized fun deleteGoal(id: String) { writableDatabase.delete("goals", "id = ?", arrayOf(id)) }
+    @Synchronized fun deleteGoal(id: String) {
+        require(read().entries.none { it.assetId == "goal:$id" }) { "Cofrinho com movimentações não pode ser excluído; preserve o histórico." }
+        writableDatabase.delete("goals", "id = ?", arrayOf(id))
+    }
     @Synchronized fun addGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, false)
     @Synchronized fun withdrawGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, true)
     private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) {
@@ -126,7 +129,10 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun saveInvestment(investment: Investment) {
         Finance.validate(investment); insert(writableDatabase, "investments", investment.id, Json.investment(investment))
     }
-    @Synchronized fun deleteInvestment(id: String) { writableDatabase.delete("investments", "id = ?", arrayOf(id)) }
+    @Synchronized fun deleteInvestment(id: String) {
+        require(read().entries.none { it.assetId == "investment:$id" }) { "Investimento com movimentações não pode ser excluído; preserve o histórico." }
+        writableDatabase.delete("investments", "id = ?", arrayOf(id))
+    }
     @Synchronized fun contributeInvestment(id: String, amount: Long) {
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um aporte positivo." }
         val investment = read().investments.firstOrNull { it.id == id } ?: error("Investimento não encontrado.")
@@ -193,14 +199,24 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         val entries = decoded.getValue("entries").map(Json::entry).onEach(Finance::validate)
         val categories = decoded.getValue("categories").map(Json::category).onEach(Finance::validate)
         val cards = decoded.getValue("cards").map(Json::card).onEach(Finance::validate)
-        decoded.getValue("recurring").map(Json::recurring).forEach(Finance::validate)
-        decoded.getValue("goals").map(Json::goal).forEach(Finance::validate)
-        decoded.getValue("investments").map(Json::investment).forEach(Finance::validate)
+        val rules = decoded.getValue("recurring").map(Json::recurring).onEach(Finance::validate)
+        val goals = decoded.getValue("goals").map(Json::goal).onEach(Finance::validate)
+        val investments = decoded.getValue("investments").map(Json::investment).onEach(Finance::validate)
         require(categories.isNotEmpty()) { "Backup deve conter ao menos uma categoria." }
-        val cardIds = cards.map { it.id }.toHashSet()
-        require(entries.all { it.cardId.isEmpty() || it.cardId in cardIds }) { "Backup contém cartão inexistente." }
+        validateReferences(entries, rules, Snapshot(categories = categories, cards = cards, goals = goals, investments = investments))
         decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").startsWith("recurring:")) { "Ocorrência excluída inválida." } }
         return decoded
+    }
+
+    private fun validateReferences(entries: List<Entry>, rules: List<Recurring>, snapshot: Snapshot) {
+        val categoryIds = snapshot.categories.map { it.id }.toHashSet()
+        val cardIds = snapshot.cards.map { it.id }.toHashSet()
+        val assetIds = snapshot.goals.map { "goal:${it.id}" }.toHashSet().apply {
+            addAll(snapshot.investments.map { "investment:${it.id}" })
+        }
+        require(entries.all { it.cardId.isEmpty() || it.cardId in cardIds }) { "Cartão referenciado não encontrado." }
+        require(entries.all { it.kind == "transfer" || it.category in categoryIds } && rules.all { it.category in categoryIds }) { "Categoria referenciada não encontrada." }
+        require(entries.all { it.assetId.isEmpty() || it.assetId in assetIds }) { "Cofrinho ou investimento referenciado não encontrado." }
     }
 
     private fun rows(table: String): List<JSONObject> = readableDatabase.query(table, arrayOf("body"), null, null, null, null, "id").use { cursor ->

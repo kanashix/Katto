@@ -180,4 +180,36 @@ class FinanceStoreTest {
             assertTrue(e.message.orEmpty().contains("10 MB"))
         }
     }
+    @Test fun orphanCategoriesInEntriesOrRulesAreRejectedWithoutChangingData() {
+        store.saveEntry(expense())
+        store.saveRecurring(Recurring("rent", "Aluguel", 1000, "expense", "home", 10))
+        val before = store.read()
+        val backup = store.exportBackup()
+        expectInvalid { store.saveEntry(expense("invalid").copy(category = "missing-category")) }
+        expectInvalid { store.saveRecurring(before.recurring.single().copy(category = "missing-category")) }
+        for (table in listOf("entries", "recurring")) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray(table).getJSONObject(0).put("category", "missing-category")
+            expectInvalid { store.importBackup(malformed.toString()) }
+            assertEquals(before, store.read())
+        }
+    }
+    @Test fun orphanGoalsAndInvestmentsAreRejectedWithoutChangingData() {
+        store.saveGoal(Goal("reserve", "Reserva", 10_000))
+        store.addGoalFunds("reserve", 1000)
+        store.saveInvestment(Investment("fund", "Fundo", 1000, 1000))
+        store.contributeInvestment("fund", 1000)
+        val before = store.read()
+        val backup = store.exportBackup()
+        for (asset in listOf("goal:missing", "investment:missing")) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("entries").getJSONObject(0).put("assetId", asset)
+            expectInvalid { store.importBackup(malformed.toString()) }
+            expectInvalid { store.saveEntry(before.entries.first().copy(id = "invalid", assetId = asset)) }
+            assertEquals(before, store.read())
+        }
+        expectInvalid { store.deleteGoal("reserve") }
+        expectInvalid { store.deleteInvestment("fund") }
+        assertEquals(before, store.read())
+    }
 }

@@ -5,11 +5,12 @@
   "tests": [
     {
       "suite": "dev.katto.app.FinanceStoreTest",
-      "tests": 14,
+      "tests": 16,
       "failures": 0,
       "errors": 0,
       "cases": [
         "recurrenceIsIdempotentAndDeletionSurvivesRestore",
+        "orphanGoalsAndInvestmentsAreRejectedWithoutChangingData",
         "excessiveCatchUpFailsBeforeWritingAndDoesNotTruncate",
         "backupRoundTripPreservesEveryCollectionAndTransfer",
         "reopeningAfterMissingMonthsIncludesOverdueOccurrencesOnlyOnce",
@@ -22,7 +23,8 @@
         "cardPaymentIsIdempotentAndUsesActualCashDate",
         "goalDepositAndWithdrawalKeepCashAndPositionConsistent",
         "exportRejectsOversizedDataBeforeSerializingIt",
-        "rejectsUnknownCardReferenceWithoutChangingData"
+        "rejectsUnknownCardReferenceWithoutChangingData",
+        "orphanCategoriesInEntriesOrRulesAreRejectedWithoutChangingData"
       ]
     },
     {
@@ -75,5 +77,5 @@
       "message": "A newer version of androidx.work:work-runtime-ktx than 2.10.0 is available: 2.12.0"
     }
   ],
-  "apk_sha256": "314c4f717043934cfa2096d6cfb576c96ce6429c2524d492800ffc00468ba7d9"
+  "apk_sha256": "50ff8629694263a29dcd0d8403463f7b6593db5e14116cb382770868bd2c9fa6"
 }

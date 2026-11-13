@@ -20,4 +20,5 @@
 - Conexão bancária, sincronização, assinatura anual, cotações e assinatura de release.
 
 ### Corrigido
+- Rejeição de referências órfãs de categorias, cartões, cofrinhos e investimentos antes de salvar ou restaurar um backup.
 - Preparação explícita do Android SDK no GitHub Actions, sem depender de `sdkmanager` pré-instalado no runner.
