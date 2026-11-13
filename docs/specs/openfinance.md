@@ -1,0 +1,73 @@
+# Preparação do plugin Open Finance / Pluggy
+
+Status: contrato proposto para integração futura; não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
+
+## Distinção do serviço
+
+[Meu Pluggy](https://meu.pluggy.ai/) é apresentado pela Pluggy como carteira de dados para Open Finance do consumidor. O link não fornece, sozinho, uma API autenticada para o Katto. A integração de aplicativo deve seguir a [documentação oficial Pluggy](https://docs.pluggy.ai/en/docs/authentication) e usar o Connect Widget para consentimento e autenticação.
+
+## Fronteira de confiança
+
+A API Key da Pluggy é de acesso amplo e pertence ao servidor. `CLIENT_ID`, `CLIENT_SECRET` e API Keys nunca vão no APK, no banco local, em backups, em campos de configuração da UI, em logs nem no Git. O app recebe somente uma sessão própria e um Connect Token com escopo restrito. A documentação consultada informa validade de 30 minutos para Connect Token e recomenda um por nova conexão/atualização; tratar esses limites como contrato do provedor sujeito a revisão.
+
+Fluxo proposto:
+
+1. Usuário autenticado no backend do Katto solicita conectar uma instituição e vê finalidade, dados acessados e política de exclusão.
+2. Backend autentica na Pluggy e emite Connect Token com `options.clientUserId` derivado da identidade no servidor; não confiar em ID de usuário enviado pelo aplicativo.
+3. App abre experiência Connect oficial aprovada, com OAuth/deep link configurado. Credenciais bancárias são tratadas pelo fluxo do provedor.
+4. Resultado contém `itemId`; backend confirma propriedade da conexão antes de associar dados ao usuário.
+5. Backend consulta contas, transações, faturas e investimentos segundo escopo e consentimento, normaliza e entrega ao app um snapshot paginado ou incremental.
+6. App aplica importação em transação local e registra origem, ID externo, horário da última sincronização e cursor confirmado.
+
+Somente leitura nesta fase. Não incluir criação de pagamentos, transferências ou alteração de dados bancários.
+
+## Contrato proposto entre app e backend
+
+Os caminhos abaixo são do Katto e não reproduzem endpoints da Pluggy. Precisam de implementação, autenticação, testes e revisão antes de ativação.
+
+| Operação | Resposta mínima | Regras |
+| --- | --- | --- |
+| `GET /v1/openfinance/capabilities` | fornecedor, versão de contrato, produtos e estado | Sem dados de terceiros; distinguir indisponível de desconectado. |
+| `POST /v1/openfinance/connect-sessions` | ID da sessão, token limitado ou URL de sessão, expiração | Usuário autenticado; rate limit; token sem cache persistente. |
+| `POST /v1/openfinance/connections` | conexão confirmada, estado e produtos | Verificar posse do Item no servidor; pedido idempotente. |
+| `GET /v1/openfinance/connections` | conexões do usuário e última atualização | Isolamento por usuário; sem expor credenciais. |
+| `POST /v1/openfinance/connections/{id}/sync` | ID de trabalho, estado | Aceita chave de idempotência; trabalho assíncrono e limitado. |
+| `GET /v1/openfinance/changes?cursor=...` | entidades, tombstones, próximo cursor | Cursor ligado ao usuário; paginação; datas e moeda explícitas. |
+| `DELETE /v1/openfinance/connections/{id}` | confirmação de revogação/remoção | Distinguir revogar no provedor e apagar cópia local; preservar/excluir histórico conforme escolha. |
+
+DTO de transação normalizada deve carregar `provider`, `connectionId`, `accountId`, `externalId`, `amountMinor`, `currency`, `occurredOn`, `description`, `status`, `updatedAt` e relação com fatura quando disponível. Não usar `Double` para centavos. Preservar metadados externos separadamente de campos ajustados pelo usuário.
+
+## Estados e tratamento de erro
+
+`UNCONFIGURED` → `READY` → `CONNECTING` → `SYNCING` → `CONNECTED`. Estados adicionais: `USER_ACTION_REQUIRED`, `CONSENT_EXPIRED`, `TEMPORARILY_UNAVAILABLE`, `ERROR` e `DISCONNECTED`.
+
+- Preparação inicial apresenta `UNCONFIGURED` e explica a dependência de backend; não cria dados fictícios como se tivessem vindo do banco.
+- Sem internet: manter última cópia e informar sua data.
+- Sessão expirada: obter nova sessão; não insistir em token vencido.
+- MFA/consentimento: encaminhar ao Connect; não solicitar senha em formulário próprio.
+- Falha parcial: manter cursor anterior até commit local completo; retomar com idempotência.
+- Conta de moeda não suportada: mostrar como indisponível para consolidação em BRL, sem conversão inventada.
+
+## Sincronização e reconciliação
+
+A chave `(provider, connectionId, externalId)` impede duplicação. Eventos de atualização e exclusão do provedor precisam ser refletidos, inclusive transação pendente que muda de ID ou estado. Matching por valor e data pode sugerir conciliação de lançamento manual, mas não deve mesclar silenciosamente registros ambíguos. Pagamento de cartão e transferência entre contas próprias requerem classificação de natureza antes de consolidar o gráfico de consumo.
+
+Webhooks HTTPS são recebidos pelo backend, não pelo Android. Aplicar a verificação de autenticidade suportada pelo contrato atual do provedor, controle de repetição, fila e verificação de propriedade. Reconsultar a fonte autorizada antes de confiar em conteúdo de evento. Não assumir entrega única ou ordem perfeita.
+
+## Critérios antes de ativar conexão real
+
+- Sandbox Pluggy validado, credenciais provisionadas no servidor e nenhum segredo extraído do APK ou dos backups.
+- Autenticação do backend, isolamento entre dois usuários, revogação e expiração testados.
+- Conexão, MFA, cancelamento, timeout, reautorização e erro de instituição testados.
+- Importação paginada idempotente; atualização/exclusão externa; restauração local sem ressuscitar conexão revogada.
+- Política de tratamento de dados e retenção apresentada no fluxo; coleta e telemetria mínimas.
+- Observabilidade sem descrições financeiras, tokens ou saldos nos logs.
+- Contrato e custos/cobertura do plano contratados pelo responsável. Preparar o plugin não contrata serviço.
+
+## Fontes oficiais
+
+- [Autenticação Pluggy](https://docs.pluggy.ai/en/docs/authentication)
+- [Connect Widget: autenticação e proteção de credenciais](https://v2.docs.pluggy.ai/en/docs/connect-widget/authentication)
+- [Connect Widget: plataformas e callbacks](https://v2.docs.pluggy.ai/en/docs/connect-widget/introduction)
+- [Referência de API e sandbox](https://docs.pluggy.ai/en/reference)
+- [Webhooks e eventos de dados](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref)

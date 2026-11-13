@@ -1,2 +1,76 @@
 # Katto
-App financer
+
+Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Versão inicial **0.1.0** criada a partir dos requisitos de 13/11/2026.
+
+## O que esta versão faz
+
+| Módulo | Comportamento implementado |
+| --- | --- |
+| Resumo | Saldo realizado hoje, saldo projetado até o fim do mês selecionado, receitas/despesas e gráfico de barras por categoria. |
+| Extrato | Cadastro, busca, filtros, edição e exclusão de receitas/despesas de caixa; confirmação de pagamento/recebimento. |
+| Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
+| Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
+| Cartões | Cadastro de limite/fechamento/vencimento; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
+| Recorrências | Receitas/despesas mensais e assinaturas; geração idempotente ao abrir o mês; encerramento de novas gerações preservando histórico. |
+| Categorias | Criar, renomear, escolher cor e reordenar; identificadores estáveis preservam o histórico. |
+| Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
+| Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
+| Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
+| Open Finance | Interface de plugin e especificação de backend Pluggy; conexão bancária desativada e identificada na interface. |
+
+O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do Figma são demonstração e não são carregados no aplicativo.
+
+## Executar e compilar
+
+Requisitos: JDK 17 ou 21, Android SDK API 35 e Build Tools 35.0.0, acesso às dependências Maven/Google e Gradle 8.9 (wrapper com SHA256). Android mínimo: 8.0 / API 26; target: API 35.
+
+1. Abra a pasta no Android Studio ou configure `JAVA_HOME` e `ANDROID_HOME`.
+2. Para SDK em outro caminho, crie `local.properties` com `sdk.dir=/caminho/do/android-sdk`. Esse arquivo não entra no Git.
+3. Execute:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distribuição estável exige assinatura de release própria e incremento de versão. Não publique chaves de assinatura, bancos pessoais, backups ou credenciais no Git.
+
+## Dados e decisões
+
+- Kotlin, Compose e componentes Material 3 mantêm navegação, teclado, acessibilidade e tema coerentes com Android.
+- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema do banco e do backup começam na versão 1; alterações futuras exigem migração explícita.
+- Dinheiro é `Long` em centavos, BRL. A divisão de parcelas distribui o resto de forma determinística, sem ponto flutuante.
+- `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. Fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
+- Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.
+- Cofrinhos continuam no patrimônio, mas saem do caixa disponível. Posições de investimento representam patrimônio anterior informado; ajustá-las não cria entradas/saídas no caixa.
+- Recorrências mensais começam no mês de criação e ajustam dias 29–31 ao último dia válido. Excluir uma ocorrência não a recria ao reabrir o mês. Encerrar a regra preserva ocorrências já materializadas; remova previsões indesejadas pelo extrato.
+- Tema claro e escuro próprios; espaçamento 4/8/16/24/32/48/64 dp. Referências web orientaram interações, sem incorporar componentes React no Android.
+- Nenhuma chave Pluggy vai ao APK. `meu.pluggy.ai` é o portal do consumidor; uma integração exige o backend descrito na especificação. Esta versão não possui permissão de Internet nem realiza chamadas bancárias.
+
+## Segurança e backup
+
+Os dados ficam na área privada do aplicativo; não há telemetria nem upload automático. O banco não usa criptografia adicional à proteção do sistema Android. Auto Backup do Android está desativado para evitar cópia silenciosa de dados financeiros.
+
+O arquivo JSON exportado **não é criptografado**. Use um destino privado. A restauração substitui o banco apenas após validação integral e confirmação; salve um backup atual antes. A seleção aceita até 10 MB pela interface. Não há recuperação após desinstalação sem backup exportado. Exportação não inclui a preferência de notificações do Android.
+
+Avisos dependem da permissão, canal de notificações, bateria e agendador do sistema; não há garantia de horário exato. Não mostramos nomes de contas ou valores na notificação bloqueada.
+
+## Projeto e documentação
+
+- [Intenção e especificação de produto](docs/specs/product.md)
+- [Auditoria e propostas priorizadas](docs/audit.md)
+- [Contrato de Open Finance](docs/specs/openfinance.md)
+- [ADRs](docs/adr/)
+- [Padrões de implementação](docs/standards.md)
+- [Sistema visual](DESIGN.md)
+- [Figma e evidências do design](docs/design/figma.md)
+- [Validação e limites observados](docs/validation.md)
+- [Changelog](CHANGELOG.md)
+
+O diretório `app/src/main/java/dev/katto/app` separa domínio (`Finance`), persistência (`FinanceStore`), lembretes, contrato de plugin, tema e telas. As especificações incluem propostas para próximas versões; a tabela acima e o relatório de validação indicam o que foi efetivamente entregue.
+
+## Limites e evolução
+
+Uso pessoal em BRL, com caixa agregado único. Sem contas múltiplas, importação OFX/CSV, sincronização, ciclos anuais de assinatura, juros/rotativo, estornos completos, cotação ou negociação de investimentos. Compras no dia do fechamento entram no ciclo atual; alguns emissores têm regras diferentes. A UI registra quitação integral da fatura; não interpreta dívida bancária automaticamente.
+
+Investimentos são acompanhamento manual, sem recomendação financeira. Bloqueio biométrico, backup criptografado, acessibilidade em dispositivos reais, tamanho de fonte ampliado, orientação, dobráveis e publicação na Play Store precisam de uma rodada própria antes de distribuição ampla. A conexão Pluggy depende de backend autenticado, conta/contrato do provedor, consentimento e testes reais.

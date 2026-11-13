@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-13",
+  "command": "./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --max-workers=2",
+  "build": "passed",
+  "tests": [
+    {
+      "suite": "dev.katto.app.FinanceStoreTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "recurrenceIsIdempotentAndDeletionSurvivesRestore",
+        "excessiveCatchUpFailsBeforeWritingAndDoesNotTruncate",
+        "backupRoundTripPreservesEveryCollectionAndTransfer",
+        "reopeningAfterMissingMonthsIncludesOverdueOccurrencesOnlyOnce",
+        "invalidLastCollectionDoesNotEraseOrPartiallyReplaceData",
+        "exportUsesTheSameReferenceValidationAsRestore",
+        "rejectsDuplicateIdentifiersWithoutChangingData",
+        "rejectsFractionalCentsWithoutChangingData",
+        "settlingAnExistingBillUsesTodayAndKeepsOriginalDueDate",
+        "investmentContributionUpdatesBothValuesWithoutExpense",
+        "cardPaymentIsIdempotentAndUsesActualCashDate",
+        "goalDepositAndWithdrawalKeepCashAndPositionConsistent",
+        "exportRejectsOversizedDataBeforeSerializingIt",
+        "rejectsUnknownCardReferenceWithoutChangingData"
+      ]
+    },
+    {
+      "suite": "dev.katto.app.FinanceTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "closingDayBelongsToCurrentStatement",
+        "latePaymentDoesNotRewriteHistoricalCash",
+        "installmentsPreserveEveryCent",
+        "remainingInstallmentsFollowUnpaidBills",
+        "shortMonthClampsDayAndHandlesLeapYears",
+        "settlingDirectExpensePreservesCompetenceButUsesActualCashDate",
+        "billPaymentDoesNotCountSpendingTwice",
+        "savingsTransferReducesCashWithoutExpenseOrIncomeInflation",
+        "cashSeparatesPendingAndCreditPurchases",
+        "rejectsZeroCentInstallments",
+        "rejectsNegativeValue",
+        "pendingIncomeAndOverdueExpensesRemainInForecast",
+        "partialPaymentLeavesOnlyRemainingInvoiceInProjection",
+        "recurringOccurrenceHasStableIdAndStartMonth",
+        "cardTransferRequiresInvoiceMonth",
+        "installmentsUseCardDayRatherThanDriftingAfterFebruary",
+        "rejectsInvalidDate",
+        "dueDayAfterClosingStaysInSameMonth",
+        "earlyPaymentUsesActualCashDateAndInvoiceCompetence"
+      ]
+    }
+  ],
+  "lint": [
+    {
+      "severity": "Warning",
+      "id": "GradleDependency",
+      "message": "A newer version of androidx.compose:compose-bom than 2024.12.01 is available: 2026.09.00"
+    },
+    {
+      "severity": "Warning",
+      "id": "GradleDependency",
+      "message": "A newer version of androidx.activity:activity-compose than 1.9.3 is available: 1.13.0"
+    },
+    {
+      "severity": "Warning",
+      "id": "GradleDependency",
+      "message": "A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.8.7 is available: 2.11.0"
+    },
+    {
+      "severity": "Warning",
+      "id": "GradleDependency",
+      "message": "A newer version of androidx.work:work-runtime-ktx than 2.10.0 is available: 2.12.0"
+    }
+  ],
+  "apk_sha256": "314c4f717043934cfa2096d6cfb576c96ce6429c2524d492800ffc00468ba7d9"
+}

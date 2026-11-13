@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 — 2026-11-13
+
+### Adicionado
+- Aplicativo Android nativo Kotlin/Compose com tema claro/escuro e navegação em quatro destinos.
+- Extrato categorizado, projeção de saldo, calendário, gráfico e recorrências mensais.
+- Controle manual de cartões, parcelas centavo-exatas, faturas e limite disponível.
+- Assinaturas mensais, cofrinhos com aporte/resgate e posições manuais de investimento.
+- SQLite local, exportação/restauração validada, avisos flexíveis de vencimento.
+- Contrato de extensão Pluggy sem credenciais no aplicativo e estado de conexão indisponível explícito.
+- Auditoria, especificações, ADRs, padrões, proposta editável no Figma e testes reproduzíveis.
+
+### Decisões de consistência
+- Separação entre competência, liquidação de caixa e pagamento de fatura.
+- Transferências patrimoniais excluídas do gráfico de consumo.
+- Geração idempotente de recorrências e restauração transacional.
+
+### Ainda indisponível
+- Conexão bancária, sincronização, assinatura anual, cotações e assinatura de release.

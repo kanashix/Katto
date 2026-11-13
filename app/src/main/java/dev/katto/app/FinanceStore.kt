@@ -1,0 +1,261 @@
+package dev.katto.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.YearMonth
+
+/** Banco privado do aplicativo. Toda restauração é validada antes da transação destrutiva. */
+class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        TABLES.forEach { db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)") }
+        defaultCategories().forEach { insert(db, "categories", it.id, Json.category(it)) }
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        error("Migração de banco não implementada para $oldVersion → $newVersion.")
+    }
+
+    @Synchronized fun read(): Snapshot = Snapshot(
+        rows("entries").map(Json::entry).sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id }),
+        rows("categories").map(Json::category).sortedBy { it.position },
+        rows("cards").map(Json::card), rows("recurring").map(Json::recurring),
+        rows("goals").map(Json::goal), rows("investments").map(Json::investment),
+    )
+
+    @Synchronized fun saveEntry(entry: Entry) = saveEntries(listOf(entry))
+    @Synchronized fun saveEntries(entries: List<Entry>) {
+        val before = read()
+        val cards = before.cards.map { it.id }.toSet()
+        val normalized = entries.map { entry ->
+            val previous = before.entries.firstOrNull { it.id == entry.id }
+            when {
+                !entry.paid -> entry.copy(settledOn = "")
+                previous != null && !previous.paid -> entry.copy(settledOn = java.time.LocalDate.now().toString())
+                else -> entry
+            }
+        }
+        normalized.forEach {
+            Finance.validate(it)
+            require(it.cardId.isEmpty() || it.cardId in cards) { "Cartão não encontrado." }
+        }
+        transaction { db -> normalized.forEach {
+            insert(db, "entries", it.id, Json.entry(it))
+            db.delete("deleted_occurrences", "id = ?", arrayOf(it.id))
+        } }
+    }
+
+    @Synchronized fun deleteEntry(id: String) {
+        require(read().entries.none { it.id == id && it.assetId.isNotEmpty() }) { "Use aporte ou resgate para ajustar transferências patrimoniais." }
+        transaction { db ->
+            db.delete("entries", "id = ?", arrayOf(id))
+            if (id.startsWith("recurring:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
+        }
+    }
+    @Synchronized fun saveCategory(category: Category) {
+        Finance.validate(category)
+        insert(writableDatabase, "categories", category.id, Json.category(category))
+    }
+    /** Categoria guarda identificador estável; renomear não reescreve o histórico. */
+    @Synchronized fun moveCategory(id: String, direction: Int) {
+        val categories = read().categories.toMutableList()
+        val from = categories.indexOfFirst { it.id == id }
+        require(from >= 0) { "Categoria não encontrada." }
+        val to = (from + direction.coerceIn(-1, 1)).coerceIn(0, categories.lastIndex)
+        val category = categories.removeAt(from)
+        categories.add(to, category)
+        transaction { db -> categories.forEachIndexed { index, c -> insert(db, "categories", c.id, Json.category(c.copy(position = index))) } }
+    }
+    @Synchronized fun saveCard(card: Card) {
+        Finance.validate(card)
+        insert(writableDatabase, "cards", card.id, Json.card(card))
+    }
+    @Synchronized fun saveRecurring(recurring: Recurring) {
+        Finance.validate(recurring)
+        insert(writableDatabase, "recurring", recurring.id, Json.recurring(recurring))
+    }
+    /** Encerra gerações futuras. Ocorrências já geradas são preservadas para manter histórico. */
+    @Synchronized fun deleteRecurring(id: String) { writableDatabase.delete("recurring", "id = ?", arrayOf(id)) }
+    @Synchronized fun generateMonth(month: YearMonth) {
+        val snapshot = read()
+        val existing = snapshot.entries.map { it.id }.toSet() + rows("deleted_occurrences").map { it.getString("id") }
+        val generated = mutableListOf<Entry>()
+        snapshot.recurring.forEach { rule ->
+            Finance.validate(rule)
+            val first = YearMonth.parse(rule.startMonth)
+            if (month < first) return@forEach
+            val months = java.time.temporal.ChronoUnit.MONTHS.between(first, month) + 1
+            val prefix = "recurring:${rule.id}:"
+            val known = existing.count { id ->
+                if (!id.startsWith(prefix)) false else {
+                    val occurrence = runCatching { YearMonth.parse(id.removePrefix(prefix)) }.getOrNull()
+                    occurrence != null && occurrence >= first && occurrence <= month
+                }
+            }
+            require(months - known <= MAX_CATCH_UP_MONTHS) { "Há mais de $MAX_CATCH_UP_MONTHS meses sem registros em ${rule.title}. Revise a recorrência antes de avançar para $month." }
+            // O limite considera meses faltantes; regras antigas já geradas continuam funcionando.
+            // Uma lacuna exagerada falha antes de qualquer escrita, sem truncar silenciosamente.
+            for (offset in 0 until months) {
+                val occurrenceMonth = first.plusMonths(offset)
+                val id = "recurring:${rule.id}:$occurrenceMonth"
+                if (id !in existing) generated += Finance.recurringEntry(rule, occurrenceMonth)!!
+            }
+        }
+        transaction { db -> generated.forEach {
+            val values = ContentValues().apply { put("id", it.id); put("body", Json.entry(it).toString()) }
+            db.insertWithOnConflict("entries", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        } }
+    }
+    @Synchronized fun saveGoal(goal: Goal) {
+        Finance.validate(goal); insert(writableDatabase, "goals", goal.id, Json.goal(goal))
+    }
+    @Synchronized fun deleteGoal(id: String) { writableDatabase.delete("goals", "id = ?", arrayOf(id)) }
+    @Synchronized fun addGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, false)
+    @Synchronized fun withdrawGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, true)
+    private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) {
+        require(amount in 1..Finance.MAX_AMOUNT) { "Informe um valor positivo." }
+        val goal = read().goals.firstOrNull { it.id == goalId } ?: error("Cofrinho não encontrado.")
+        val updated = goal.copy(saved = if (withdrawal) goal.saved - amount else goal.saved + amount)
+        Finance.validate(updated)
+        val entry = Entry(title = if (withdrawal) "Resgate • ${goal.name}" else "Guardar • ${goal.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "goal-transfer", paid = true, assetId = "goal:$goalId", transferIn = withdrawal)
+        Finance.validate(entry)
+        transaction { db -> insert(db, "goals", goal.id, Json.goal(updated)); insert(db, "entries", entry.id, Json.entry(entry)) }
+    }
+    @Synchronized fun saveInvestment(investment: Investment) {
+        Finance.validate(investment); insert(writableDatabase, "investments", investment.id, Json.investment(investment))
+    }
+    @Synchronized fun deleteInvestment(id: String) { writableDatabase.delete("investments", "id = ?", arrayOf(id)) }
+    @Synchronized fun contributeInvestment(id: String, amount: Long) {
+        require(amount in 1..Finance.MAX_AMOUNT) { "Informe um aporte positivo." }
+        val investment = read().investments.firstOrNull { it.id == id } ?: error("Investimento não encontrado.")
+        val updated = investment.copy(contributed = investment.contributed + amount, current = investment.current + amount)
+        Finance.validate(updated)
+        val entry = Entry(title = "Aporte • ${investment.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "investment-transfer", paid = true, assetId = "investment:$id")
+        Finance.validate(entry)
+        transaction { db -> insert(db, "investments", id, Json.investment(updated)); insert(db, "entries", entry.id, Json.entry(entry)) }
+    }
+
+    /** Quitação atômica. Chamar duas vezes não cria um segundo pagamento. */
+    @Synchronized fun saveCardPayment(cardId: String, month: YearMonth, amount: Long? = null) {
+        val snapshot = read()
+        val card = snapshot.cards.firstOrNull { it.id == cardId } ?: error("Cartão não encontrado.")
+        val outstanding = Finance.billDue(snapshot.entries, cardId, month)
+        if (outstanding == 0L) return
+        val payment = amount ?: outstanding
+        require(payment in 1..outstanding) { "Pagamento deve ser positivo e não exceder a fatura." }
+        saveEntry(Entry(title = "Pagamento • ${card.name}", amount = payment, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true, cardId = cardId, invoiceMonth = month.toString()))
+    }
+
+    @Synchronized fun exportBackup(): String {
+        var recordCount = 0L
+        var bodyBytes = 0L
+        TABLES.forEach { table ->
+            readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM $table", null).use { cursor ->
+                cursor.moveToFirst()
+                recordCount += cursor.getLong(0)
+                bodyBytes += cursor.getLong(1)
+            }
+        }
+        require(recordCount <= MAX_ROWS) { "Não foi possível exportar: o backup excederia o limite de 100 mil registros aceito na restauração." }
+        require(bodyBytes <= MAX_BACKUP_BYTES) { "Não foi possível exportar: o backup excederia o limite de 10 MB aceito na restauração." }
+        val json = JSONObject().put("format", "katto-backup").put("version", 1).put("currency", "BRL")
+        TABLES.forEach { table -> json.put(table, JSONArray(rows(table))) }
+        val content = json.toString(2)
+        // A mesma validação de tipos, datas, IDs, referências e limites vale nos dois sentidos.
+        validateBackup(content)
+        return content
+    }
+
+    @Synchronized fun importBackup(content: String) {
+        val decoded = validateBackup(content)
+        // Nada é excluído até que todas as coleções tenham passado pela validação.
+        transaction { db -> TABLES.forEach { table ->
+            db.delete(table, null, null)
+            decoded.getValue(table).forEach { insert(db, table, it.getString("id"), it) }
+        } }
+    }
+
+    private fun validateBackup(content: String): Map<String, List<JSONObject>> {
+        require(content.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Backup excede 10 MB." }
+        val json = JSONObject(content)
+        require(json.getString("format") == "katto-backup" && json.get("version") == 1 && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
+        val decoded = TABLES.associateWith { table ->
+            val array = json.getJSONArray(table)
+            require(array.length() <= MAX_ROWS) { "Backup contém registros demais." }
+            (0 until array.length()).map { array.getJSONObject(it) }.also { values ->
+                val ids = values.map { it.getString("id") }
+                require(ids.all { it.isNotBlank() && it.length <= 160 } && ids.toSet().size == ids.size) { "Identificadores duplicados ou inválidos." }
+            }
+        }
+        require(decoded.values.sumOf { it.size } <= MAX_ROWS) { "Backup contém registros demais." }
+        val entries = decoded.getValue("entries").map(Json::entry).onEach(Finance::validate)
+        val categories = decoded.getValue("categories").map(Json::category).onEach(Finance::validate)
+        val cards = decoded.getValue("cards").map(Json::card).onEach(Finance::validate)
+        decoded.getValue("recurring").map(Json::recurring).forEach(Finance::validate)
+        decoded.getValue("goals").map(Json::goal).forEach(Finance::validate)
+        decoded.getValue("investments").map(Json::investment).forEach(Finance::validate)
+        require(categories.isNotEmpty()) { "Backup deve conter ao menos uma categoria." }
+        val cardIds = cards.map { it.id }.toHashSet()
+        require(entries.all { it.cardId.isEmpty() || it.cardId in cardIds }) { "Backup contém cartão inexistente." }
+        decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").startsWith("recurring:")) { "Ocorrência excluída inválida." } }
+        return decoded
+    }
+
+    private fun rows(table: String): List<JSONObject> = readableDatabase.query(table, arrayOf("body"), null, null, null, null, "id").use { cursor ->
+        buildList { while (cursor.moveToNext()) add(JSONObject(cursor.getString(0))) }
+    }
+    private fun transaction(action: (SQLiteDatabase) -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try { action(db); db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+    companion object {
+        const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
+        private const val MAX_ROWS = 100_000
+        private const val MAX_CATCH_UP_MONTHS = 120
+        private val TABLES = listOf("entries", "categories", "cards", "recurring", "goals", "investments", "deleted_occurrences")
+        private fun insert(db: SQLiteDatabase, table: String, id: String, body: JSONObject) {
+            val values = ContentValues().apply { put("id", id); put("body", body.toString()) }
+            check(db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Não foi possível salvar o registro." }
+        }
+        fun defaultCategories(): List<Category> = listOf(
+            Category("food", "Alimentação", "#BA633E", 0), Category("home", "Moradia", "#557BA1", 1),
+            Category("transport", "Transporte", "#A78030", 2), Category("health", "Saúde", "#A55D79", 3),
+            Category("leisure", "Lazer", "#7A68A6", 4), Category("subscriptions", "Assinaturas", "#456E9B", 5),
+            Category("income", "Recebimentos", "#447A65", 6), Category("other", "Outros", "#73766F", 7),
+        )
+    }
+}
+
+/** Codificação explícita evita reflection, serialização de classes arbitrárias ou código executável. */
+private object Json {
+    fun entry(e: Entry) = JSONObject().put("id", e.id).put("title", e.title).put("amount", e.amount).put("kind", e.kind).put("date", e.date).put("category", e.category).put("paid", e.paid).put("cardId", e.cardId).put("purchaseId", e.purchaseId).put("installment", e.installment).put("installmentCount", e.installmentCount).put("assetId", e.assetId).put("transferIn", e.transferIn).put("invoiceMonth", e.invoiceMonth).put("settledOn", e.settledOn)
+    fun entry(j: JSONObject) = Entry(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("date"), j.getString("category"), bool(j, "paid"), j.getString("cardId"), j.getString("purchaseId"), integer(j, "installment"), integer(j, "installmentCount"), j.getString("assetId"), bool(j, "transferIn"), j.getString("invoiceMonth"), j.getString("settledOn"))
+    fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position)
+    fun category(j: JSONObject) = Category(j.getString("id"), j.getString("name"), j.getString("color"), integer(j, "position"))
+    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay)
+    fun card(j: JSONObject) = Card(j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"))
+    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth)
+    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"))
+    fun goal(g: Goal) = JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
+    fun goal(j: JSONObject) = Goal(j.getString("id"), j.getString("name"), long(j, "target"), long(j, "saved"))
+    fun investment(i: Investment) = JSONObject().put("id", i.id).put("name", i.name).put("contributed", i.contributed).put("current", i.current)
+    fun investment(j: JSONObject) = Investment(j.getString("id"), j.getString("name"), long(j, "contributed"), long(j, "current"))
+    private fun long(j: JSONObject, key: String): Long {
+        val value = j.get(key)
+        require(value is Int || value is Long) { "Campo $key deve ser um inteiro em centavos." }
+        return (value as Number).toLong()
+    }
+    private fun integer(j: JSONObject, key: String): Int {
+        val value = long(j, key)
+        require(value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "Campo $key fora do intervalo." }
+        return value.toInt()
+    }
+    private fun bool(j: JSONObject, key: String): Boolean {
+        val value = j.get(key)
+        require(value is Boolean) { "Campo $key deve ser booleano." }
+        return value
+    }
+}

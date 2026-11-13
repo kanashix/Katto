@@ -1,0 +1,176 @@
+package dev.katto.app
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+
+private fun identifier() = UUID.randomUUID().toString()
+
+data class Entry(
+    val id: String = identifier(),
+    val title: String,
+    val amount: Long,
+    val kind: String,
+    val date: String,
+    val category: String,
+    val paid: Boolean = false,
+    val cardId: String = "",
+    val purchaseId: String = "",
+    val installment: Int = 0,
+    val installmentCount: Int = 0,
+    val assetId: String = "",
+    val transferIn: Boolean = false,
+    val invoiceMonth: String = "",
+    val settledOn: String = "",
+)
+
+data class Category(val id: String = identifier(), val name: String, val color: String = "#447A65", val position: Int = 0)
+data class Card(val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int)
+data class Recurring(
+    val id: String = identifier(), val title: String, val amount: Long, val kind: String,
+    val category: String, val day: Int, val subscription: Boolean = false,
+    val startMonth: String = YearMonth.now().toString(),
+)
+data class Goal(val id: String = identifier(), val name: String, val target: Long, val saved: Long = 0)
+data class Investment(val id: String = identifier(), val name: String, val contributed: Long, val current: Long)
+data class Snapshot(
+    val entries: List<Entry> = emptyList(), val categories: List<Category> = emptyList(),
+    val cards: List<Card> = emptyList(), val recurring: List<Recurring> = emptyList(),
+    val goals: List<Goal> = emptyList(), val investments: List<Investment> = emptyList(),
+)
+
+/** Valores em centavos de BRL. Nenhuma função depende de saldo ou cotação remotos. */
+object Finance {
+    const val MAX_AMOUNT = 9_000_000_000_000L
+    fun validate(e: Entry) {
+        text(e.id); text(e.title); text(e.category)
+        require(e.amount in 1..MAX_AMOUNT) { "Informe um valor positivo em centavos." }
+        require(e.kind in setOf("income", "expense", "transfer")) { "Tipo de lançamento inválido." }
+        LocalDate.parse(e.date)
+        require(e.settledOn.isEmpty() || e.paid) { "Lançamento pendente não possui data de liquidação." }
+        if (e.settledOn.isNotEmpty()) LocalDate.parse(e.settledOn)
+        require(e.cardId.length <= 160 && e.purchaseId.length <= 160 && e.assetId.length <= 165) { "Identificador muito longo." }
+        require(e.installmentCount in 0..360 && e.installment in 0..e.installmentCount) { "Parcelamento inválido." }
+        require((e.installmentCount == 0) == (e.installment == 0)) { "Número da parcela inválido." }
+        require(e.cardId.isEmpty() || e.kind != "income") { "Receitas devem entrar na conta." }
+        require(e.kind != "transfer" || (e.cardId.isNotEmpty() xor e.assetId.isNotEmpty())) { "Transferência exige um cartão ou um destino patrimonial." }
+        require(e.assetId.isEmpty() || (e.kind == "transfer" && (e.assetId.startsWith("goal:") || e.assetId.startsWith("investment:")))) { "Destino patrimonial inválido." }
+        require(!e.transferIn || (e.kind == "transfer" && e.cardId.isEmpty())) { "Entrada por transferência inválida." }
+        require(e.invoiceMonth.isEmpty() || (e.kind == "transfer" && e.cardId.isNotEmpty())) { "Competência de fatura inválida." }
+        if (e.kind == "transfer" && e.cardId.isNotEmpty()) YearMonth.parse(e.invoiceMonth)
+    }
+    fun validate(c: Category) {
+        text(c.id); text(c.name)
+        require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor inválida." }
+        require(c.position in 0..100_000) { "Posição inválida." }
+    }
+    fun validate(c: Card) {
+        text(c.id); text(c.name)
+        require(c.limit in 1..MAX_AMOUNT) { "Limite inválido." }
+        require(c.closingDay in 1..31 && c.dueDay in 1..31) { "Dia deve estar entre 1 e 31." }
+    }
+    fun validate(r: Recurring) {
+        text(r.id); text(r.title); text(r.category)
+        require(r.id.length <= 140) { "Identificador de recorrência muito longo." }
+        require(r.amount in 1..MAX_AMOUNT && r.day in 1..31) { "Valor ou dia inválido." }
+        require(r.kind in setOf("income", "expense")) { "Tipo de recorrência inválido." }
+        require(!r.subscription || r.kind == "expense") { "Assinatura deve ser uma despesa." }
+        YearMonth.parse(r.startMonth)
+    }
+    fun validate(g: Goal) {
+        text(g.id); text(g.name)
+        require(g.target in 1..MAX_AMOUNT && g.saved in 0..MAX_AMOUNT) { "Valor do cofrinho inválido." }
+    }
+    fun validate(i: Investment) {
+        text(i.id); text(i.name)
+        require(i.contributed in 0..MAX_AMOUNT && i.current in 0..MAX_AMOUNT) { "Valor de investimento inválido." }
+    }
+    private fun text(value: String) {
+        require(value.isNotBlank() && value.length <= 160) { "Preencha o campo (até 160 caracteres)." }
+    }
+
+    /** Caixa realizado até a data: cartão só afeta caixa no pagamento da fatura. */
+    fun balance(entries: List<Entry>, asOf: LocalDate = LocalDate.now()): Long = entries
+        .filter { it.paid && !cashDate(it).isAfter(asOf) }
+        .sumOf { when {
+            it.kind == "income" -> it.amount
+            it.kind == "expense" && it.cardId.isEmpty() -> -it.amount
+            it.kind == "transfer" -> if (it.transferIn) it.amount else -it.amount
+            else -> 0L
+        } }
+
+    /** Caixa projetado até o horizonte, incluindo atrasados e faturas sem contar a compra duas vezes. */
+    fun projected(entries: List<Entry>, through: LocalDate = YearMonth.now().atEndOfMonth()): Long {
+        val due = entries.filter { !LocalDate.parse(it.date).isAfter(through) }
+        val pendingCash = due.filter { it.cardId.isEmpty() && (!it.paid || cashDate(it).isAfter(through)) }.sumOf {
+            when (it.kind) { "income" -> it.amount; "expense" -> -it.amount; "transfer" -> if (it.transferIn) it.amount else -it.amount; else -> 0L }
+        }
+        val cardPurchases = due.filter { it.kind == "expense" && it.cardId.isNotEmpty() }
+        val pendingBills = cardPurchases.groupBy { it.cardId to YearMonth.from(LocalDate.parse(it.date)) }
+            .entries.sumOf { (key, purchases) ->
+                val payments = entries.filter { it.kind == "transfer" && it.paid && !cashDate(it).isAfter(through) && it.cardId == key.first && it.invoiceMonth == key.second.toString() }.sumOf { it.amount }
+                (purchases.sumOf { it.amount } - payments).coerceAtLeast(0)
+            }
+        return balance(entries, through) + pendingCash - pendingBills
+    }
+
+    /** Gastos por competência do lançamento/parcela; pagamentos de fatura são transferências. */
+    fun spendingByCategory(entries: List<Entry>, month: YearMonth): Map<String, Long> = entries
+        .filter { it.kind == "expense" && YearMonth.from(LocalDate.parse(it.date)) == month }
+        .groupBy { it.category }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
+        .toList().sortedByDescending { it.second }.toMap()
+
+    fun billTotal(entries: List<Entry>, cardId: String, month: YearMonth): Long = entries
+        .filter { it.cardId == cardId && it.kind == "expense" && YearMonth.from(LocalDate.parse(it.date)) == month }.sumOf { it.amount }
+
+    fun billDue(entries: List<Entry>, cardId: String, month: YearMonth): Long {
+        val payments = entries.filter { it.cardId == cardId && it.kind == "transfer" && it.paid && it.invoiceMonth == month.toString() }.sumOf { it.amount }
+        return (billTotal(entries, cardId, month) - payments).coerceAtLeast(0)
+    }
+
+    private fun cashDate(entry: Entry): LocalDate = LocalDate.parse(entry.settledOn.ifEmpty { entry.date })
+
+    fun cardOutstanding(entries: List<Entry>, cardId: String): Long = entries
+        .filter { it.cardId == cardId && it.kind == "expense" }
+        .map { YearMonth.from(LocalDate.parse(it.date)) }.distinct().sumOf { billDue(entries, cardId, it) }
+
+    /** O primeiro vencimento respeita fechamento e meses curtos. No dia de fechamento entra na fatura atual. */
+    fun invoiceDueDate(purchaseDate: LocalDate, card: Card): LocalDate {
+        validate(card)
+        var closingMonth = YearMonth.from(purchaseDate)
+        val close = dayInMonth(closingMonth, card.closingDay)
+        if (purchaseDate.isAfter(close)) closingMonth = closingMonth.plusMonths(1)
+        val dueMonth = if (card.dueDay <= card.closingDay) closingMonth.plusMonths(1) else closingMonth
+        return dayInMonth(dueMonth, card.dueDay)
+    }
+
+    fun dayInMonth(month: YearMonth, day: Int): LocalDate {
+        require(day in 1..31) { "Dia inválido." }
+        return month.atDay(day.coerceAtMost(month.lengthOfMonth()))
+    }
+
+    fun splitInstallments(total: Long, count: Int): List<Long> {
+        require(total in 1..MAX_AMOUNT && count in 1..360 && total >= count) { "Parcelas devem ter ao menos um centavo." }
+        val base = total / count
+        val remainder = total % count
+        return List(count) { base + if (it < remainder) 1 else 0 }
+    }
+
+    fun installmentEntries(title: String, total: Long, count: Int, purchaseDate: LocalDate, card: Card, category: String): List<Entry> {
+        val firstDue = invoiceDueDate(purchaseDate, card)
+        val purchaseId = identifier()
+        return splitInstallments(total, count).mapIndexed { index, amount ->
+            Entry(title = title, amount = amount, kind = "expense", date = dayInMonth(YearMonth.from(firstDue).plusMonths(index.toLong()), card.dueDay).toString(), category = category, cardId = card.id, purchaseId = purchaseId, installment = index + 1, installmentCount = count).also(::validate)
+        }
+    }
+
+    fun remainingInstallments(entries: List<Entry>, purchaseId: String): Int = entries
+        .filter { it.purchaseId == purchaseId && it.kind == "expense" && it.cardId.isNotEmpty() }
+        .count { billDue(entries, it.cardId, YearMonth.from(LocalDate.parse(it.date))) > 0 }
+
+    fun recurringEntry(rule: Recurring, month: YearMonth): Entry? {
+        validate(rule)
+        if (month < YearMonth.parse(rule.startMonth)) return null
+        return Entry(id = "recurring:${rule.id}:$month", title = rule.title, amount = rule.amount, kind = rule.kind, date = dayInMonth(month, rule.day).toString(), category = rule.category).also(::validate)
+    }
+}
