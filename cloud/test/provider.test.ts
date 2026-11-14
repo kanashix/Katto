@@ -40,7 +40,7 @@ test('the reader sends credentials only to official auth and its key only to the
   assert.equal(calls[1].init.body, undefined);
   assert.equal(new Headers(calls[1].init.headers).get('X-API-KEY'), 'synthetic-api-key');
   for (const call of calls) {
-    assert.equal(call.init.redirect, 'error');
+    assert.equal(call.init.redirect, 'manual');
     assert(call.init.signal instanceof AbortSignal);
     assert.equal(new Headers(call.init.headers).get('Accept'), 'application/json');
   }
@@ -118,7 +118,7 @@ test('redirects never turn into another upstream request or expose their respons
   const calls: string[] = [];
   const request: typeof fetch = async (input, init) => {
     calls.push(String(input));
-    assert.equal(init?.redirect, 'error');
+    assert.equal(init?.redirect, 'manual');
     return new Response('synthetic-private-response', { status: 302, headers: { Location: 'https://untrusted.invalid/' } });
   };
   await assert.rejects(() => createPluggyReader(credentials, request).fetchItem(ITEM_ID), rejectsCode('provider_unavailable', true));

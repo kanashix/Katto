@@ -6,15 +6,27 @@ Data: 13/11/2026, horário de Fortaleza. Escopo: hospedagem gratuita do webhook,
 
 - 62 testes aprovados: 15 do D1, 27 de provider/processor e 20 do receiver.
 - TypeScript aprovado. Bundle Workers preparado por `wrangler deploy --dry-run`; sem credenciais incorporadas, aproximadamente 25 KiB antes de gzip.
-- Smoke real no workerd/Miniflare: 401 sem segredo, 400 para corpo inválido autenticado, 202 após gravar D1, 200 para duplicata, 200 para evento ignorado e 404 para caminho desconhecido.
+- Dois smokes reais no workerd/Miniflare: o receiver verifica 401/400/202/duplicata 200/ignorado 200/caminho 404; o provider verifica auth simulada, Item 404 e recusa de 302 sem seguir Location.
 - Um único evento sintético durável, recuperável pelo Cron; zero campos financeiros persistidos e zero chamadas externas. Runtime temporário encerrado após o teste.
 - Migração local aplicada com sucesso. Revisão independente sem bloqueadores de código; concorrência definida em um.
 
 ## Nuvem
 
-Conta Cloudflare autorizada pelo usuário; banco D1 e fila criados no plano gratuito. Migração remota aplicada. A primeira publicação foi recusada pelo provedor porque o e-mail da conta ainda não foi confirmado (`10034`). Nenhum endpoint público foi anunciado como funcional e nenhum webhook Pluggy foi cadastrado nesta etapa.
+Conta Cloudflare autorizada e e-mail confirmado pelo usuário; banco D1, fila, migração remota, secrets e Worker publicados no plano gratuito, sem compra de domínio ou ativação de plano pago por esta configuração.
 
-A próxima etapa é confirmar o e-mail, concluir o deploy, configurar os secrets e testar HTTPS/autenticação/persistência antes de registrar a URL. Recursos, endereço e conclusão de CI serão registrados aqui após a verificação.
+Receptor: `https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy`. Confirmados HTTPS, 404 na raiz, 405 para GET do callback, 401 sem segredo, 400 para corpo inválido autenticado e 200 para evento autenticado não implementado. Não houve desafio da borda com o User-Agent usado.
+
+O cadastro Pluggy `99e53ce9-c4fd-4ed3-bc20-8d17660db50a`, evento `all`, foi criado e reconsultado pela API. URL e segredo do header foram conferidos sem imprimir seu valor; registros de outros destinos foram preservados. Apenas os três eventos de Item implementados são processados.
+
+Teste sintético de Item inexistente retornou 202 após persistir e 200 na duplicação. Após corrigir uma incompatibilidade do Fetch, o ACK final levou **451 ms**, e o consumidor autenticou no provider e marcou a ausência do Item como `provider_not_found`, em uma tentativa. Isso verifica transporte/armazenamento/consumo e não comprova conexão bancária real. Os dois registros sintéticos dessa validação foram removidos; nenhuma observação financeira foi produzida.
+
+### Regressão encontrada
+
+O Fetch nativo Workers não implementa `redirect: 'error'`. A primeira execução enfileirou corretamente, mas falhou antes de consultar a API. O teste específico no workerd reproduziu esse TypeError. A correção usa `manual` e rejeita 3xx, sem encaminhar credenciais a outro destino. O smoke nativo passou com duas chamadas simuladas e também comprovou que Location não é seguido. A verificação em produção confirmou o tratamento 404 esperado. [Documentação oficial](https://developers.cloudflare.com/workers/runtime-apis/request/#parameters).
+
+### CI e metadados
+
+O [CI Cloudflare inicial](https://github.com/kanashix/Katto/actions/runs/43541165148) e o [CI Android](https://github.com/kanashix/Katto/actions/runs/43541165119) passaram para `344c2d2`. O CI da correção e os [metadados da publicação](../cloud/deployment.json) completam esta evidência; a correção possui testes locais de runtime aprovados.
 
 ## Limites
 

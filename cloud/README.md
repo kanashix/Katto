@@ -44,7 +44,7 @@ pnpm build
 pnpm test:runtime
 ```
 
-Os testes não precisam de conta Cloudflare ou credenciais Pluggy. O teste de runtime usa workerd/Miniflare com D1 real local e saídas externas bloqueadas, sem consumidor financeiro. As migrações são schema-only em `migrations/`; não editar uma migração já aplicada.
+Os testes não precisam de conta Cloudflare ou credenciais Pluggy. Os testes de runtime usam workerd/Miniflare com D1 real local e saídas externas bloqueadas. Um segundo cenário exercita o Fetch nativo do provider, incluindo auth simulada, 404 e recusa de redirect. As migrações são schema-only em `migrations/`; não editar uma migração já aplicada.
 
 ## Publicar na sua conta
 
@@ -80,4 +80,10 @@ Um registro `all` pode apontar para este serviço; somente os três eventos impl
 
 ## Estado desta entrega
 
-Código, 62 testes unitários e validação de runtime local preparados. Conta autorizada e recursos D1/fila criados. Publicação e cadastro aguardam a confirmação do e-mail da conta Cloudflare; não há URL de produção validada ainda. O [relatório](../docs/validation-cloud-webhook.md) será atualizado após essa etapa.
+Publicado e cadastrado na Pluggy com evento `all`, cabeçalho secreto e User-Agent próprio. Endereço do receptor:
+
+```text
+https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy
+```
+
+A URL recebe POST; abrir no navegador usa GET e retorna 405, como esperado. Não é uma página de configuração pública. Os três eventos de Item são processados; os demais são ignorados após autenticação. O teste HTTPS retornou 202 após commit em 451 ms e 200 para duplicata. Queue e autenticação do provider foram verificados com um Item sintético inexistente, sem conexão bancária real; os registros de teste foram removidos. [Relatório](../docs/validation-cloud-webhook.md) e [metadados sem segredos](deployment.json).

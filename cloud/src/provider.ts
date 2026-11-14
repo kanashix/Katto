@@ -84,10 +84,10 @@ export function createPluggyReader(
   async function requestJson(path: string, init: RequestInit): Promise<unknown> {
     const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
-      const response = await request(`${ORIGIN}${path}`, { ...init, redirect: 'error', signal });
+      const response = await request(`${ORIGIN}${path}`, { ...init, redirect: 'manual', signal });
       if (signal.aborted) throw unavailable();
-      // Native fetch rejects redirects with redirect:error. Reject a redirect
-      // returned by an injected implementation as well, without reading its body.
+      // Workers implements follow/manual, not redirect:error. Keep credentials
+      // on the fixed origin by returning and rejecting every 3xx ourselves.
       if (response.redirected || response.status >= 300 && response.status < 400) throw unavailable();
       if (response.status === 401) {
         cached = undefined;

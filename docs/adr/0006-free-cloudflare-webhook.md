@@ -1,6 +1,6 @@
 # ADR 0006 — endpoint HTTPS gratuito com D1 e Queues
 
-- Estado: adaptador implementado e validado localmente; publicação em andamento.
+- Estado: publicado e cadastrado na Pluggy; validação sintética em produção concluída.
 - Data: 13/11/2026, horário de Fortaleza.
 - Motivação: o usuário solicitou domínio/hospedagem gratuitos para o webhook público.
 
@@ -21,3 +21,5 @@ Render/Koyeb gratuitos não preservam diretamente o processo contínuo e o SQLit
 ## Verificação
 
 Testes exercitam receiver, transações/leases D1, API REST, cache, deadlines e normalização. O smoke em workerd valida D1 de runtime com rede externa bloqueada. Publicação exige conta autorizada, e-mail confirmado, migrações remotas, secrets e testes HTTPS antes do cadastro da Pluggy. Uma resposta sintética não deve ser anunciada como entrega real do fornecedor. [Evidência](../validation-cloud-webhook.md).
+
+Na validação publicada, o modo Fetch `redirect: 'error'` falhou antes da consulta no runtime Workers, embora passasse no teste Node. Adotar `manual` com recusa explícita de todo 3xx mantém credenciais na origem fixa sem usar esse modo incompatível. O segundo smoke nativo cobre essa regressão, auth/Item simulados e ausência de seguimento de redirect. [Contrato Workers Request](https://developers.cloudflare.com/workers/runtime-apis/request/#parameters).

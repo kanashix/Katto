@@ -1,0 +1,14 @@
+{
+  "origin": "https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev",
+  "webhookUrl": "https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy",
+  "workerName": "katto-pluggy-webhooks",
+  "workerVersionId": "7d1357c0-9083-473d-b986-0a341d1451ff",
+  "databaseName": "katto-pluggy-inbox",
+  "queueName": "katto-pluggy-events",
+  "pluggyWebhookId": "99e53ce9-c4fd-4ed3-bc20-8d17660db50a",
+  "subscribedEvent": "all",
+  "processedEvents": ["item/created", "item/updated", "item/error"],
+  "headersContainSharedSecret": true,
+  "paidPlanActivatedByThisSetup": false,
+  "verification": { "synthetic": true, "acceptedStatus": 202, "duplicateStatus": 200, "acknowledgmentMs": 451, "bankConnectionCreated": false }
+}

@@ -7,6 +7,8 @@
 - API REST nativa com origem fixa, respostas limitadas, timeout e cache privado; secrets enviados por stdin ao provedor.
 - Subdomínio `workers.dev` previsto dentro das cotas gratuitas, sem compra de domínio ou ativação de plano pago.
 - 62 testes e smoke real em workerd/Miniflare; publicação exige confirmação do e-mail Cloudflare e verificação HTTPS.
+- Publicado em subdomínio gratuito `workers.dev` e cadastrado na Pluggy com header secreto; ACK sintético em produção de 451 ms.
+- Corrigido Fetch do provider para `redirect: manual` com recusa de 3xx; novo smoke nativo cobre a incompatibilidade com `redirect: error`.
 
 ## Não lançado — webhooks Pluggy
 
