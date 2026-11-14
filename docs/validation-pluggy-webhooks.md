@@ -47,4 +47,4 @@ Consulte [configuração/registro/operação](../server/WEBHOOKS.md) e [ADR 0005
 
 ## GitHub Actions
 
-O workflow existente executa toda a suíte, tipagem, build e as verificações do frontend. O resultado remoto será registrado depois da publicação.
+O [workflow do servidor](https://github.com/kanashix/Katto/actions/runs/43534958412) passou para o commit [`848963e`](https://github.com/kanashix/Katto/commit/848963e24f0b8d833cdcba886ba9d338720dbc8a), incluindo os 74 testes, tipagem, build, verificações do frontend e upload do artefato de navegador.
