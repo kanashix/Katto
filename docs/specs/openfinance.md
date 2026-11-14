@@ -1,6 +1,6 @@
 # Preparação do plugin Open Finance / Pluggy
 
-Status: endpoint de Connect Token preparado e protegido em `server/`; restante do contrato é integração futura. Não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
+Status: endpoint de Connect Token protegido e frontend Pluggy Connect preparados em `server/`; login, persistência de conexão e importação são integração futura. Não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
 
 ## Stack recomendada do endpoint
 
@@ -36,6 +36,12 @@ Somente leitura nesta fase. Não incluir criação de pagamentos, transferência
 O servidor usa `process.env.CLIENT_ID` e `process.env.CLIENT_SECRET`, configurados manualmente pelo usuário, apenas no módulo `server-only`. O corpo pode ser `{}`; `clientUserId` opcional precisa corresponder à sessão verificada. O SDK recebe `createConnectToken(undefined, { clientUserId: user.id, avoidDuplicates: true })`. A resposta bem-sucedida contém somente `accessToken`, sem cache. Não há suporte a reconexão/`itemId` nesta rota.
 
 A implementação inclui limite por usuário/processo, validação de corpo de até 4 KiB e sanitização de erros. Não foram enviadas chamadas reais à Pluggy. Veja [execução e autenticação](../../server/README.md) e [evidência de validação](../validation-connect-token.md).
+
+## Widget web preparado
+
+`GET /open-finance` apresenta o componente React Pluggy Connect. A ação de conectar usa o endpoint POST existente; sem login, exibe erro recuperável 401 antes de carregar o SDK no navegador. Token fica no estado transitório da tentativa. Há cancelamento, tempo limite de preparação, nova tentativa, `onLoadError`, `onError` e proteção contra callbacks de tentativas anteriores. Não há logs de tokens ou de `itemData`.
+
+A opção `includeSandbox` começa ativada, conforme o código solicitado; inclui instituições de teste e deve ser desativada em produção. Ela não limita a seleção aos conectores de teste. `onSuccess` fornece somente `item.id` ao callback opcional `onConnected`; a página não o envia a endpoint fictício. Persistência, autorização de propriedade e sincronização continuam pendentes. [Introdução oficial](https://docs.pluggy.ai/en/docs/connect-widget/introduction), [ambientes](https://docs.pluggy.ai/en/docs/connect-widget/environments), [validação local](../validation-connect-widget.md).
 
 ## Contrato proposto entre app e backend
 

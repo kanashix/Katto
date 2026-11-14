@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — widget Pluggy Connect
+
+- Adicionada tela web `/open-finance` com `react-pluggy-connect` 2.12.0 e identidade visual Katto.
+- Ação explícita de conectar solicita `accessToken` por POST, sem carregar o widget quando a sessão não é autorizada.
+- Estados de carregamento, cancelamento, tempo limite, erro, nova tentativa e autorização; opção de incluir instituições de teste.
+- Import do SDK restrito à ação no navegador, callbacks protegidos contra respostas antigas e fechamento após sucesso, sem logs de tokens ou objetos financeiros.
+- Nove testes adicionais do cliente HTTP; verificações de navegador isoladas do provedor e CI ampliado.
+- Login e associação persistente de Item continuam pendentes; nenhum token real foi incorporado e não há importação bancária para o Android.
+
 ## Não lançado — servidor Connect Token
 
 - Adicionado `server/app/api/connect-token/route.ts`, com SDK Pluggy fixado e credenciais lidas somente em módulos server-side.

@@ -28,5 +28,14 @@ jobs:
         run: pnpm test
       - name: Type-check
         run: pnpm typecheck
-      - name: Build API
+      - name: Build web service
         run: pnpm build
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Check Open Finance UI without provider access
+        run: pnpm test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: katto-openfinance-qa
+          path: server/.qa/

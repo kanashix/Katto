@@ -1,6 +1,6 @@
 # Katto Connect Token server
 
-Minimal Next.js App Router service for `POST /api/connect-token`. The Android app and the offline preview remain independent of this service.
+Next.js App Router service for `POST /api/connect-token`, with a React Pluggy Connect frontend at `/open-finance`. The Android app and the offline preview remain independent of this service.
 
 **Authentication is intentionally unconfigured.** The user chose to prepare a protected route and configure login later. All real requests currently return `401`, even if Pluggy credentials are present. No public token-issuing fallback exists.
 
@@ -30,6 +30,28 @@ NEXT_TELEMETRY_DISABLED=1 pnpm start
 ```
 
 No Pluggy credentials are needed to build or run the mocked tests. The service is not deployed by these instructions.
+
+## Open the widget
+
+Visit [Open Finance](http://127.0.0.1:3001/open-finance) after starting the service. `components/OpenFinanceConnect.tsx` is a Client Component. Unlike the original snippet's default GET, its button calls **POST** `/api/connect-token` with `{}`, the current same-origin session and no HTTP caching. Loading, cancellation, a 20-second preparation timeout, errors and retries are explicit. No token is requested automatically on page load.
+
+The package accesses `window` during import, so it is imported only inside the browser action, after an authorized token response. The token stays in transient React state and is discarded from that state when the attempt ends. It is never written to storage, source, logs or a URL. The SDK necessarily receives its own copy; this is not a promise of secure browser-memory erasure. Failed authorization does not load or contact the provider widget.
+
+`includeSandbox` defaults to `true`, matching the requested example. The checkbox includes test institutions alongside real institutions; it does not make the flow sandbox-only. Turn it off for production. Both `onError` and `onLoadError` show fixed messages without logging SDK errors or financial objects. A failed chunk import also produces a retry action. The user must complete consent in Pluggy Connect; the Katto page collects no bank password.
+
+`onSuccess` validates `item.id` and offers an optional `onConnected(itemId)` callback for future backend association. The route page deliberately supplies no persistence callback: **no Item-registration endpoint exists yet**, and the UI says that automatic import is unavailable. Before adding one, authenticate the caller and verify Item ownership server-side. SDK success alone does not mean financial data was imported. Closing after success cannot overwrite the success state.
+
+[Official widget introduction](https://docs.pluggy.ai/en/docs/connect-widget/introduction), [environment settings](https://docs.pluggy.ai/en/docs/connect-widget/environments), [UI decisions](../docs/design/openfinance-widget.md).
+
+Browser verification uses synthetic responses and blocks provider traffic:
+
+```bash
+pnpm exec playwright install --with-deps chromium
+pnpm build
+pnpm test:browser
+```
+
+The check starts and stops a local production server. Screenshots/report default to ignored `.qa/`; set `KATTO_QA_OUTPUT_DIR` to choose another output directory. It does not open a real bank connection or use the token previously shared in chat.
 
 ## Configure login later
 
@@ -70,6 +92,8 @@ The original object-first snippet does not match the pinned SDK. A lazy server-o
 
 ## Validation and limits
 
-Eighteen tests cover authentication, impersonation, input/stream size, SDK argument order, token-only/no-store responses, secret-safe failures, limiter behavior and lazy singleton configuration using fake injected values. TypeScript checking and a production Next.js build passed. A real HTTP check confirmed `POST → 401/no-store` and `GET → 405`; static client bundles contained no credential-variable or SDK references.
+Twenty-seven tests cover the protected endpoint (18) and the client HTTP boundary (9), using fake injected values. They exercise authentication, impersonation, input/stream size, SDK argument order, token-only/no-store responses, secret-safe failures, limiter behavior, lazy singleton configuration, POST/response validation and request cancellation. TypeScript checking and a production Next.js build passed. Local HTTP confirmed `POST → 401/no-store` and `GET → 405`; static client bundles contained no `CLIENT_ID`, `CLIENT_SECRET` or server `pluggy-sdk` references. The widget intentionally has its own browser SDK.
 
-No real Pluggy authentication, Connect Token issuance, widget connection or deployment was tested. The login adapter remains the explicit next step. See [validation](../docs/validation-connect-token.md).
+Twelve browser checks passed with zero provider requests, including responsive layouts, keyboard/focus, real local 401/retry, cancellation/stale responses, sanitized failures and a blocked lazy import. A focus regression found during verification was fixed by restoring focus after React commits the enabled retry button.
+
+No real Pluggy authentication, Connect Token issuance, widget consent or deployment was tested. The login adapter remains the explicit next step. See [endpoint validation](../docs/validation-connect-token.md) and [widget validation](../docs/validation-connect-widget.md).

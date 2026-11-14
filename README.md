@@ -16,7 +16,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem
 | Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
-| Open Finance | Interface de plugin, endpoint Next.js protegido e especificação Pluggy; autenticação e conexão bancária real ainda não ativadas. |
+| Open Finance | Interface de plugin, endpoint Next.js protegido e widget web Pluggy Connect em `/open-finance`; login, associação de conexões e importação bancária ainda pendentes. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
@@ -31,6 +31,8 @@ A revisão deixou de usar Figma a pedido do usuário. O [relatório de design](d
 O diretório [server/](server/README.md) contém o endpoint Next.js `POST /api/connect-token`, com `pluggy-sdk` e credenciais exclusivamente server-side. Por escolha do usuário, o adaptador de login fica para uma etapa posterior: a rota retorna **401** até uma sessão real ser integrada. Informar credenciais Pluggy, sozinho, não remove essa proteção.
 
 Configure você mesmo `CLIENT_ID` e `CLIENT_SECRET` no ambiente do servidor ou em `server/.env.local` ignorado pelo Git. Não envie esses valores no chat, APK, preview ou variáveis `NEXT_PUBLIC_*`. O backend tem instalação e validação próprias; não foi implantado e não altera os dados locais do Android. Veja a [validação do endpoint](docs/validation-connect-token.md).
+
+Após iniciar o serviço, abra `http://127.0.0.1:3001/open-finance`. O botão solicita um token por **POST**, trata erros e carrega o widget somente depois da autorização do servidor. A tela mantém o bloqueio 401 até integrar o login e não usa tokens colados no código. A opção de incluir instituições de teste começa ativada, como no exemplo solicitado; desative-a para produção. A conclusão do widget ainda não persiste a conexão nem importa dados para o Android. [Decisões da tela](docs/design/openfinance-widget.md) e [validação](docs/validation-connect-widget.md).
 
 ## Executar e compilar
 
