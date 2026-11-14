@@ -1,5 +1,12 @@
 # Changelog
 
+## Não lançado — migração da aplicação Pluggy — 2026-11-13
+
+- Credenciais substituídas no ambiente privado local e nos secrets Cloudflare; Next.js reiniciado, com segredo do webhook e bancos preservados.
+- Novos callbacks `all` e `item/created` ativos, com URL e cabeçalho secreto conferidos; dois callbacks gerenciados anteriores desativados sem exclusão.
+- Autenticação nova confirmada com 200; evento sintético ignorado na nuvem em 213 ms, aplicação anterior rejeitada com 403 e requisição sem segredo com 401. Local confirmou 200 para evento ignorado e 403 para a aplicação anterior; Connect Token mantém 401 sem login.
+- ACK de 451 ms mantido como evidência histórica anterior à troca. Sem conexão bancária ou processamento de Item real nesta migração.
+
 ## Não lançado — hospedagem gratuita do webhook
 
 - Adaptador Cloudflare Workers com D1, Queues e recuperação por Cron, preservando a versão local Node/SQLite.
@@ -7,7 +14,7 @@
 - API REST nativa com origem fixa, respostas limitadas, timeout e cache privado; secrets enviados por stdin ao provedor.
 - Subdomínio `workers.dev` previsto dentro das cotas gratuitas, sem compra de domínio ou ativação de plano pago.
 - 62 testes e smoke real em workerd/Miniflare; publicação exige confirmação do e-mail Cloudflare e verificação HTTPS.
-- Publicado em subdomínio gratuito `workers.dev` e cadastrado na Pluggy com header secreto; ACK sintético em produção de 451 ms.
+- Publicado em subdomínio gratuito `workers.dev` e cadastrado na Pluggy com header secreto; ACK sintético histórico de 451 ms na implantação anterior à migração de aplicação.
 - Corrigido Fetch do provider para `redirect: manual` com recusa de 3xx; novo smoke nativo cobre a incompatibilidade com `redirect: error`.
 
 ## Não lançado — webhooks Pluggy

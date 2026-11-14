@@ -80,10 +80,12 @@ Um registro `all` pode apontar para este serviço; somente os três eventos impl
 
 ## Estado desta entrega
 
-Publicado e cadastrado na Pluggy com evento `all`, cabeçalho secreto e User-Agent próprio. Endereço do receptor:
+Publicado e cadastrado na nova aplicação Pluggy com registros ativos `all` e `item/created`, ambos com cabeçalho secreto. A migração de 13/11/2026 preservou o segredo do webhook e os bancos; os dois callbacks gerenciados anteriores foram desativados, sem exclusão. Endereço do receptor:
 
 ```text
 https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy
 ```
 
-A URL recebe POST; abrir no navegador usa GET e retorna 405, como esperado. Não é uma página de configuração pública. Os três eventos de Item são processados; os demais são ignorados após autenticação. O teste HTTPS retornou 202 após commit em 451 ms e 200 para duplicata. Queue e autenticação do provider foram verificados com um Item sintético inexistente, sem conexão bancária real; os registros de teste foram removidos. [Relatório](../docs/validation-cloud-webhook.md) e [metadados sem segredos](deployment.json).
+A URL recebe POST; abrir no navegador usa GET e retorna 405, como esperado. Não é uma página de configuração pública. Os três eventos de Item são processados; os demais são ignorados após autenticação. Após a troca, a autenticação das novas credenciais retornou 200; um evento sintético não implementado foi ignorado com 200 em 213 ms, a aplicação anterior foi rejeitada com 403 e uma requisição sem segredo retornou 401. O serviço local também aceitou o evento ignorado e rejeitou a aplicação anterior; Connect Token continua em 401 sem login.
+
+Na implantação inicial, antes da migração, o teste HTTPS retornou 202 após commit em 451 ms e 200 para duplicata. Queue e autenticação do provider foram então verificados com um Item sintético inexistente; os registros de teste foram removidos. Esses resultados históricos não validam o processamento de Item com as credenciais novas. Não houve conexão bancária real. [Relatório](../docs/validation-cloud-webhook.md) e [metadados sem segredos](deployment.json).

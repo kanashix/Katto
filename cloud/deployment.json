@@ -2,13 +2,66 @@
   "origin": "https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev",
   "webhookUrl": "https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy",
   "workerName": "katto-pluggy-webhooks",
-  "workerVersionId": "7d1357c0-9083-473d-b986-0a341d1451ff",
+  "workerVersionId": "692be7a9-f518-48a8-af21-d07ae1e07cac",
   "databaseName": "katto-pluggy-inbox",
   "queueName": "katto-pluggy-events",
-  "pluggyWebhookId": "99e53ce9-c4fd-4ed3-bc20-8d17660db50a",
-  "subscribedEvent": "all",
-  "processedEvents": ["item/created", "item/updated", "item/error"],
+  "processedEvents": [
+    "item/created",
+    "item/updated",
+    "item/error"
+  ],
   "headersContainSharedSecret": true,
   "paidPlanActivatedByThisSetup": false,
-  "verification": { "synthetic": true, "acceptedStatus": 202, "duplicateStatus": 200, "acknowledgmentMs": 451, "bankConnectionCreated": false }
+  "verification": {
+    "synthetic": true,
+    "acceptedStatus": 202,
+    "duplicateStatus": 200,
+    "acknowledgmentMs": 451,
+    "bankConnectionCreated": false,
+    "scope": "initialDeploymentBeforeCredentialMigration"
+  },
+  "pluggyWebhooks": [
+    {
+      "id": "8e5f8973-81f2-47af-bf9b-0ee5da9b6360",
+      "event": "all",
+      "enabled": true
+    },
+    {
+      "id": "6f2cc2cc-b67a-4059-8147-d126aed67502",
+      "event": "item/created",
+      "enabled": true
+    }
+  ],
+  "previousManagedWebhooks": [
+    {
+      "id": "99e53ce9-c4fd-4ed3-bc20-8d17660db50a",
+      "event": "all",
+      "disabled": true
+    },
+    {
+      "id": "175c181d-684c-4294-907f-ec8edf387064",
+      "event": "item/created",
+      "disabled": true
+    }
+  ],
+  "credentialMigration": {
+    "date": "2026-11-13",
+    "timezone": "America/Fortaleza",
+    "newCredentialsAuthenticated": true,
+    "localEnvironmentRestarted": true,
+    "cloudSecretsSynchronized": true,
+    "webhookSecretPreserved": true,
+    "databasePathPreserved": true,
+    "bankConnectionCreated": false,
+    "verification": {
+      "scope": "syntheticIgnoredEventWithoutItemProcessing",
+      "cloudAcceptedStatus": 200,
+      "cloudAcknowledgmentMs": 213,
+      "cloudPreviousApplicationStatus": 403,
+      "cloudAnonymousStatus": 401,
+      "localAcceptedStatus": 200,
+      "localPreviousApplicationStatus": 403,
+      "connectTokenWithoutLoginStatus": 401
+    }
+  }
 }
