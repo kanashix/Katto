@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "katto-pluggy-webhooks",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-13",
+  "workers_dev": true,
+  "d1_databases": [{ "binding": "DB", "database_name": "katto-pluggy-inbox", "database_id": "dba5f503-ea73-4a0d-979f-ecafbea724d5", "migrations_dir": "migrations" }],
+  "queues": {
+    "producers": [{ "binding": "EVENTS", "queue": "katto-pluggy-events" }],
+    "consumers": [{ "queue": "katto-pluggy-events", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5, "max_concurrency": 1 }]
+  },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": false }
+}

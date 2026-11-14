@@ -1,0 +1,83 @@
+# Katto — webhook em hospedagem gratuita
+
+Receptor público para Cloudflare Workers Free, com banco D1 e Cloudflare Queues. Um subdomínio `workers.dev` fornece HTTPS sem comprar domínio. Este serviço hospeda somente o webhook e seu processamento; não publica o Android, a interface Next.js ou o login ainda pendente.
+
+O projeto mantém a versão local em [server/](../server/README.md). Workers não possui o disco persistente e o processo Node contínuo exigidos por aquela versão, portanto o adaptador em nuvem usa serviços nativos.
+
+## Fluxo e proteção
+
+1. `POST /api/webhooks/pluggy` verifica `X-Pluggy-Webhook-Secret`, aplicação, envelope e tamanho.
+2. O evento é gravado no D1 antes de retornar 202. Duplicatas persistidas retornam 200; conflitos não sobrescrevem dados.
+3. Uma mensagem acorda o consumidor. Se o envio falhar ou a mensagem expirar, um Cron de cinco minutos encontra os eventos pendentes no D1 e recria o aviso.
+4. O consumidor reconsulta o Item pela API oficial, registra apenas metadados de ciclo de vida e conclui o job em transação. Não há importação financeira ou vínculo de usuário.
+
+São processados `item/created`, `item/updated` e `item/error`. Outros eventos autenticados da mesma aplicação são confirmados como ignorados. Apenas o caminho exato do webhook aceita POST; consultas e outras rotas não expõem dados, painel ou segredos.
+
+O corpo tem limite de 64 KiB e prazo de 1,5 segundo; o commit tem orçamento de dois segundos. A meta do ACK é inferior a cinco segundos, a verificar também na publicação. Timeout do commit pode terminar antes da operação do D1; se ela concluir depois, deduplicação e Cron preservam o sinal. Nenhuma consulta à Pluggy ocorre dentro do ACK.
+
+Leases de dois minutos, exclusão mútua por Item e commits condicionados impedem a escrita de um consumidor antigo. São no máximo cinco tentativas, com esperas de 5/10/20/40 segundos. A concorrência é um e o lote é uma mensagem. Versões antigas não rebaixam a observação atual. Um Item com erro de negócio pode ser processado com sucesso; isso não é falha da fila.
+
+## Cotas gratuitas
+
+Verificação das fontes: 13/11/2026. Não há contratação automática de plano pago.
+
+| Serviço | Limite gratuito consultado |
+| --- | --- |
+| Workers | 100 mil requisições/dia; 10 ms de CPU por execução. |
+| D1 | 5 milhões de linhas lidas/dia, 100 mil gravadas/dia; 500 MB por banco e 5 GB totais. |
+| Queues | 10 mil operações/dia; retenção de 24 horas. Entrega e repetição consomem operações adicionais. |
+
+O endereço é estável enquanto o recurso e a conta existirem, mas não é domínio próprio nem promessa de gratuidade ilimitada. O D1 é a fonte durável além da retenção da fila. Eventos concluídos e observações são retidos; monitorar o consumo e definir retenção antes de alto volume. Exceder cotas pode suspender processamento até a renovação; não habilitar cobrança sem decisão explícita do usuário.
+
+Fontes: [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/), [limites D1](https://developers.cloudflare.com/d1/platform/limits/), [Queues](https://developers.cloudflare.com/queues/platform/pricing/).
+
+## Instalar e verificar
+
+Requisitos: Node 24.22.1 ou posterior e pnpm 11.25.0.
+
+```bash
+cd cloud
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm test
+pnpm typecheck
+pnpm build
+pnpm test:runtime
+```
+
+Os testes não precisam de conta Cloudflare ou credenciais Pluggy. O teste de runtime usa workerd/Miniflare com D1 real local e saídas externas bloqueadas, sem consumidor financeiro. As migrações são schema-only em `migrations/`; não editar uma migração já aplicada.
+
+## Publicar na sua conta
+
+Crie uma conta gratuita Cloudflare, **confirme o e-mail** e autorize o Wrangler. A verificação do e-mail é exigida para publicar Workers.
+
+```bash
+pnpm exec wrangler login
+```
+
+Use os recursos já declarados no `wrangler.jsonc` desta implantação. Para uma conta nova, crie um banco e uma fila próprios, substitua o identificador D1 pelo retornado pelo provedor e não reutilize IDs de outra conta:
+
+```bash
+pnpm exec wrangler d1 create katto-pluggy-inbox
+pnpm exec wrangler queues create katto-pluggy-events --message-retention-period-secs 86400
+pnpm exec wrangler d1 migrations apply katto-pluggy-inbox --remote
+pnpm deploy
+```
+
+O primeiro deploy sem segredos permanece fechado em 503. Configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_WEBHOOK_SECRET` como **secrets do Worker**, nunca como `vars` do código ou argumentos do shell. O segredo anterior é opcional durante rotação. O helper abaixo lê o ambiente privado existente e envia os valores ao Wrangler por stdin, sem imprimi-los:
+
+```bash
+node --env-file=../server/.env.local scripts/sync-secrets.mjs
+pnpm deploy
+```
+
+Não coloque `.env.local`, `.dev.vars`, OAuth, API keys ou respostas de autenticação no Git. O SDK REST deste Worker usa somente a origem oficial, recusa redirects, limita respostas a 256 KiB e aplica timeout real de dez segundos por chamada. A API key fica apenas em memória por até 110 minutos; 401 invalida esse cache. Nenhum payload ou erro bruto é logado.
+
+## Cadastrar na Pluggy
+
+Depois de testar a URL real retornada pelo deploy, registre-a pelo recurso **`POST /webhooks`**, incluindo `X-Pluggy-Webhook-Secret` nos headers. O campo `webhookUrl` isolado de um Item/Connect Token não envia esses cabeçalhos; apenas preencher aquele campo não autentica este receptor.
+
+Um registro `all` pode apontar para este serviço; somente os três eventos implementados serão enfileirados. Preserve registros anteriores de outras aplicações/destinos e confira o cadastro por GET sem imprimir headers sensíveis. O subdomínio `workers.dev` tem verificações da borda: validar acesso de cliente automatizado e uma entrega da Pluggy antes de depender do fluxo. [Pluggy](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref), [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+
+## Estado desta entrega
+
+Código, 62 testes unitários e validação de runtime local preparados. Conta autorizada e recursos D1/fila criados. Publicação e cadastro aguardam a confirmação do e-mail da conta Cloudflare; não há URL de produção validada ainda. O [relatório](../docs/validation-cloud-webhook.md) será atualizado após essa etapa.

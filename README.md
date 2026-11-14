@@ -36,6 +36,8 @@ Após iniciar o serviço, abra `http://127.0.0.1:3001/open-finance`. O botão so
 
 O receptor `POST /api/webhooks/pluggy` autentica notificações, confere a aplicação e grava sinais numa fila SQLite antes do ACK. Um worker separado reconsulta o Item e registra somente seu ciclo de vida, sem importar dados financeiros ou criar vínculo de usuário. O recebimento fica em 503 até configurar segredo e volume persistente; não foi registrado na Pluggy nem implantado. [Configuração e operação](server/WEBHOOKS.md), [ADR 0005](docs/adr/0005-durable-pluggy-webhooks.md) e [validação](docs/validation-pluggy-webhooks.md).
 
+Para hospedagem gratuita com HTTPS público, [cloud/](cloud/README.md) adapta esse receptor a Cloudflare Workers, D1 e Queues, sem depender do disco deste computador. Login e importação continuam pendentes. O [ADR 0006](docs/adr/0006-free-cloudflare-webhook.md) registra a escolha e as cotas; a [validação cloud](docs/validation-cloud-webhook.md) distingue o código pronto da publicação efetivamente verificada.
+
 ## Executar e compilar
 
 Requisitos: JDK 17 ou 21, Android SDK API 35 e Build Tools 35.0.0, acesso às dependências Maven/Google e Gradle 8.9 (wrapper com SHA256). Android mínimo: 8.0 / API 26; target: API 35.

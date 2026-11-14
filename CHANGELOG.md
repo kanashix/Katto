@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — hospedagem gratuita do webhook
+
+- Adaptador Cloudflare Workers com D1, Queues e recuperação por Cron, preservando a versão local Node/SQLite.
+- Receiver restrito ao callback autenticado; persistência antes do ACK e consumidor independente com leases.
+- API REST nativa com origem fixa, respostas limitadas, timeout e cache privado; secrets enviados por stdin ao provedor.
+- Subdomínio `workers.dev` previsto dentro das cotas gratuitas, sem compra de domínio ou ativação de plano pago.
+- 62 testes e smoke real em workerd/Miniflare; publicação exige confirmação do e-mail Cloudflare e verificação HTTPS.
+
 ## Não lançado — webhooks Pluggy
 
 - Adicionada rota `POST /api/webhooks/pluggy` para `item/created`, `item/updated` e `item/error`.

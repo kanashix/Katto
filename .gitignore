@@ -3,6 +3,10 @@ node_modules/
 .next/
 .qa/
 .data/
+.wrangler/
+.dev.vars
+.dev.vars.*
+cloud/dist/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
