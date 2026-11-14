@@ -43,4 +43,4 @@ O preview local em `/open-finance` permite verificar a tela e o tratamento de 40
 
 ## Integração contínua
 
-O workflow `Connect Token server` agora executa testes, tipagem, build e navegador. O resultado remoto será registrado depois da publicação. O artefato `katto-openfinance-qa` inclui o relatório e as capturas.
+O [workflow Connect Token server](https://github.com/kanashix/Katto/actions/runs/43531769348) passou para o commit [`b5344bb`](https://github.com/kanashix/Katto/commit/b5344bb7043669ac2321921bea87ba73711444a5), incluindo testes, tipagem, build e navegador. O upload do artefato `katto-openfinance-qa`, com relatório e capturas, também foi concluído.
