@@ -1,8 +1,10 @@
 # Katto Connect Token server
 
-Next.js App Router service for `POST /api/connect-token`, with a React Pluggy Connect frontend at `/open-finance`. The Android app and the offline preview remain independent of this service.
+Next.js App Router service for `POST /api/connect-token`, React Pluggy Connect at `/open-finance` and a durable `POST /api/webhooks/pluggy` receiver with an independent background worker. The Android app and the offline preview remain independent of this service.
 
-**Authentication is intentionally unconfigured.** The user chose to prepare a protected route and configure login later. All real requests currently return `401`, even if Pluggy credentials are present. No public token-issuing fallback exists.
+**Connect Token authentication is intentionally unconfigured.** The user chose to prepare a protected route and configure login later. Token requests currently return `401`, even if Pluggy credentials are present. No public token-issuing fallback exists.
+
+That statement applies to Connect Tokens. Webhooks use their own shared-secret authentication and remain `503` until configured. See [webhook setup, queue and worker](WEBHOOKS.md); no public webhook is registered or deployed automatically.
 
 ## Your credentials
 
@@ -91,6 +93,8 @@ pluggy.createConnectToken(undefined, {
 The original object-first snippet does not match the pinned SDK. A lazy server-only singleton reuses its API Key cache; changing credentials requires restarting the server. [Official SDK](https://github.com/pluggyai/pluggy-node), [Pluggy authentication](https://docs.pluggy.ai/en/reference/authentication), [Next.js server-only boundaries](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning).
 
 ## Validation and limits
+
+The webhook addition brings the current server suite to **74 passing tests**, including the existing 27 token/frontend tests. Its [validation report](../docs/validation-pluggy-webhooks.md) records durable acknowledgment, worker recovery, security boundaries and measured response times. The existing twelve UI checks remain separate from bank integration testing.
 
 Twenty-seven tests cover the protected endpoint (18) and the client HTTP boundary (9), using fake injected values. They exercise authentication, impersonation, input/stream size, SDK argument order, token-only/no-store responses, secret-safe failures, limiter behavior, lazy singleton configuration, POST/response validation and request cancellation. TypeScript checking and a production Next.js build passed. Local HTTP confirmed `POST → 401/no-store` and `GET → 405`; static client bundles contained no `CLIENT_ID`, `CLIENT_SECRET` or server `pluggy-sdk` references. The widget intentionally has its own browser SDK.
 

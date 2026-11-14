@@ -11,7 +11,8 @@
     "start": "next start --hostname 127.0.0.1 --port 3001",
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=react-server --import tsx --test test/*.test.ts",
-    "test:browser": "node qa.cjs"
+    "test:browser": "node qa.cjs",
+    "webhooks:worker": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/pluggy-webhook-worker.ts"
   },
   "dependencies": {
     "next": "16.4.6",

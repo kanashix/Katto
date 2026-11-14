@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — webhooks Pluggy
+
+- Adicionada rota `POST /api/webhooks/pluggy` para `item/created`, `item/updated` e `item/error`.
+- Autenticação por segredo em cabeçalho com rotação, validação de aplicação/envelope, limite de corpo e deadline de leitura.
+- Inbox SQLite persistente antes do ACK, deduplicação por aplicação/evento e rejeição de duplicatas conflitantes.
+- Worker independente com consulta do Item atual, projeção interna mínima, leases, retry, recuperação e repetição administrativa de eventos mortos.
+- Nenhum log de payload, segredo ou objeto financeiro; login, vínculo de usuário e importação Android permanecem pendentes.
+- Suíte ampliada para 74 testes, incluindo persistência, concorrência, falhas e medição local do requisito de cinco segundos; sem chamadas reais à Pluggy.
+
 ## Não lançado — widget Pluggy Connect
 
 - Adicionada tela web `/open-finance` com `react-pluggy-connect` 2.12.0 e identidade visual Katto.
