@@ -26,7 +26,7 @@ O Fetch nativo Workers não implementa `redirect: 'error'`. A primeira execuçã
 
 ### CI e metadados
 
-O [CI Cloudflare inicial](https://github.com/kanashix/Katto/actions/runs/43541165148) e o [CI Android](https://github.com/kanashix/Katto/actions/runs/43541165119) passaram para `344c2d2`. O CI da correção e os [metadados da publicação](../cloud/deployment.json) completam esta evidência; a correção possui testes locais de runtime aprovados.
+O [CI Cloudflare inicial](https://github.com/kanashix/Katto/actions/runs/43541165148) e o [CI Android](https://github.com/kanashix/Katto/actions/runs/43541165119) passaram para `344c2d2`. O [CI da correção](https://github.com/kanashix/Katto/actions/runs/43542971773) e o [Android da correção](https://github.com/kanashix/Katto/actions/runs/43542971679) também passaram para `e4d7147`, incluindo os 62 testes cloud, tipagem, build e ambos os smokes nativos. Os [metadados da publicação](../cloud/deployment.json) registram o endereço e a versão em produção.
 
 ## Limites
 
