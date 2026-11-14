@@ -1,0 +1,5 @@
+# Satoshi FFL permits app embedding, but prohibits repository redistribution.
+# Restore the official unmodified files with preview/assets/fonts/fetch-fonts.py --android.
+satoshi_regular.ttf
+satoshi_medium.ttf
+satoshi_bold.ttf

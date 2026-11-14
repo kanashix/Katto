@@ -1,25 +1,152 @@
-# Sistema visual Katto — revisão 0.2
+---
+name: Katto
+description: Finanças pessoais em português com a paleta estrita enviada pelo usuário.
+colors:
+  teal: "#04704E"
+  barley: "#FFF3C3"
+  mercury: "#DEE9E3"
+  firefly: "#032F32"
+typography:
+  display:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "48px"
+    fontWeight: 700
+    lineHeight: 1.08
+    letterSpacing: "-0.035em"
+  title:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "28px"
+    fontWeight: 750
+    lineHeight: 1.2
+    letterSpacing: "-0.035em"
+  headline:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "19px"
+    fontWeight: 700
+    letterSpacing: "-0.025em"
+  body:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "14px"
+    lineHeight: 1.6
+  label:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "12px"
+    fontWeight: 500
+  button:
+    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontSize: "14px"
+    fontWeight: 700
+rounded:
+  badge: "8px"
+  field: "12px"
+  surface: "16px"
+  fab: "20px"
+  wallet: "24px"
+  compact-device: "32px"
+  device: "40px"
+  circle: "50%"
+spacing:
+  space-1: "4px"
+  space-2: "8px"
+  space-3: "16px"
+  space-4: "24px"
+  space-5: "32px"
+  space-6: "48px"
+  space-7: "64px"
+components:
+  button-primary:
+    backgroundColor: "{colors.teal}"
+    textColor: "{colors.barley}"
+    typography: "{typography.button}"
+    rounded: "{rounded.surface}"
+    padding: "16px 24px"
+  button-secondary:
+    backgroundColor: "{colors.mercury}"
+    textColor: "{colors.firefly}"
+    typography: "{typography.button}"
+    rounded: "{rounded.surface}"
+    padding: "16px 24px"
+  field:
+    backgroundColor: "{colors.mercury}"
+    textColor: "{colors.firefly}"
+    rounded: "{rounded.field}"
+    padding: "16px"
+  surface:
+    backgroundColor: "{colors.mercury}"
+    rounded: "{rounded.surface}"
+  wallet:
+    rounded: "{rounded.wallet}"
+    padding: "24px"
+---
 
-Aplicativo pessoal de operação financeira. A revisão usa os seis anexos do usuário e as bibliotecas registradas na [revisão das referências](docs/design/review-v2.md). O preview interativo substitui o fluxo Figma a pedido do usuário.
+# Sistema visual Katto — revisão 0.3
 
-## Identidade e tokens
+## Overview
 
-- Verde floresta `#235A43`, fundo claro `#F5F6F3`, texto `#1D2923`, superfícies claras e tema escuro próprio.
-- Lavanda, menta, coral e pêssego identificam categorias e modelos de cartão; ícones e rótulos acompanham a cor.
-- Tipografia nativa Material no Android; fonte de sistema no preview. Valores financeiros legíveis, sem fonte ornamental.
-- Espaçamento: 4/8/16/24/32/48/64 dp ou px, pelos tokens `Space` e `--space-1` a `--space-7`. Raios e dimensões de gráficos são tokens de forma/tamanho.
+**Creative North Star: "Seguir estritamente a paleta do usuário."**
 
-## Superfícies
+Interface de operação financeira pessoal em português. A direção confirmada pelo usuário reúne a prancha de quatro cores e suas referências de dashboard, categorias, reordenação, cartões, gráficos, calendário e movimento. O [mapa de referências](docs/design/references-v3.md) registra a contribuição e as limitações de acesso de cada fonte. O preview substitui o fluxo Figma.
 
-- Resumo: saldo realizado, previsão com horizonte explícito, evolução dos gastos, contas e patrimônio, próximos compromissos e categorias. Ordem e visibilidade dos blocos são personalizáveis; saldo e previsão permanecem disponíveis.
-- Reordenação: alça de arrastar, feedback de gesto e botões de mover para cima/baixo. A ordem persiste e não depende somente de gesto.
-- Categorias: ícone em círculo colorido, grupos e editor de nome, ícone, cor e grupo. A aparência não altera o ID nem o histórico.
-- Cartões: cor escolhida, nome, fatura e vencimento; modelos por cor com seleção explícita. Sem números sensíveis ou marcas de bancos não conectados.
-- Gráficos: evolução com eixo temporal, barras do mês e anel segmentado com legenda de valores e porcentagens; selecionar categoria altera o destaque. Sem dados, orientar o cadastro.
-- Navegação: Resumo, Extrato, Agenda, Planejar. Formulários, teclado, Back, notificações e arquivos seguem Android/Material 3.
+**Key Characteristics:**
 
-## Movimento, acessibilidade e evidência
+- Quatro cores normativas nos temas claro e escuro.
+- Satoshi original local e escala de espaçamento compartilhada.
+- Valores legíveis, seleção explícita e gráficos com leitura textual equivalente.
+- Dados fictícios identificados no preview; nenhuma conexão bancária simulada.
 
-Feedback breve de pressão, expansão e seleção inspirado em EaseUI/Arc/beUI; sem pulsação contínua. Honrar redução de movimento e escala do sistema. Usar ações nativas de 48 dp, rótulos em ícones e alternativa textual para gráficos. Preservar foco e Escape/Back em diálogos.
+## Colors
 
-O preview usa dados fictícios identificados como demonstração, não acessa banco Android ou Pluggy e não é captura do APK. A [validação](docs/validation-v2.md) separa inspeção do preview de testes Android. O Figma anterior permanece somente como histórico.
+Teal Green fornece ação e seleção; Barley White oferece o fundo quente; Mercury separa superfícies secundárias; Firefly define texto, contornos e superfícies escuras. Os quatro HEX no frontmatter são a fonte normativa. O RGB impresso para Teal Green diverge do HEX: o valor adotado corresponde a `(4, 112, 78)`.
+
+Os temas redistribuem os mesmos tokens. Não gerar rampas adicionais ou cores exclusivas de categoria. Sinais, ícones, texto, contornos e padrões distinguem despesas, receitas e estados sem depender apenas de cor. Transparência do backdrop usa Firefly; ela não constitui uma quinta cor de marca.
+
+## Typography
+
+Satoshi é a família de interface. O preview carrega WOFF2 variável 300–900; o Android usa originais Regular 400, Medium 500 e Bold 700. Os tokens de tipografia acima descrevem os papéis observados em `preview/styles.css`; no Android, a escala segue Compose. Valores financeiros usam numerais tabulares quando disponíveis.
+
+O título principal do aplicativo tem 28px no desktop e 26px no layout móvel. O valor principal do saldo usa 40px, reduzido a 34px na largura de até 360px. Texto auxiliar preserva hierarquia sem depender de baixa opacidade.
+
+O [downloader oficial](preview/assets/fonts/README.md) verifica hashes e preserva os arquivos sem conversão. A licença permite hospedar no próprio site e incorporar no próprio aplicativo, com restrições de redistribuição dos binários em repositórios. Prepare as fontes antes de abrir ou compilar; não há carregamento remoto durante o uso preparado.
+
+## Layout
+
+Usar os sete tokens `space-1` a `space-7` para padding, margin e gap, equivalentes a `Space` no Android. O preview principal possui recipiente de até 1280px, navegação lateral e dispositivo; a composição se ajusta em 1040px, 800px e 620px, tornando-se uma tela única nesta última faixa. Até 360px, categorias, reordenação e tipografia recebem ajustes de densidade. A agenda separa mês, dia selecionado e compromissos associados.
+
+A [galeria](preview/board.html) organiza seis telas reais interativas, e o [preview individual](preview/index.html) permite navegar pelo aplicativo completo. A galeria mostra três, duas ou uma coluna conforme a largura disponível. Áreas de toque, teclado, Back, notificações e arquivos respeitam os padrões da plataforma; arrastar possui alternativa por botão.
+
+## Elevation & Depth
+
+A composição final é plana. Superfícies e navegação são distinguidas por contraste tonal, contornos e estado selecionado; dispositivo, diálogo e item arrastado têm `box-shadow: none`. O diálogo usa backdrop Firefly com transparência e blur de 4px para comunicar a interrupção, preservando foco e Escape/Back. O cartão não utiliza halo ou refração decorativa.
+
+## Shapes
+
+Raios observados: 8px em badges, 12px em campos e controles secundários, 16px em superfícies e botões principais, 20px no botão flutuante, 24px em cartões e diálogos, 32px em molduras compactas e 40px na moldura desktop. Ícones de categoria e seletores de cor são circulares. A moldura desaparece no modo móvel; a forma não acrescenta novas cores.
+
+## Components
+
+- **Buttons:** fundo Teal e texto Barley no tema claro; o principal tem raio de 16px, padding de 16px/24px e altura mínima de 52px. Tema escuro troca para Barley/Firefly. Pressão usa escala 0.97; foco tem contorno de 3px e afastamento de 4px. Estado desabilitado permanece legível.
+- **Fields:** superfície Mercury, contorno Teal, raio de 12px, padding de 16px e texto de 15px. Erros têm texto e contorno; semântica não depende de vermelho.
+- **Navigation:** quatro destinos na base e atalhos auxiliares; ícone e rótulo acompanham a seleção. Os rótulos da navegação usam 11px no preview. Navegação lateral permanece restrita ao preview amplo.
+- **Categories:** lista inspirada em Revolut com nome, ícone e grupo; IDs preservam o histórico. A visão de seleção por grupo inspirada em Cleo altera as opções dos próximos lançamentos da demonstração. Estado usa marca de seleção e contorno.
+- **Reordering:** alças, estado arrastado e botões de mover para cima/baixo. Alterar ordem ou visibilidade dos blocos não muda valores financeiros.
+- **Cards:** prévia grande e modelos inspirados em MoonPay, sempre na paleta. Nome, fatura, vencimento e parcelas permanecem legíveis; sem marca de banco não conectado.
+- **Charts:** curva temporal, barras de receitas/despesas/restante e anel com legenda selecionável. Hachura identifica despesas nas barras; valores, sinais e rótulos permitem diferenciar categorias com cores repetidas. Pagamento de fatura não duplica consumo.
+- **Motion:** botões usam 180ms e `cubic-bezier(.16,1,.3,1)` para fundo e transformação; transições respeitam movimento reduzido. Não há pulsação contínua nem indicação fictícia de sincronização.
+
+A [validação atual](docs/validation-v3.md) registra quais estados e renderizações foram exercitados, distinguindo preview de evidência Android.
+
+## Do's and Don'ts
+
+### Do
+
+- **Do** reutilizar os quatro HEX e os sete tokens de espaçamento definidos no frontmatter.
+- **Do** manter ícones, sinais, padrões e rótulos equivalentes à informação transmitida por cor.
+- **Do** preservar IDs, histórico, cálculos financeiros, foco e alternativas ao arraste.
+- **Do** preparar Satoshi original e manter os binários fora do Git.
+
+### Don't
+
+- **Don't** adicionar outras cores de marca, rampas ou cores exclusivas de categoria/cartão.
+- **Don't** incluir anúncios, afiliados ou elementos promocionais das bibliotecas.
+- **Don't** sugerir conexão bancária, importação ou sincronização que não foi realizada.
+- **Don't** usar capturas do preview como comprovação da execução Android.

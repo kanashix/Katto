@@ -73,7 +73,7 @@ fun Overview(
                         Icon(Icons.Outlined.AccountBalanceWallet, null)
                     }
                     Text(money(balance), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                             Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
@@ -147,6 +147,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     }
     val selectedAmount = spending[selectedId] ?: total
     val selectedName = selectedId?.let { categoryName(s, it) } ?: "Total do mês"
+    val chartContour = MaterialTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         MonthlyFlowChart(s, m)
         HorizontalDivider()
@@ -159,7 +160,8 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
                 spending.forEach { (id, value) ->
                     val sweep = (value.toDouble() / total * 360).toFloat()
                     val gap = if (spending.size == 1) 0f else kotlin.math.min(5f, sweep * 0.2f)
-                    val color = hexColor(s.categories.firstOrNull { it.id == id }?.color ?: "#64786B")
+                    val color = hexColor(s.categories.firstOrNull { it.id == id }?.color ?: KattoPalette.tealHex)
+                    drawArc(chartContour, angle + gap / 2, (sweep - gap).coerceAtLeast(0.1f), false, androidx.compose.ui.geometry.Offset(inset, inset), arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     drawArc(color, angle + gap / 2, (sweep - gap).coerceAtLeast(0.1f), false, androidx.compose.ui.geometry.Offset(inset, inset), arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     angle += sweep
                 }
@@ -172,12 +174,12 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
         spending.forEach { (id, amount) ->
             val category = s.categories.firstOrNull { it.id == id }
             val selected = id == selectedId
-            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
+            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { selectedId = id }.padding(Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     CategoryBadge(category)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(categoryName(s, id), style = MaterialTheme.typography.bodyLarge)
-                        Text("${(amount.toDouble() / total * 100).toInt()}% do mês", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${(amount.toDouble() / total * 100).toInt()}% do mês", style = MaterialTheme.typography.bodySmall)
                     }
                     Text(money(amount), style = MaterialTheme.typography.titleSmall)
                 }

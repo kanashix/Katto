@@ -1,0 +1,1080 @@
+{
+  "checks": [
+    "file:// abre sem dependências de rede",
+    "Satoshi local carregada",
+    "categoria editada preserva ID e persiste após recarregar",
+    "Escape fecha editor e devolve foco",
+    "seleção por teclado persiste, filtra novos lançamentos e preserva histórico",
+    "última categoria permanece selecionada e impede seletor vazio em novo lançamento",
+    "ordem e visibilidade do resumo persistem",
+    "alça permite arrastar blocos com Pointer Events",
+    "modelo e nome do cartão são salvos",
+    "seleção de categoria atualiza o centro do gráfico",
+    "mudar mês atualiza os valores do cenário",
+    "busca filtra o extrato",
+    "previsão negativa fica abaixo do eixo zero",
+    "tema escuro aplicado dentro da paleta",
+    "ocultar valores inclui descrição acessível do gráfico",
+    "estado persistido com cores antigas não recupera cores fora da paleta",
+    "paleta e contraste verificados nas 14 telas e editores, nos dois temas",
+    "sete telas sem overflow horizontal em 320,390,768,1440px",
+    "nenhum erro JavaScript ou chamada de rede",
+    "rodapés fixos de três formulários visíveis e campos acessíveis sem cobertura",
+    "galeria offline com seis rotas corretas, Satoshi local, menu móvel e sem overflow em 320,768,1440px",
+    "galeria: Ver tudo recebe clique sem FAB sobreposto; Resumo individual mantém Adicionar lançamento"
+  ],
+  "errors": [],
+  "network": [],
+  "viewports": [
+    {
+      "width": 320,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "pages": 7,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "pages": 7,
+      "overflow": false
+    }
+  ],
+  "palette": [
+    {
+      "name": "Resumo claro",
+      "inspected": 262,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor de categoria claro",
+      "inspected": 274,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Grade de seleção com categoria desmarcada",
+      "inspected": 193,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor de cartão claro",
+      "inspected": 204,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Resumo escuro",
+      "inspected": 262,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cores antigas normalizadas nas categorias",
+      "inspected": 202,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cor antiga normalizada no cartão",
+      "inspected": 163,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Resumo light",
+      "inspected": 262,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Extrato light",
+      "inspected": 197,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Agenda light",
+      "inspected": 169,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Planejar light",
+      "inspected": 185,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cartões light",
+      "inspected": 163,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Categorias light",
+      "inspected": 202,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editar resumo light",
+      "inspected": 171,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Gráficos light",
+      "inspected": 203,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cofrinhos light",
+      "inspected": 126,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Investimentos light",
+      "inspected": 119,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Recorrências light",
+      "inspected": 130,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Assinaturas light",
+      "inspected": 114,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Dados e privacidade light",
+      "inspected": 138,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Open Finance light",
+      "inspected": 109,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Grade de seleção light",
+      "inspected": 193,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor categoria light",
+      "inspected": 275,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor cartão light",
+      "inspected": 205,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Resumo dark",
+      "inspected": 263,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Extrato dark",
+      "inspected": 198,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Agenda dark",
+      "inspected": 170,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Planejar dark",
+      "inspected": 186,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cartões dark",
+      "inspected": 164,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Categorias dark",
+      "inspected": 203,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editar resumo dark",
+      "inspected": 172,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Gráficos dark",
+      "inspected": 204,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Cofrinhos dark",
+      "inspected": 127,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Investimentos dark",
+      "inspected": 120,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Recorrências dark",
+      "inspected": 131,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Assinaturas dark",
+      "inspected": 115,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Dados e privacidade dark",
+      "inspected": 139,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Open Finance dark",
+      "inspected": 110,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Grade de seleção dark",
+      "inspected": 194,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor categoria dark",
+      "inspected": 275,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Editor cartão dark",
+      "inspected": 205,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "222,233,227",
+        "3,47,50"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Final footer category",
+      "inspected": 219,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "3,47,50",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Final footer card",
+      "inspected": 149,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "3,47,50",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Final footer entry",
+      "inspected": 165,
+      "colors": [
+        "255,243,195",
+        "4,112,78",
+        "3,47,50",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    },
+    {
+      "name": "Offline gallery",
+      "inspected": 51,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    }
+  ],
+  "contrast": [
+    {
+      "name": "Resumo claro",
+      "inspected": 37,
+      "failures": []
+    },
+    {
+      "name": "Editor de categoria claro",
+      "inspected": 22,
+      "failures": []
+    },
+    {
+      "name": "Grade de seleção com categoria desmarcada",
+      "inspected": 29,
+      "failures": []
+    },
+    {
+      "name": "Editor de cartão claro",
+      "inspected": 35,
+      "failures": []
+    },
+    {
+      "name": "Resumo escuro",
+      "inspected": 37,
+      "failures": []
+    },
+    {
+      "name": "Cores antigas normalizadas nas categorias",
+      "inspected": 19,
+      "failures": []
+    },
+    {
+      "name": "Cor antiga normalizada no cartão",
+      "inspected": 25,
+      "failures": []
+    },
+    {
+      "name": "Resumo light",
+      "inspected": 37,
+      "failures": []
+    },
+    {
+      "name": "Extrato light",
+      "inspected": 40,
+      "failures": []
+    },
+    {
+      "name": "Agenda light",
+      "inspected": 17,
+      "failures": []
+    },
+    {
+      "name": "Planejar light",
+      "inspected": 31,
+      "failures": []
+    },
+    {
+      "name": "Cartões light",
+      "inspected": 25,
+      "failures": []
+    },
+    {
+      "name": "Categorias light",
+      "inspected": 19,
+      "failures": []
+    },
+    {
+      "name": "Editar resumo light",
+      "inspected": 15,
+      "failures": []
+    },
+    {
+      "name": "Gráficos light",
+      "inspected": 30,
+      "failures": []
+    },
+    {
+      "name": "Cofrinhos light",
+      "inspected": 15,
+      "failures": []
+    },
+    {
+      "name": "Investimentos light",
+      "inspected": 18,
+      "failures": []
+    },
+    {
+      "name": "Recorrências light",
+      "inspected": 24,
+      "failures": []
+    },
+    {
+      "name": "Assinaturas light",
+      "inspected": 18,
+      "failures": []
+    },
+    {
+      "name": "Dados e privacidade light",
+      "inspected": 22,
+      "failures": []
+    },
+    {
+      "name": "Open Finance light",
+      "inspected": 16,
+      "failures": []
+    },
+    {
+      "name": "Grade de seleção light",
+      "inspected": 29,
+      "failures": []
+    },
+    {
+      "name": "Editor categoria light",
+      "inspected": 22,
+      "failures": []
+    },
+    {
+      "name": "Editor cartão light",
+      "inspected": 35,
+      "failures": []
+    },
+    {
+      "name": "Resumo dark",
+      "inspected": 37,
+      "failures": []
+    },
+    {
+      "name": "Extrato dark",
+      "inspected": 40,
+      "failures": []
+    },
+    {
+      "name": "Agenda dark",
+      "inspected": 17,
+      "failures": []
+    },
+    {
+      "name": "Planejar dark",
+      "inspected": 31,
+      "failures": []
+    },
+    {
+      "name": "Cartões dark",
+      "inspected": 25,
+      "failures": []
+    },
+    {
+      "name": "Categorias dark",
+      "inspected": 19,
+      "failures": []
+    },
+    {
+      "name": "Editar resumo dark",
+      "inspected": 15,
+      "failures": []
+    },
+    {
+      "name": "Gráficos dark",
+      "inspected": 30,
+      "failures": []
+    },
+    {
+      "name": "Cofrinhos dark",
+      "inspected": 15,
+      "failures": []
+    },
+    {
+      "name": "Investimentos dark",
+      "inspected": 18,
+      "failures": []
+    },
+    {
+      "name": "Recorrências dark",
+      "inspected": 24,
+      "failures": []
+    },
+    {
+      "name": "Assinaturas dark",
+      "inspected": 18,
+      "failures": []
+    },
+    {
+      "name": "Dados e privacidade dark",
+      "inspected": 22,
+      "failures": []
+    },
+    {
+      "name": "Open Finance dark",
+      "inspected": 16,
+      "failures": []
+    },
+    {
+      "name": "Grade de seleção dark",
+      "inspected": 29,
+      "failures": []
+    },
+    {
+      "name": "Editor categoria dark",
+      "inspected": 22,
+      "failures": []
+    },
+    {
+      "name": "Editor cartão dark",
+      "inspected": 35,
+      "failures": []
+    },
+    {
+      "name": "Final footer category",
+      "inspected": 14,
+      "failures": []
+    },
+    {
+      "name": "Final footer card",
+      "inspected": 27,
+      "failures": []
+    },
+    {
+      "name": "Final footer entry",
+      "inspected": 38,
+      "failures": []
+    }
+  ],
+  "status": "passed",
+  "environmentFailures": [
+    {
+      "stage": "HTTP board capture",
+      "message": "page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8766/board.html\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:8766/board.html\", waiting until \"load\"\u001b[22m\n",
+      "resolved": true,
+      "resolution": "Offline board verified in a separate targeted run; no UI error reproduced."
+    }
+  ],
+  "board": {
+    "frames": 6,
+    "titles": [
+      "Katto",
+      "Categorias",
+      "Cartões",
+      "Gráficos",
+      "Editar resumo",
+      "Agenda"
+    ],
+    "viewports": [
+      {
+        "width": 320,
+        "frames": 6,
+        "overflow": false
+      },
+      {
+        "width": 768,
+        "frames": 6,
+        "overflow": false
+      },
+      {
+        "width": 1440,
+        "frames": 6,
+        "overflow": false
+      }
+    ],
+    "mobileNavigation": true,
+    "localFonts": true,
+    "errors": [],
+    "externalRequests": [],
+    "transport": "file://",
+    "palette": {
+      "inspected": 51,
+      "colors": [
+        "3,47,50",
+        "4,112,78",
+        "255,243,195",
+        "222,233,227"
+      ],
+      "violations": [],
+      "violationCount": 0
+    }
+  },
+  "validationRuns": [
+    {
+      "phase": "full application before final footer adjustment",
+      "status": "passed",
+      "checks": 19,
+      "paletteStates": 41
+    },
+    {
+      "phase": "HTTP board capture",
+      "status": "environment unavailable",
+      "resolved": true
+    },
+    {
+      "phase": "final footer geometry and offline board",
+      "status": "passed",
+      "forms": 3,
+      "frames": 6
+    },
+    {
+      "phase": "localized gallery FAB overlap fix",
+      "status": "passed",
+      "scope": "Only embedded summary FAB, Ver tudo hit target, standalone FAB and board recaptures checked."
+    }
+  ],
+  "followUp": {
+    "scope": "Only affected forms and board rechecked after sticky-footer CSS change; other full-application checks retained from the preceding run.",
+    "forms": [
+      {
+        "name": "category",
+        "present": true,
+        "buttonVisible": true,
+        "fields": [
+          {
+            "field": "name",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "group",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "food",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "home",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "car",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "health",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "play",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "repeat",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "bank",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "bag",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "plane",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "heart",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "cart",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "grid",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#04704E",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#FFF3C3",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#DEE9E3",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#032F32",
+            "visible": true,
+            "uncovered": true
+          }
+        ]
+      },
+      {
+        "name": "card",
+        "present": true,
+        "buttonVisible": true,
+        "fields": [
+          {
+            "field": "name",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#04704E",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#FFF3C3",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#DEE9E3",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "#032F32",
+            "visible": true,
+            "uncovered": true
+          }
+        ]
+      },
+      {
+        "name": "entry",
+        "present": true,
+        "buttonVisible": true,
+        "fields": [
+          {
+            "field": "name",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "kind",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "amount",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "date",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "category",
+            "visible": true,
+            "uncovered": true
+          },
+          {
+            "field": "paid",
+            "visible": true,
+            "uncovered": true
+          }
+        ]
+      }
+    ],
+    "galleryFab": {
+      "embeddedSummaryFabVisible": false,
+      "viewAllHitTarget": {
+        "unobstructed": true,
+        "bounds": {
+          "left": 297,
+          "top": 649.796875,
+          "width": 65,
+          "height": 44
+        },
+        "scrollTop": 0
+      },
+      "standaloneSummaryFabVisible": true,
+      "capturesUpdated": [
+        "v3-preview-board.png",
+        "v3-preview-board-full.png"
+      ]
+    }
+  }
+}

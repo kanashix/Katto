@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -41,8 +40,8 @@ val categoryIconChoices = listOf(
 )
 val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
 val cardColorChoices = listOf(
-    "#235A43" to "Floresta", "#315DE2" to "Azul", "#252832" to "Grafite",
-    "#8063BF" to "Lavanda", "#F0C8A2" to "Areia", "#A8405A" to "Cereja",
+    KattoPalette.tealHex to "Teal Green", KattoPalette.barleyHex to "Barley White",
+    KattoPalette.mercuryHex to "Mercury", KattoPalette.fireflyHex to "Firefly",
 )
 
 fun categoryIcon(name: String): ImageVector = when (name) {
@@ -64,10 +63,10 @@ fun categoryIcon(name: String): ImageVector = when (name) {
 
 @Composable
 fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
-    val color = hexColor(category?.color ?: "#64786B")
-    Surface(color = color.copy(alpha = 0.15f), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
+    val color = hexColor(category?.color ?: KattoPalette.tealHex)
+    Surface(color = color, border = androidx.compose.foundation.BorderStroke(1.dp, paletteForeground(color)), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null, tint = color)
+            Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null, tint = paletteForeground(color))
         }
     }
 }
@@ -82,7 +81,7 @@ fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 @Composable
 fun CardVisual(name: String, color: String, amount: Long?, detail: String, modifier: Modifier = Modifier) {
     val background = hexColor(color)
-    val foreground = if (background.luminance() > 0.179f) Color.Black else Color.White
+    val foreground = paletteForeground(background)
     Surface(modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -106,7 +105,7 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
     val expenses = s.entries.filter { it.kind == "expense" && inMonth(it, month) }
     val daily = (1..month.lengthOfMonth()).map { day -> expenses.filter { LocalDate.parse(it.date).dayOfMonth <= day }.sumOf { it.amount } }
     val total = daily.lastOrNull() ?: 0L
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = KattoPalette.teal
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text("Gastos no mês", style = MaterialTheme.typography.titleMedium)
@@ -130,7 +129,7 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
                 }
                 fill.lineTo(size.width, floor)
                 fill.close()
-                drawPath(fill, primary.copy(alpha = 0.11f))
+                drawPath(fill, KattoPalette.mercury)
                 drawPath(line, primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
         }
@@ -148,7 +147,8 @@ fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
     val rows = s.entries.filter { inMonth(it, month) }
     val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount }, Finance.projected(s.entries, month.atEndOfMonth()))
     val labels = listOf("Receitas", "Despesas", "Previsto")
-    val colors = listOf(MaterialTheme.colorScheme.primary, Color(0xFFBC646B), Color(0xFF8C77B9))
+    val colors = listOf(KattoPalette.teal, KattoPalette.firefly, KattoPalette.mercury)
+    val contour = MaterialTheme.colorScheme.onSurface
     val max = values.maxOf { abs(it) }.coerceAtLeast(1L)
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -164,6 +164,7 @@ fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
                 val height = (abs(value).toDouble() / max).toFloat() * (availableHeight - 8.dp.toPx())
                 val x = size.width * (index + 0.5f) / 3f - width / 2f
                 drawRoundRect(colors[index], Offset(x, if (value < 0) baseline else baseline - height), Size(width, height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+                drawRoundRect(contour, Offset(x, if (value < 0) baseline else baseline - height), Size(width, height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx()))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

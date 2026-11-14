@@ -1,6 +1,6 @@
 # Katto
 
-Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Versão inicial **0.2.0** criada a partir dos requisitos de 13/11/2026.
+Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
 ## O que esta versão faz
 
@@ -22,9 +22,17 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 
 ## Preview interativo
 
-Abra [preview/index.html](preview/index.html) no navegador, sem instalar dependências. Os dados são fictícios, identificados como demonstração. É possível navegar, editar categorias, reordenar os blocos do resumo, selecionar cores de cartões, explorar os gráficos e alternar o tema. As escolhas do preview ficam no navegador e não alteram o banco do Android.
+Prepare a fonte Satoshi original uma vez, na raiz do projeto:
 
-A revisão deixou de usar Figma a pedido do usuário. O [relatório de design](docs/design/review-v2.md) registra como os anexos e as bibliotecas influenciaram a implementação. A [validação 0.2](docs/validation-v2.md) separa testes Android da inspeção do preview.
+```bash
+python3 preview/assets/fonts/fetch-fonts.py --android
+```
+
+Abra a [galeria de seis telas](preview/board.html) para comparar o layout ou o [aplicativo navegável](preview/index.html) para explorar uma tela por vez; não é necessário servidor ou instalar dependências JavaScript. Mantenha `styles.css` e `assets/` junto do HTML. A prévia funciona sem rede após preparar as fontes. Elas são ignoradas pelo Git por restrição de redistribuição da licença; [origem, hashes e licença](preview/assets/fonts/README.md) acompanham o downloader.
+
+O preview **0.3.0** usa somente `#04704E`, `#FFF3C3`, `#DEE9E3` e `#032F32`. Os dados são fictícios, identificados como demonstração. É possível navegar, editar e selecionar categorias por grupo, reordenar os blocos do resumo, escolher modelos de cartão, explorar os gráficos e alternar o tema. As escolhas do preview ficam no navegador e não alteram o banco do Android; a seleção de categorias afeta novos lançamentos da demonstração e preserva o histórico existente.
+
+A revisão deixou de usar Figma a pedido do usuário. O [mapa de referências atual](docs/design/references-v3.md) relaciona todos os links e anexos às decisões de layout e registra as limitações de acesso. O [sistema visual](DESIGN.md) define os tokens. A [validação atual](docs/validation-v3.md) separa inspeção do preview de verificações Android; a [validação 0.2](docs/validation-v2.md) permanece como histórico.
 
 ## Servidor de Connect Tokens
 
@@ -47,6 +55,7 @@ Requisitos: JDK 17 ou 21, Android SDK API 35 e Build Tools 35.0.0, acesso às de
 3. Execute:
 
 ```bash
+python3 preview/assets/fonts/fetch-fonts.py --android
 ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -62,7 +71,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.
 - Cofrinhos continuam no patrimônio, mas saem do caixa disponível. Posições de investimento representam patrimônio anterior informado; ajustá-las não cria entradas/saídas no caixa.
 - Recorrências mensais começam no mês de criação e ajustam dias 29–31 ao último dia válido. Excluir uma ocorrência não a recria ao reabrir o mês. Encerrar a regra preserva ocorrências já materializadas; remova previsões indesejadas pelo extrato.
-- Tema claro e escuro próprios; espaçamento 4/8/16/24/32/48/64 dp. Referências web orientaram interações, sem incorporar componentes React no Android.
+- Tema claro e escuro com os quatro HEX da prancha, Satoshi original e espaçamento 4/8/16/24/32/48/64 dp. Ícones, sinais, contornos e rótulos distinguem categorias e estados sem adicionar cores. Referências web orientam interações, sem incorporar componentes React no Android.
 - Nenhuma chave Pluggy vai ao APK. `meu.pluggy.ai` é o portal do consumidor; uma integração exige o backend descrito na especificação. Esta versão não possui permissão de Internet nem realiza chamadas bancárias.
 
 ## Segurança e backup
@@ -81,11 +90,13 @@ Avisos dependem da permissão, canal de notificações, bateria e agendador do s
 - [ADRs](docs/adr/)
 - [Padrões de implementação](docs/standards.md)
 - [Sistema visual](DESIGN.md)
-- [Revisão visual e referências](docs/design/review-v2.md)
+- [Revisão visual e todas as referências atuais](docs/design/references-v3.md)
+- [Revisão visual 0.2, histórica](docs/design/review-v2.md)
 - [Decisão de backend Pluggy](docs/adr/0003-connect-token-backend.md)
 - [Preview interativo](preview/index.html)
 - [Figma anterior, somente histórico](docs/design/figma.md)
-- [Validação atual e limites observados](docs/validation-v2.md)
+- [Validação atual e limites observados](docs/validation-v3.md)
+- [Validação histórica 0.2](docs/validation-v2.md)
 - [Validação histórica 0.1](docs/validation.md)
 - [Changelog](CHANGELOG.md)
 

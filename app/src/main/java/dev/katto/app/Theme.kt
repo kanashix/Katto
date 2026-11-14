@@ -3,7 +3,11 @@ package dev.katto.app
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -20,36 +24,102 @@ fun amountOf(text: String): Long {
         require(it in 1..999_999_999_99L) { "O valor deve ser maior que zero e menor que R$ 1 bilhão." }
     }
 }
-fun hexColor(value: String): Color = runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(Color(0xFF607D6A))
+/** The user's four swatches are the complete app palette, including semantic roles. */
+object KattoPalette {
+    const val tealHex = "#04704E"
+    const val barleyHex = "#FFF3C3"
+    const val mercuryHex = "#DEE9E3"
+    const val fireflyHex = "#032F32"
+    val teal = Color(0xFF04704E)
+    val barley = Color(0xFFFFF3C3)
+    val mercury = Color(0xFFDEE9E3)
+    val firefly = Color(0xFF032F32)
+    val hexes = listOf(tealHex, barleyHex, mercuryHex, fireflyHex)
+}
+
+// Older backups retain their original color strings. Render them in the approved
+// palette without changing category IDs, entries, or the stored backup format.
+fun paletteHex(value: String): String = value.uppercase().let { hex ->
+    if (hex in KattoPalette.hexes) hex else KattoPalette.hexes[Math.floorMod(hex.hashCode(), KattoPalette.hexes.size)]
+}
+fun hexColor(value: String): Color = when (paletteHex(value)) {
+    KattoPalette.barleyHex -> KattoPalette.barley
+    KattoPalette.mercuryHex -> KattoPalette.mercury
+    KattoPalette.fireflyHex -> KattoPalette.firefly
+    else -> KattoPalette.teal
+}
+fun paletteForeground(background: Color): Color =
+    if (background == KattoPalette.barley || background == KattoPalette.mercury) KattoPalette.firefly else KattoPalette.barley
+
+private val satoshi = FontFamily(
+    Font(R.font.satoshi_regular, FontWeight.Normal),
+    Font(R.font.satoshi_medium, FontWeight.Medium),
+    Font(R.font.satoshi_bold, FontWeight.Bold),
+)
+private val materialType = Typography()
+private val kattoType = Typography(
+    displayLarge = materialType.displayLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    displayMedium = materialType.displayMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    displaySmall = materialType.displaySmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    headlineLarge = materialType.headlineLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    headlineMedium = materialType.headlineMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    headlineSmall = materialType.headlineSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    titleLarge = materialType.titleLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
+    titleMedium = materialType.titleMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+    titleSmall = materialType.titleSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+    bodyLarge = materialType.bodyLarge.copy(fontFamily = satoshi),
+    bodyMedium = materialType.bodyMedium.copy(fontFamily = satoshi),
+    bodySmall = materialType.bodySmall.copy(fontFamily = satoshi),
+    labelLarge = materialType.labelLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+    labelMedium = materialType.labelMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+    labelSmall = materialType.labelSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+)
+
 @Composable
 fun KattoTheme(content: @Composable () -> Unit) {
     val light = lightColorScheme(
-        primary = Color(0xFF235A43), onPrimary = Color.White,
-        primaryContainer = Color(0xFFDDEDE3), onPrimaryContainer = Color(0xFF173D2C),
-        secondary = Color(0xFF705A91), onSecondary = Color.White,
-        secondaryContainer = Color(0xFFEAE4F4), onSecondaryContainer = Color(0xFF382A4F),
-        tertiary = Color(0xFF865342), tertiaryContainer = Color(0xFFF5DFD2),
-        background = Color(0xFFF5F6F3), onBackground = Color(0xFF1D2923),
-        surface = Color(0xFFF5F6F3), onSurface = Color(0xFF1D2923),
-        surfaceVariant = Color(0xFFE6EAE4), onSurfaceVariant = Color(0xFF536158),
-        outline = Color(0xFF748178), outlineVariant = Color(0xFFDCE3DB),
-        surfaceContainer = Color(0xFFEDF1EB), surfaceContainerLow = Color.White,
-        surfaceContainerHigh = Color(0xFFE7EDE5), surfaceContainerHighest = Color(0xFFE0E8DE),
-        error = Color(0xFFA92F2B),
+        primary = KattoPalette.teal, onPrimary = KattoPalette.barley,
+        primaryContainer = KattoPalette.mercury, onPrimaryContainer = KattoPalette.firefly,
+        inversePrimary = KattoPalette.barley,
+        secondary = KattoPalette.firefly, onSecondary = KattoPalette.barley,
+        secondaryContainer = KattoPalette.mercury, onSecondaryContainer = KattoPalette.firefly,
+        tertiary = KattoPalette.teal, onTertiary = KattoPalette.barley,
+        tertiaryContainer = KattoPalette.barley, onTertiaryContainer = KattoPalette.firefly,
+        background = KattoPalette.barley, onBackground = KattoPalette.firefly,
+        surface = KattoPalette.barley, onSurface = KattoPalette.firefly,
+        surfaceVariant = KattoPalette.mercury, onSurfaceVariant = KattoPalette.firefly,
+        surfaceTint = KattoPalette.teal, inverseSurface = KattoPalette.firefly, inverseOnSurface = KattoPalette.barley,
+        surfaceBright = KattoPalette.barley, surfaceDim = KattoPalette.mercury,
+        outline = KattoPalette.teal, outlineVariant = KattoPalette.mercury,
+        surfaceContainer = KattoPalette.mercury, surfaceContainerLowest = KattoPalette.barley,
+        surfaceContainerLow = KattoPalette.mercury, surfaceContainerHigh = KattoPalette.mercury,
+        surfaceContainerHighest = KattoPalette.mercury,
+        error = KattoPalette.firefly, onError = KattoPalette.barley,
+        errorContainer = KattoPalette.barley, onErrorContainer = KattoPalette.firefly,
+        scrim = KattoPalette.firefly,
     )
     val dark = darkColorScheme(
-        primary = Color(0xFFA8D5B7), onPrimary = Color(0xFF133B28),
-        primaryContainer = Color(0xFF274D39), onPrimaryContainer = Color(0xFFDDEDE3),
-        secondary = Color(0xFFD0BDEB), onSecondary = Color(0xFF392951),
-        secondaryContainer = Color(0xFF49385F), onSecondaryContainer = Color(0xFFEAE4F4),
-        tertiary = Color(0xFFE9B99E), tertiaryContainer = Color(0xFF624534),
-        background = Color(0xFF141C17), onBackground = Color(0xFFE2EAE1),
-        surface = Color(0xFF141C17), onSurface = Color(0xFFE2EAE1),
-        surfaceVariant = Color(0xFF2A382F), onSurfaceVariant = Color(0xFFC1CCC1),
-        outline = Color(0xFF8A998B), outlineVariant = Color(0xFF3B4B3F),
-        surfaceContainer = Color(0xFF1E2B22), surfaceContainerLow = Color(0xFF1A261E),
-        surfaceContainerHigh = Color(0xFF27362B), surfaceContainerHighest = Color(0xFF304133),
-        error = Color(0xFFFFB4AB),
+        primary = KattoPalette.barley, onPrimary = KattoPalette.firefly,
+        primaryContainer = KattoPalette.mercury, onPrimaryContainer = KattoPalette.firefly,
+        inversePrimary = KattoPalette.teal,
+        secondary = KattoPalette.mercury, onSecondary = KattoPalette.firefly,
+        secondaryContainer = KattoPalette.teal, onSecondaryContainer = KattoPalette.barley,
+        tertiary = KattoPalette.barley, onTertiary = KattoPalette.firefly,
+        tertiaryContainer = KattoPalette.teal, onTertiaryContainer = KattoPalette.barley,
+        background = KattoPalette.firefly, onBackground = KattoPalette.barley,
+        surface = KattoPalette.firefly, onSurface = KattoPalette.barley,
+        surfaceVariant = KattoPalette.teal, onSurfaceVariant = KattoPalette.barley,
+        surfaceTint = KattoPalette.firefly, inverseSurface = KattoPalette.barley, inverseOnSurface = KattoPalette.firefly,
+        surfaceBright = KattoPalette.teal, surfaceDim = KattoPalette.firefly,
+        outline = KattoPalette.mercury, outlineVariant = KattoPalette.teal,
+        surfaceContainer = KattoPalette.teal, surfaceContainerLowest = KattoPalette.firefly,
+        surfaceContainerLow = KattoPalette.teal, surfaceContainerHigh = KattoPalette.teal,
+        surfaceContainerHighest = KattoPalette.teal,
+        error = KattoPalette.barley, onError = KattoPalette.firefly,
+        errorContainer = KattoPalette.mercury, onErrorContainer = KattoPalette.firefly,
+        scrim = KattoPalette.firefly,
     )
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, content = content)
+    CompositionLocalProvider(LocalTonalElevationEnabled provides false) {
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, typography = kattoType, content = content)
+    }
 }

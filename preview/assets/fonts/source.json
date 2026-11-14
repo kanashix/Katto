@@ -1,0 +1,46 @@
+{
+  "family": "Satoshi",
+  "source": "https://api.fontshare.com/v2/fonts/download/satoshi",
+  "sourcePage": "https://www.fontshare.com/fonts/satoshi",
+  "retrievedDate": "2026-11-13",
+  "license": "ITF Free Font License (FFL) v2.0, 17 Aug 2026",
+  "modified": false,
+  "redistributeThroughRepository": false,
+  "files": [
+    {
+      "file": "Satoshi-Regular.woff2",
+      "sha256": "5aa97d938f523dd893c52473c3a021a0bf4ba0f95290edcc0749c088717f951f",
+      "bytes": 27184
+    },
+    {
+      "file": "Satoshi-Regular.ttf",
+      "sha256": "b94308c3dc042ffbca813300ce851412100b6526ee03594c3137a9bbfab60952",
+      "bytes": 73624
+    },
+    {
+      "file": "Satoshi-Medium.woff2",
+      "sha256": "d492ce178ab9042bd6bcad1b9ef49b1436ba5f4f833dee4a7a2ed94e9d8c922e",
+      "bytes": 27260
+    },
+    {
+      "file": "Satoshi-Medium.ttf",
+      "sha256": "1b8add8dd01432467171646ee43f56ef035190f6f5002f80bc1766f03aa0f024",
+      "bytes": 73888
+    },
+    {
+      "file": "Satoshi-Bold.woff2",
+      "sha256": "6f979e75eb9d6de6af2eacc0c72fd2cbe613922b27db92217dd204c8080de930",
+      "bytes": 26728
+    },
+    {
+      "file": "Satoshi-Bold.ttf",
+      "sha256": "4b7a5e6f7673cf13e96ec2b8dd20897a6a1ac2e548f1bb78b475ebc4c787deaa",
+      "bytes": 73476
+    },
+    {
+      "file": "Satoshi-Variable.woff2",
+      "sha256": "e739aff9b4d02c264341d6d4872edcda28e79373aeda936f659566a1cd3eb47f",
+      "bytes": 42588
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#FFF3C3">
+  <title>Katto — preview do aplicativo</title>
+  <style>
+    @font-face{font-family:Satoshi;src:url("assets/fonts/Satoshi-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+    :root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px;--space-7:64px;--teal:#04704E;--barley:#FFF3C3;--mercury:#DEE9E3;--firefly:#032F32;font-family:Satoshi,"Segoe UI",sans-serif;font-synthesis:none;color:var(--firefly);background:var(--barley)}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--barley);color:var(--firefly);scrollbar-color:var(--teal) var(--barley)}
+    ::selection{background:var(--teal);color:var(--barley)}
+    a{color:var(--teal);text-underline-offset:4px}
+    a:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
+    main{width:100%;max-width:1376px;margin:0 auto;padding:var(--space-7) var(--space-6)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);margin-bottom:var(--space-7)}
+    h1{font-size:clamp(40px,4.5vw,72px);line-height:1.05;letter-spacing:-.035em;font-weight:700;margin:0 0 var(--space-3);text-wrap:balance}
+    .intro p{max-width:55ch;margin:0;font-size:16px;line-height:1.6}
+    .explore{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-3);min-height:48px;padding:var(--space-3) var(--space-4);background:var(--teal);color:var(--barley);border:0;border-radius:12px;text-decoration:none;white-space:nowrap;font-weight:700;transition:background .18s ease,color .18s ease}
+    .explore:hover{background:var(--firefly)}
+    .explore svg,.screen-link svg{width:20px;height:20px;flex:none}
+    .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-7) var(--space-5);align-items:start}
+    article{min-width:0;width:100%;max-width:380px;margin:0 auto}
+    h2{font-size:20px;line-height:1.3;letter-spacing:-.02em;font-weight:700;margin:0 0 var(--space-3)}
+    .frame{overflow:hidden;width:100%;height:820px;border:1px solid var(--teal);border-radius:32px;background:var(--mercury)}
+    iframe{display:block;width:100%;height:100%;border:0;background:var(--barley);color-scheme:light}
+    .screen-link{display:inline-flex;align-items:center;gap:var(--space-2);min-height:48px;margin-top:var(--space-2);padding:var(--space-2) 0;font-size:14px;font-weight:700;text-decoration-thickness:1px}
+    .screen-link:hover{color:var(--firefly)}
+    @media(max-width:1255px){main{max-width:928px;padding:var(--space-6) var(--space-5)}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start;flex-direction:column;gap:var(--space-4);margin-bottom:var(--space-6)}}
+    @media(max-width:799px){main{max-width:444px;padding:var(--space-5) var(--space-3)}header{margin-bottom:var(--space-6)}h1{font-size:40px}.intro p{font-size:15px}.gallery{grid-template-columns:minmax(0,1fr);gap:var(--space-6)}article{max-width:380px}.frame{height:820px}.explore{white-space:normal}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="intro">
+        <h1>Katto, de perto.</h1>
+        <p>Dados fictícios · preview interativo do seu aplicativo financeiro, nas cores que você escolheu.</p>
+      </div>
+      <a class="explore" href="index.html">Explorar aplicativo<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+    </header>
+    <div class="gallery" aria-label="Telas interativas do Katto">
+      <article>
+        <h2>Resumo</h2>
+        <div class="frame"><iframe src="index.html?screen=Resumo&amp;embedded=1" title="Resumo financeiro interativo do Katto"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Resumo">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article>
+        <h2>Categorias</h2>
+        <div class="frame"><iframe src="index.html?screen=Categorias&amp;mode=select&amp;embedded=1" title="Seleção interativa de categorias por grupo"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Categorias&amp;mode=select">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article>
+        <h2>Cartões</h2>
+        <div class="frame"><iframe src="index.html?screen=Cart%C3%B5es&amp;embedded=1" title="Cartão, fatura e parcelas do Katto"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Cart%C3%B5es">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article>
+        <h2>Gráficos</h2>
+        <div class="frame"><iframe src="index.html?screen=Gr%C3%A1ficos&amp;embedded=1" title="Gráficos interativos de receitas, despesas e categorias"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Gr%C3%A1ficos">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article>
+        <h2>Editar resumo</h2>
+        <div class="frame"><iframe src="index.html?screen=Editar%20resumo&amp;embedded=1" title="Organização interativa dos blocos do resumo"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Editar%20resumo">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article>
+        <h2>Agenda</h2>
+        <div class="frame"><iframe src="index.html?screen=Agenda&amp;embedded=1" title="Calendário e compromissos do Katto"></iframe></div>
+        <a class="screen-link" href="index.html?screen=Agenda">Explorar esta tela<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

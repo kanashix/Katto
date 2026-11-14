@@ -1,6 +1,14 @@
 # Prévia interativa do Katto
 
-Abra `index.html` diretamente em um navegador moderno. Não exige instalação, servidor, Figma, conta, conexão bancária ou acesso à rede. HTML, CSS, JavaScript e ícones vetoriais de geometria simples estão no próprio arquivo.
+Prepare a fonte original uma vez na raiz do repositório:
+
+```bash
+python3 preview/assets/fonts/fetch-fonts.py
+```
+
+Abra a [galeria de seis telas](board.html) ou o [aplicativo navegável](index.html) diretamente em um navegador moderno, mantendo `styles.css` e `assets/` ao lado. As telas da galeria são interativas e cada uma oferece um link para exploração individual. O preview 0.3.0 não exige servidor, dependências JavaScript, Figma, conta ou conexão bancária. Funciona sem rede após preparar a fonte. Os binários Satoshi são locais e ignorados pelo Git; [origem e licença](assets/fonts/README.md) explicam o download oficial sem modificação.
+
+Na galeria, o atalho flutuante de adicionar fica oculto para manter os links das telas livres; ele continua disponível no aplicativo individual.
 
 A prévia apresenta a proposta visual com **dados fictícios identificados como demonstração**. Não é uma execução do APK e não substitui a validação em Android.
 
@@ -11,13 +19,13 @@ A prévia apresenta a proposta visual com **dados fictícios identificados como 
 - Consultar receitas, despesas e pendentes no extrato, buscar descrição e abrir os detalhes de um lançamento.
 - Adicionar receita/despesa fictícia com data, categoria, valor e liquidação; o lançamento altera os totais e gráficos da demonstração.
 - Selecionar uma categoria no gráfico circular para atualizar o valor central e a participação.
-- Criar/editar categorias: nome, grupo, ícone e cor. Os lançamentos preservam o ID da categoria.
+- Criar/editar categorias: nome, grupo, ícone e cor da paleta. Selecionar categorias por grupo na visão inspirada em Cleo altera as opções dos próximos lançamentos sem apagar o histórico. Os lançamentos preservam o ID da categoria.
 - Reordenar categorias ou blocos do resumo pelas alças de arrastar (mouse ou toque) e por botões de mover para cima/baixo. Ocultar/mostrar blocos do resumo sem alterar valores financeiros.
 - Personalizar nome e aparência do cartão por modelos de cor.
 - Exportar as escolhas da demonstração em JSON. Esse formato é identificado como `katto-design-demo` e não é um backup do aplicativo Android.
 - Restaurar o estado inicial por confirmação contextual.
 
-As escolhas de aparência, categorias, organização e lançamentos adicionados ficam no `localStorage` do navegador, na chave `katto-preview-v2`. Navegadores privados podem impedir a persistência; a interação continua funcionando na sessão.
+As escolhas de aparência, categorias, organização e lançamentos adicionados ficam no `localStorage` do navegador, na chave `katto-preview-v3`. Navegadores privados podem impedir a persistência; a interação continua funcionando na sessão.
 
 ## Dados e limites
 
@@ -29,9 +37,10 @@ O layout responde a larguras de 320 a 1440 px. Controles usam HTML semântico, r
 
 ## Decisões visuais
 
-- Verde floresta mantém a identidade do Katto; branco e fundo `#F5F6F3` favorecem leitura.
+- Somente Teal Green `#04704E`, Barley White `#FFF3C3`, Mercury `#DEE9E3` e Firefly `#032F32`, em ambos os temas. Os HEX da prancha prevalecem sobre o RGB divergente de Teal Green.
+- Satoshi local original, com pesos e hierarquia coerentes com a prancha.
 - A referência de dashboard orienta o gráfico de evolução e a seção agrupada de dinheiro. Não há indicação fictícia de sincronização.
-- Categorias usam emblemas vetoriais coloridos; reordenação tem alças e botões; cartão tem modelos de aparência; gráfico circular segmentado possui legenda selecionável e valores equivalentes.
+- Categorias usam emblemas vetoriais da paleta; padrões, ícones e rótulos permitem distinguir mais categorias sem novas cores. Reordenação tem alças e botões; cartão tem modelos de aparência; gráfico circular segmentado possui legenda selecionável e valores equivalentes.
 - Espaçamentos de layout reutilizam 4, 8, 16, 24, 32, 48 e 64 px.
 - Sem anúncios, afiliados, marcas copiadas ou dependências promocionais.
 
@@ -40,6 +49,7 @@ O layout responde a larguras de 320 a 1440 px. Controles usam HTML semântico, r
 Abrir a prévia não exige Node nem instalação. Apenas para executar os testes automatizados, use Node.js compatível com Playwright 1.62.1 e pnpm:
 
 ```bash
+python3 preview/assets/fonts/fetch-fonts.py
 cd preview
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium --only-shell

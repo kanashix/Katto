@@ -6,8 +6,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -83,8 +81,28 @@ fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Un
     var color by remember { mutableStateOf(cardColorChoices.first().first) }
     FormSheet("Seu novo cartão", onClose, { onSave(validTitle(name), amountOf(limit), validDay(close), validDay(due), color) }) {
         CardVisual(name, color, null, "Um lugar para acompanhar faturas e parcelas")
-        Text("Escolha uma cor", style = MaterialTheme.typography.titleSmall)
-        ColorChoices(cardColorChoices, color) { color = it }
+        Text("Escolha um modelo", style = MaterialTheme.typography.titleSmall)
+        cardColorChoices.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                row.forEach { (hex, label) ->
+                    val background = hexColor(hex)
+                    Surface(
+                        modifier = Modifier.weight(1f).clickable { color = hex },
+                        color = background, contentColor = paletteForeground(background),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(if (color == hex) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface),
+                    ) {
+                        Column(Modifier.padding(Space.md).semantics { contentDescription = "$label${if (color == hex) ", selecionado" else ""}" }, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Icon(Icons.Outlined.CreditCard, null)
+                                if (color == hex) Icon(Icons.Outlined.CheckCircle, null)
+                            }
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+            }
+        }
         Field("Nome do cartão", name, { name = it })
         Field("Limite em reais", limit, { limit = it }, true)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -104,10 +122,10 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
                     Surface(
                         modifier = Modifier.size(Space.xxl).clickable { onSelect(hex) },
                         color = hexColor(hex), shape = CircleShape,
-                        border = if (hex == selected) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
+                        border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, paletteForeground(hexColor(hex))),
                     ) {
                         Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
-                            if (hex == selected) Icon(Icons.Outlined.Check, null, tint = if (hexColor(hex).luminance() > 0.48f) Color(0xFF1D2923) else Color.White)
+                            if (hex == selected) Icon(Icons.Outlined.Check, null, tint = paletteForeground(hexColor(hex)))
                         }
                     }
                 }
@@ -152,10 +170,10 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 @Composable
 fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, String, String, String) -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
-    var color by remember { mutableStateOf(initial?.color ?: "#447A65") }
+    var color by remember { mutableStateOf(paletteHex(initial?.color ?: KattoPalette.tealHex)) }
     var icon by remember { mutableStateOf(initial?.icon ?: "category") }
     var group by remember { mutableStateOf(initial?.group ?: "everyday") }
-    val colors = listOf("#447A65" to "Verde", "#9B5739" to "Terracota", "#536E97" to "Azul", "#845B8C" to "Violeta", "#767034" to "Oliva", "#A94141" to "Coral")
+    val colors = cardColorChoices
     FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(validTitle(name), color, icon, group) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             CategoryBadge(Category(name = name.ifBlank { "Categoria" }, color = color, icon = icon, group = group), Modifier)

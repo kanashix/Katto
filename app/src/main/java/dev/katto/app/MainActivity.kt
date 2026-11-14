@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Voltar para Planejar") } }, actions={
             IconButton(onClick={page="Dados e privacidade"}) { Icon(Icons.Outlined.Settings,"Dados e privacidade") }
         }) },
-        bottomBar={ NavigationBar { tabs.forEachIndexed { i,t -> NavigationBarItem(selected=page==t, onClick={page=t}, icon={Icon(navIcons[i], null)}, label={Text(t)}) } } },
+        bottomBar={ NavigationBar { tabs.forEachIndexed { i,t -> NavigationBarItem(selected=page==t, onClick={page=t}, icon={Icon(navIcons[i], null)}, label={Text(t)}, colors=NavigationBarItemDefaults.colors(indicatorColor=MaterialTheme.colorScheme.primary,selectedIconColor=MaterialTheme.colorScheme.onPrimary,selectedTextColor=MaterialTheme.colorScheme.onSurface,unselectedIconColor=MaterialTheme.colorScheme.onSurface,unselectedTextColor=MaterialTheme.colorScheme.onSurface)) } } },
         floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(Icons.Outlined.Add,"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->

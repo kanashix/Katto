@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — revisão visual 0.3 — 2026-11-13
+
+- Paleta estrita Teal Green `#04704E`, Barley White `#FFF3C3`, Mercury `#DEE9E3` e Firefly `#032F32`; temas, categorias, cartões, gráficos e controles usam os mesmos tokens.
+- Satoshi original para preview e Android, com downloader oficial, hashes e licença; arquivos de fonte ignorados pelo Git conforme restrição de redistribuição.
+- Layout revisto a partir de todos os links e anexos, com mapa de referências e limitações de acesso documentados; sem Figma ou anúncios.
+- Preview 0.3.0 com CSS separado e seleção visual de categorias por grupo; seleção altera novas opções e preserva o histórico da demonstração.
+- CI Android prepara as fontes antes de compilar. Resultados da revisão ficam no relatório de validação próprio, sem reutilizar os testes históricos como evidência desta versão.
+
 ## Não lançado — migração da aplicação Pluggy — 2026-11-13
 
 - Credenciais substituídas no ambiente privado local e nos secrets Cloudflare; Next.js reiniciado, com segredo do webhook e bancos preservados.
