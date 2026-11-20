@@ -35,3 +35,11 @@ O projeto Firebase Spark `katto-7d03e` foi criado, sem faturamento, com e-mail/s
 Falta cadastrar/confirmar o titular e validar o login. A aba do console foi entregue ao usuário para criar sua própria senha; a política de uso do navegador exige essa etapa humana. Nenhum bearer de usuário real foi emitido nesta verificação. Os checks Cloudflare e Android do commit 970e150 passaram no GitHub Actions.
 
 Ainda não houve login Firebase real, troca de código em aparelho físico, consentimento bancário, MFA, reconexão real ou sincronização de contas reais. Essas etapas são necessárias antes de declarar a integração pronta para uso. O plano do provedor pode limitar conexões e cadência de atualização. O cache admite até 100 contas no total e 50 mil transações; exceder limites interrompe a atualização e preserva a cópia anterior. Não existe conciliação automática com lançamentos manuais nem câmbio calculado.
+
+
+## Correção de recarga do login
+
+A página removia a query da tentativa com `history.replaceState`; recarregá-la abria uma URL sem pedido/estado e produzia erro genérico. A query de uma tentativa PKCE válida agora permanece até o encerramento: não contém senha, ID token ou bearer; aprovação ainda exige e-mail verificado e a troca exige o verifier do aparelho. `no-store` e `no-referrer` permanecem ativos. Um teste cobre duas aberturas da mesma URL e a orientação de recuperação no caminho sem parâmetros. O cadastro do usuário no Firebase foi confirmado; login real permanece pendente de confirmação pelo titular.
+
+
+A correção passou em 133 testes cloud e na checagem TypeScript, foi publicada como Worker `dfe868d0-8c57-4f56-8abe-301a03ff2dc7` e validada remotamente: duas leituras da mesma tentativa retornaram 200, a URL incompleta apresentou a instrução de recuperação com 400 e recarregar a aba manteve o formulário de login. Nenhum fluxo de autorização foi contornado.

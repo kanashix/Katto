@@ -84,7 +84,7 @@ const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll(
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
 const pageScript = String.raw`
-history.replaceState(null, '', location.pathname);
+// Keep the PKCE request URL until completion so reloading preserves the attempt.
 const status = document.getElementById('status');
 const form = document.getElementById('login');
 const finish = document.getElementById('finish');
@@ -292,6 +292,8 @@ export function createEmailLoginApi(env: Env, now: () => number = Date.now, veri
         return json({ accessToken, deviceId, expiresAt: new Date(expiresAt).toISOString() });
       }
 
+      if (page && !url.search) return fail(400, 'LOGIN_SESSION_REQUIRED',
+        'Abra esta página pelo botão Entrar com e-mail no Katto. Se a tentativa anterior foi encerrada, volte ao app e inicie a entrada novamente.');
       const data = page ? { id: url.searchParams.get('request'), state: url.searchParams.get('state'), idToken: undefined }
         : await readBody(request, ['id', 'state', 'idToken']);
       const { id, state, idToken } = data;

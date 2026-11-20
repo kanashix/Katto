@@ -311,3 +311,26 @@ test('a failed device insert rolls back the code claim before retry', async (t) 
   assert.equal((await f.exchange(login, code)).status, 200);
   assert.equal((await f.exchange(login, code)).status, 401);
 });
+
+
+test('reloading an unconsumed login URL preserves the attempt; a bare URL explains recovery', async (t) => {
+  const f = await fixture(t);
+  const env = { ...f.env, AUTH_PROVIDER: 'firebase', FIREBASE_PROJECT_ID: 'katto-fixture',
+    FIREBASE_API_KEY: 'AIza' + 'A'.repeat(35) } as Env;
+  const api = f.api(env);
+  const login = await f.start('Android de teste', api);
+  for (let reload = 0; reload < 2; reload++) {
+    const page = await api(new Request(login.url));
+    assert.equal(page?.status, 200);
+    const html = await page!.text();
+    assert.doesNotMatch(html, /history\.replaceState/);
+    assert.match(html, /id="login"/);
+    assert.equal(page!.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(page!.headers.get('Cache-Control'), 'no-store');
+  }
+  const bare = await api(new Request(PUBLIC_ORIGIN + '/login/email'));
+  assert.equal(bare?.status, 400);
+  const html = await bare!.text();
+  assert.match(html, /botão Entrar com e-mail no Katto/);
+  assert.doesNotMatch(html, /id="password"/);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## Correção do login web — 2026-11-20
+
+- Preserva a URL da tentativa PKCE para permitir atualizar a página de login enquanto a tentativa estiver válida.
+- Acesso sem os parâmetros apresenta instrução para reiniciar pelo aplicativo, mantendo a autenticação obrigatória.
+
+
 ## 0.4.0 — integração Open Finance em validação — 2026-11-20
 
 - Login por e-mail preparado com Firebase, e-mail verificado, lista de acesso no servidor e troca de código único com PKCE; sem cadastro público na interface Katto.
