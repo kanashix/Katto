@@ -7,7 +7,7 @@
 - Cache bancário separado e atualização atômica; moedas e valores em centavos preservados, sem misturar saldos bancários com lançamentos manuais.
 - Sessões de aparelho protegidas por Keystore; tokens e credenciais do provedor ausentes de backup, logs e Git.
 - Serviço cloud verifica propriedade do Item, limita requisições, usa cursores vinculados ao usuário e recupera callbacks por webhook durável. Migrações 0002/0003 adicionadas sem alterar o histórico aplicado.
-- Migrações aplicadas e Worker publicado; autenticação e emissão de Connect Token verificadas na Pluggy. Login permanece fechado até configurar o projeto Firebase; consentimento e sincronização reais ainda pendentes.
+- Migrações aplicadas e Worker publicado; autenticação e emissão de Connect Token verificadas na Pluggy. Firebase Spark e e-mail/senha configurados; criação de sessão PKCE real retorna 201. Cadastro/confirmação do titular, consentimento e sincronização reais ainda pendentes.
 
 
 ## Não lançado — revisão visual 0.3 — 2026-11-13

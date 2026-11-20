@@ -11,7 +11,7 @@
     "build": "wrangler deploy --dry-run --outdir dist",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "test:runtime": "node scripts/smoke.mjs && node scripts/provider-runtime.mjs && node scripts/openfinance-runtime.mjs",
+    "test:runtime": "node scripts/smoke.mjs && node scripts/provider-runtime.mjs && node scripts/openfinance-runtime.mjs && node scripts/firebase-runtime.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

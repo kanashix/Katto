@@ -16,7 +16,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local e se
 | Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
-| Open Finance | Integração 0.4.0: login por e-mail, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Ativação depende de configurar o Firebase e validar o fluxo real. |
+| Open Finance | Integração 0.4.0: login por e-mail, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Firebase configurado; cadastro/confirmação do titular e fluxo real ainda em validação. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 

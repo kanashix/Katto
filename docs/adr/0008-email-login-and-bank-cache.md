@@ -1,6 +1,6 @@
 # ADR 0008 — Login por e-mail e cache bancário separado
 
-Data: 20/11/2026. Estado: implementação em validação, ativação dependente do projeto Firebase.
+Data: 20/11/2026. Estado: Firebase configurado; implementação em validação, login real e consentimento pendentes.
 
 ## Intenção
 
