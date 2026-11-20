@@ -1,11 +1,16 @@
 import type { FailureCode } from '../../server/lib/webhook-types';
+import { normalizeAccounts, normalizeTransactionsPage, validateAfter } from './bank-normalizers';
+import type { BankAccount, TransactionsPage } from './bank-normalizers';
+export type { BankAccount, BankTransaction, TransactionsPage } from './bank-normalizers';
 
 const ORIGIN = 'https://api.pluggy.ai';
 const MAX_JSON_BYTES = 256 * 1024;
+const MAX_BANK_JSON_BYTES = 1024 * 1024;
 const MAX_API_KEY_LENGTH = 16 * 1024;
 const KEY_LIFETIME_MS = 110 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const PLUGGY_OAUTH_REDIRECT_URI = 'https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/open-finance/oauth-return';
 
 /** Carries only an allowlisted code; no upstream body, credentials or cause. */
 export class ProviderError extends Error {
@@ -24,10 +29,10 @@ function invalidResponse(): ProviderError {
 }
 
 /** Bound decoding and parsing, including a streamed response with no length. */
-async function limitedJson(response: Response, signal: AbortSignal): Promise<unknown> {
+async function limitedJson(response: Response, signal: AbortSignal, maximum: number): Promise<unknown> {
   if (signal.aborted) throw unavailable();
   const contentLength = response.headers.get('content-length');
-  if (contentLength !== null && Number(contentLength) > MAX_JSON_BYTES) {
+  if (contentLength !== null && Number(contentLength) > maximum) {
     void response.body?.cancel().catch(() => undefined);
     throw invalidResponse();
   }
@@ -53,7 +58,7 @@ async function limitedJson(response: Response, signal: AbortSignal): Promise<unk
       });
       if (part.done) break;
       length += part.value.byteLength;
-      if (length > MAX_JSON_BYTES) {
+      if (length > maximum) {
         void reader.cancel().catch(() => undefined);
         throw invalidResponse();
       }
@@ -77,11 +82,11 @@ export function createPluggyReader(
   credentials: { clientId: string; clientSecret: string },
   request: typeof fetch = fetch,
   now: () => number = Date.now,
-): { fetchItem(id: string): Promise<unknown> } {
+) {
   let cached: { apiKey: string; expiresAt: number } | undefined;
   let authenticating: Promise<string> | undefined;
 
-  async function requestJson(path: string, init: RequestInit): Promise<unknown> {
+  async function requestJson(path: string, init: RequestInit, maximum = MAX_JSON_BYTES, discardResponse = false): Promise<unknown> {
     const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
       const response = await request(`${ORIGIN}${path}`, { ...init, redirect: 'manual', signal });
@@ -95,11 +100,33 @@ export function createPluggyReader(
       }
       if (response.status === 404) throw new ProviderError('provider_not_found', false);
       if (!response.ok) throw unavailable();
-      return await limitedJson(response, signal);
+      if (discardResponse) {
+        void response.body?.cancel().catch(() => undefined);
+        return undefined;
+      }
+      return await limitedJson(response, signal, maximum);
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       throw unavailable();
     }
+  }
+
+  function identifier(value: string): string {
+    if (typeof value !== 'string' || value.length !== 36 || !UUID.test(value)) {
+      throw new ProviderError('invalid_provider_response', false);
+    }
+    return value.toLowerCase();
+  }
+  function normalized<T>(decode: () => T): T {
+    try { return decode(); } catch { throw invalidResponse(); }
+  }
+  async function authorized(path: string, method = 'GET', body?: object, maximum = MAX_JSON_BYTES, discardResponse = false) {
+    const key = await apiKey();
+    return requestJson(path, {
+      method,
+      headers: { Accept: 'application/json', 'X-API-KEY': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }, maximum, discardResponse);
   }
 
   async function apiKey(): Promise<string> {
@@ -128,12 +155,45 @@ export function createPluggyReader(
   return {
     async fetchItem(id: string): Promise<unknown> {
       // Prevent an untrusted ID from ever changing the path, host or query.
-      if (id.length !== 36 || !UUID.test(id)) throw new ProviderError('invalid_provider_response', false);
-      const key = await apiKey();
-      return requestJson(`/items/${id.toLowerCase()}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json', 'X-API-KEY': key },
+      return authorized(`/items/${identifier(id)}`);
+    },
+    async createConnectToken(clientUserId: string, itemId?: string, oauthRedirectUri?: string): Promise<{ accessToken: string }> {
+      if (typeof clientUserId !== 'string' || !clientUserId || clientUserId.length > 160 || /[\u0000-\u0020\u007f]/.test(clientUserId)
+        || oauthRedirectUri !== undefined && oauthRedirectUri !== PLUGGY_OAUTH_REDIRECT_URI) {
+        throw new ProviderError('invalid_provider_response', false);
+      }
+      const relatedItem = itemId === undefined ? undefined : identifier(itemId);
+      const result = await authorized('/connect_token', 'POST', {
+        ...(relatedItem === undefined ? {} : { itemId: relatedItem }),
+        options: { clientUserId, avoidDuplicates: true, ...(oauthRedirectUri === undefined ? {} : { oauthRedirectUri }) },
       });
+      const token = result && typeof result === 'object' && !Array.isArray(result)
+        ? (result as Record<string, unknown>).accessToken : undefined;
+      if (typeof token !== 'string' || !token || token.length > 32 * 1024 || /[\u0000-\u0020\u007f]/.test(token)) throw invalidResponse();
+      return { accessToken: token };
+    },
+    async fetchAccounts(itemId: string): Promise<BankAccount[]> {
+      const requested = identifier(itemId);
+      const result = await authorized(`/accounts?${new URLSearchParams({ itemId: requested })}`, 'GET', undefined, MAX_BANK_JSON_BYTES);
+      return normalized(() => normalizeAccounts(result, requested));
+    },
+    async fetchTransactionsPage(accountId: string, after?: string, fallbackCurrency?: string): Promise<TransactionsPage> {
+      const requested = identifier(accountId);
+      let cursor: string | undefined;
+      if (after !== undefined) {
+        try { cursor = validateAfter(after); }
+        catch { throw new ProviderError('invalid_provider_response', false); }
+      }
+      if (fallbackCurrency !== undefined && (fallbackCurrency.length !== 3 || !/^[A-Z]{3}$/.test(fallbackCurrency))) throw new ProviderError('invalid_provider_response', false);
+      const query = new URLSearchParams({ accountId: requested });
+      if (cursor !== undefined) query.set('after', cursor);
+      const result = await authorized(`/v2/transactions?${query}`, 'GET', undefined, MAX_BANK_JSON_BYTES);
+      const page = normalized(() => normalizeTransactionsPage(result, requested, fallbackCurrency));
+      if (cursor !== undefined && page.nextAfter === cursor) throw invalidResponse();
+      return page;
+    },
+    async deleteItem(itemId: string): Promise<void> {
+      await authorized(`/items/${identifier(itemId)}`, 'DELETE', undefined, MAX_JSON_BYTES, true);
     },
   };
 }

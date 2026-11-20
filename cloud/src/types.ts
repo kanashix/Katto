@@ -6,4 +6,13 @@ export interface Env {
   CLIENT_SECRET: string;
   PLUGGY_WEBHOOK_SECRET: string;
   PLUGGY_WEBHOOK_PREVIOUS_SECRET?: string;
+  ASSETS?: Fetcher;
+  AUTH_PROVIDER?: 'cloudflare-access' | 'firebase';
+  AUTH_TEAM_DOMAIN?: string;
+  AUTH_AUDIENCE?: string;
+  AUTH_ALLOWED_EMAIL_SHA256?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_API_KEY?: string;
+  /** Administrative recovery only; never enabled in the production config. */
+  DEVICE_PAIRING_ENABLED?: string;
 }

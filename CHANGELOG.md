@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — integração Open Finance em validação — 2026-11-20
+
+- Login por e-mail preparado com Firebase, e-mail verificado, lista de acesso no servidor e troca de código único com PKCE; sem cadastro público na interface Katto.
+- Android abre Pluggy Connect em HTTPS, acompanha conexão/reautorização, consulta contas e transações paginadas e permite remover a conexão.
+- Cache bancário separado e atualização atômica; moedas e valores em centavos preservados, sem misturar saldos bancários com lançamentos manuais.
+- Sessões de aparelho protegidas por Keystore; tokens e credenciais do provedor ausentes de backup, logs e Git.
+- Serviço cloud verifica propriedade do Item, limita requisições, usa cursores vinculados ao usuário e recupera callbacks por webhook durável. Migrações 0002/0003 adicionadas sem alterar o histórico aplicado.
+- Migrações aplicadas e Worker publicado; autenticação e emissão de Connect Token verificadas na Pluggy. Login permanece fechado até configurar o projeto Firebase; consentimento e sincronização reais ainda pendentes.
+
+
 ## Não lançado — revisão visual 0.3 — 2026-11-13
 
 - Paleta estrita Teal Green `#04704E`, Barley White `#FFF3C3`, Mercury `#DEE9E3` e Firefly `#032F32`; temas, categorias, cartões, gráficos e controles usam os mesmos tokens.

@@ -393,10 +393,10 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
 }
 @Composable fun SettingsScreen(onBackup:()->Unit,onRestore:()->Unit,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item{Text("Seus dados ficam neste aparelho.",style=MaterialTheme.typography.headlineSmall)}
-        item{Text("O Katto funciona sem conta e sem anúncios. O banco está na área privada do aplicativo. Desinstalar o app apaga os dados locais.")}
+        item{Text("Seus dados, sob seu controle.",style=MaterialTheme.typography.headlineSmall)}
+        item{Text("Os registros manuais ficam na área privada do aplicativo. Open Finance usa sua conta e um servidor protegido para consultar as instituições autorizadas. Desinstalar o app apaga os dados locais. O Katto não tem anúncios.")}
         item{Heading("Backup")}
-        item{Text("Exporte antes de trocar de aparelho. O arquivo JSON contém seus dados financeiros sem criptografia; escolha um destino privado. O Katto não envia o arquivo automaticamente.")}
+        item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
         item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(Icons.Outlined.FileUpload,null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
         item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(Icons.Outlined.FileDownload,null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
         item{HorizontalDivider()}
@@ -404,17 +404,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{Text("Receba avisos sobre contas vencidas ou que vencem nos próximos três dias. Os avisos não mostram valores na tela bloqueada. A verificação é diária, com horário flexível.")}
         item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
         item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
-        item{MenuRow("Open Finance","Pluggy · conexão ainda indisponível",Icons.Outlined.AccountBalance,onOpenFinance)}
-        item{Text("Katto 0.2.0 · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
-    }
-}
-@Composable fun OpenFinanceScreen() {
-    LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item{Icon(Icons.Outlined.AccountBalance,null,modifier=Modifier.size(Space.xxl))}
-        item{Text("Conexões bancárias",style=MaterialTheme.typography.headlineMedium)}
-        item{Text("Em preparação", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)}
-        item{Text("O plugin Pluggy está definido para uma próxima etapa. Você já pode organizar tudo manualmente no Katto.")}
-        item{Text("Para conectar uma instituição, será necessário um servidor seguro que emita sessões temporárias. O aplicativo nunca deve pedir sua chave secreta Pluggy.")}
-        item{Text("A conexão deverá permitir revisar dados importados, resolver duplicatas e revogar o compartilhamento. Nenhuma conta está conectada e nenhum dado bancário foi enviado.")}
+        item{MenuRow("Open Finance","Contas e transações com Pluggy",Icons.Outlined.AccountBalance,onOpenFinance)}
+        item{Text("Katto 0.4.0 · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
     }
 }

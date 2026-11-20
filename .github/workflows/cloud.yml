@@ -2,9 +2,9 @@ name: Cloudflare webhook
 on:
   push:
     branches: [main]
-    paths: ['cloud/**', 'server/lib/webhook-types.ts', '.github/workflows/cloud.yml']
+    paths: ['cloud/**', 'server/lib/webhook-types.ts', 'preview/assets/fonts/**', '.github/workflows/cloud.yml']
   pull_request:
-    paths: ['cloud/**', 'server/lib/webhook-types.ts', '.github/workflows/cloud.yml']
+    paths: ['cloud/**', 'server/lib/webhook-types.ts', 'preview/assets/fonts/**', '.github/workflows/cloud.yml']
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,7 @@ jobs:
           node-version: '24.22.1'
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: python3 ../preview/assets/fonts/fetch-fonts.py --cloud
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build

@@ -203,3 +203,36 @@ test('claim, completion and failure storage exceptions propagate to the queue co
     assert.deepEqual(state.failures, []);
   }
 });
+
+test('the ownership observer receives the authoritative Item and completes before the durable job', { timeout: 3_000 }, async () => {
+  const state = fixture();
+  const authoritative = providerItem({ clientUserId: 'katto:synthetic-owner:synthetic-session', connector: { name: 'Synthetic bank' } });
+  state.client.fetchItem = async () => authoritative;
+  let entered!: () => void, release!: () => void;
+  const observerEntered = new Promise<void>((resolve) => { entered = resolve; });
+  const observerGate = new Promise<void>((resolve) => { release = resolve; });
+  const processing = processWebhookSignal(signal, state.inbox, state.client, () => NOW, async (item) => {
+    assert.strictEqual(item, authoritative);
+    entered();
+    await observerGate;
+  });
+  await observerEntered;
+  assert.equal(state.completed.length, 0);
+  release();
+  assert.deepEqual(await processing, { state: 'completed' });
+  assert.equal(state.completed.length, 1);
+  assert(!('clientUserId' in state.completed[0].observation));
+  assert.deepEqual(state.failures, []);
+});
+
+test('an ownership observer storage failure escapes without completing or misclassifying the job', async () => {
+  const state = fixture();
+  const storage = new Error('synthetic-association-storage-failure');
+  await assert.rejects(
+    processWebhookSignal(signal, state.inbox, state.client, () => NOW, async () => { throw storage; }),
+    (error: unknown) => error === storage,
+  );
+  assert.deepEqual(state.fetched, [ITEM_ID]);
+  assert.deepEqual(state.completed, []);
+  assert.deepEqual(state.failures, []);
+});

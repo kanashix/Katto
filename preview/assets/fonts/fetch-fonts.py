@@ -12,6 +12,7 @@ import zipfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--android", action="store_true", help="Copy original static TTFs to Android res/font too")
+    parser.add_argument("--cloud", action="store_true", help="Copy the original variable WOFF2 to the Connect gateway")
     options = parser.parse_args()
     directory = Path(__file__).resolve().parent
     manifest = json.loads((directory / "source.json").read_text())
@@ -37,6 +38,10 @@ def main():
         for name, content in verified.items():
             if name.endswith(".ttf"):
                 (android / name.lower().replace("-", "_")).write_bytes(content)
+    if options.cloud:
+        cloud = directory.parents[2] / "cloud/public"
+        cloud.mkdir(parents=True, exist_ok=True)
+        (cloud / "Satoshi-Variable.woff2").write_bytes(verified["Satoshi-Variable.woff2"])
     print("Satoshi originals verified and installed locally. Font binaries must remain outside Git.")
 
 

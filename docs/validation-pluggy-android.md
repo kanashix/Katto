@@ -1,0 +1,17 @@
+# Validação Android do Open Finance · Katto 0.4.0
+
+Em **Dados e privacidade → Open Finance**, a ação **Entrar com e-mail** abre a verificação no navegador. O Katto gera uma prova PKCE S256 e guarda o identificador, o estado, o verificador e a expiração da tentativa em preferências criptografadas com AES-GCM e chave do Android Keystore. O código de uso único que volta do navegador é trocado pela autorização do aparelho somente quando o identificador e o estado correspondem à tentativa local dentro do prazo. O APK usa o retorno `katto://open-finance/login` e mantém `katto://open-finance/complete` como sinal de retorno da conexão bancária.
+
+O cancelamento ou reinício invalida a tentativa local anterior. Respostas duplicadas ou atrasadas não podem substituir a autorização ativa. A autorização verificada substitui as credenciais locais e limpa a cópia da conta anterior. Lançamentos e backups do módulo de finanças manuais permanecem separados das credenciais e dados bancários.
+
+O Android envia `X-Katto-Snapshot` em todas as páginas de transações com a versão devolvida na lista de contas do Item. A versão ausente, inválida ou rejeitada pelo serviço interrompe a sincronização e preserva a cópia anterior. O cliente aceita listas de até 100 conexões e descrições de até 1.024 caracteres. Tabulação e quebras de linha internas de nomes de contas e descrições são reduzidas a espaços para exibição.
+
+## Verificação local
+
+Execute `gradle --offline --console=plain -Pkotlin.incremental=false testDebugUnitTest lintDebug assembleDebug` com o Gradle 8.9, JDK 21.0.6 e SDK Android 35. A compilação tem alvo JVM 17. Os cenários simulados do teste `OpenFinanceTest` cobrem a prova PKCE, a origem HTTPS e o vínculo da URL com a tentativa, retorno inválido ou expirado, repetição concorrente, cancelamento seguido de nova tentativa, resposta de serviço indisponível, versão de snapshot inválida ou alterada, limites de conexões e rótulos e separação do histórico bancário e manual. O build e os testes usam a base de dependências do projeto e reaproveitam os componentes Material 3, a paleta do Katto, as fontes Satoshi e a escala de 4/8/16/24/32/48/64 dp. A fonte e sua licença estão documentadas no [registro de ativos](../preview/assets/fonts/README.md). Nenhuma licença ou dependência adicional foi adotada.
+
+O Gradle concluiu as três tarefas. Foram **72 testes aprovados**, dos quais 32 no módulo Open Finance, e **zero ocorrências de lint**. O APK debug foi copiado para `outputs/Katto-0.4.0.apk` no workspace. `aapt dump badging` confirmou pacote `dev.katto.app`, versão 0.4.0, código 4, Android mínimo 26 e alvo 35. O APK tem 21.619.955 bytes e inclui os três pesos Satoshi. SHA-256 `13c81f68858a2e56b75453abf88f5117d98a09c3d155ce577923b2b4dfe471e3`.
+
+## Verificação pendente
+
+O provedor de identidade por e-mail precisa estar configurado no serviço para autorizar um dispositivo real. O fluxo de indisponibilidade mantém a operação local disponível. A confirmação em aparelho Android deve incluir a entrega e conclusão do login por e-mail, a abertura do Katto pelo navegador, o cancelamento e a expiração, a conexão de uma instituição e a leitura de seus dados bancários autorizados. Este ambiente não oferece aceleração `/dev/kvm`, e a [tentativa anterior de validar o Android emulado](validation-v3-android.md) falhou antes da instalação. O fluxo testado com transporte simulado não comprova a navegação de um navegador instalado nem login ou sincronização reais.

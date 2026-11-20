@@ -70,12 +70,15 @@ export async function processWebhookSignal(
   inbox: WebhookProcessorInbox,
   client: PluggyReader,
   now: () => number = Date.now,
+  observe?: (item: unknown) => Promise<void>,
 ): Promise<ProcessingResult> {
   const job = await inbox.claim(signal.clientId, signal.eventId);
   if (!job) return { state: 'idle' };
   let current: ItemObservation;
+  let fetched: unknown;
   try {
-    current = observation(await client.fetchItem(job.itemId), job, now());
+    fetched = await client.fetchItem(job.itemId);
+    current = observation(fetched, job, now());
   } catch (error) {
     const failure = error instanceof ProviderError ? error : new ProviderError('provider_unavailable', true);
     // Storage exceptions deliberately escape to the Queue consumer; they must
@@ -84,5 +87,8 @@ export async function processWebhookSignal(
     if (!failure.retryable || job.attempts >= 5) return { state: 'dead' };
     return { state: 'retry', delaySeconds: Math.min(300, 5 * 2 ** Math.max(0, job.attempts - 1)) };
   }
+  // Association uses the authoritative Item and may fail durably before ACK.
+  // Keep storage failures outside the provider-error catch and recover by lease.
+  if (observe) await observe(fetched);
   return { state: await inbox.complete(job, current) ? 'completed' : 'lease-lost' };
 }

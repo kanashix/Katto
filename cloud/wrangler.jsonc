@@ -10,5 +10,6 @@
     "consumers": [{ "queue": "katto-pluggy-events", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5, "max_concurrency": 1 }]
   },
   "triggers": { "crons": ["*/5 * * * *"] },
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true }
 }

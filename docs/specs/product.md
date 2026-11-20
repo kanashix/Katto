@@ -129,3 +129,8 @@ Preparação inicial por interface e contrato; conexão real depende de backend 
 O resumo permite reordenar e ocultar blocos, mantendo saldo e previsão disponíveis. Categorias ganharam ícones e grupos; cartões têm escolha de cor; os gráficos incluem evolução acumulada, barras do período e anel com legenda selecionável. A personalização está no SQLite e no backup 2, com migração do banco 1 e importação de backups anteriores.
 
 O preview substitui o fluxo Figma nesta revisão e usa cenários fictícios independentes de outubro a dezembro de 2026. Não cria tokens nem altera o banco Android. A decisão para o futuro servidor de Connect Tokens é Node.js com TypeScript, documentada no ADR 0003; o plugin bancário segue inativo.
+
+
+## Extensão 0.4.0 — Open Finance
+
+Implementado em código: login por e-mail com PKCE, gateway Connect HTTPS e cache de contas/transações separado do livro manual. O provedor de login deve ser configurado e o titular precisa confirmar e-mail e consentimento. A versão não consolida automaticamente saldo bancário no caixa manual. Aceite e rotas estão em [openfinance.md](openfinance.md); não interpretar propostas históricas como funcionalidades já validadas em produção.

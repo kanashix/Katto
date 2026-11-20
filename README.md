@@ -1,6 +1,6 @@
 # Katto
 
-Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem cadastro e sem anúncios. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
+Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
 ## O que esta versão faz
 
@@ -16,7 +16,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local, sem
 | Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
-| Open Finance | Endpoint protegido, widget Pluggy Connect e webhook com fila durável/worker no serviço web; login, associação de conexões e importação bancária ainda pendentes. |
+| Open Finance | Integração 0.4.0: login por e-mail, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Ativação depende de configurar o Firebase e validar o fluxo real. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
@@ -34,17 +34,19 @@ O preview **0.3.0** usa somente `#04704E`, `#FFF3C3`, `#DEE9E3` e `#032F32`. Os 
 
 A revisão deixou de usar Figma a pedido do usuário. O [mapa de referências atual](docs/design/references-v3.md) relaciona todos os links e anexos às decisões de layout e registra as limitações de acesso. O [sistema visual](DESIGN.md) define os tokens. A [validação atual](docs/validation-v3.md) separa inspeção do preview de verificações Android; a [validação 0.2](docs/validation-v2.md) permanece como histórico.
 
-## Servidor de Connect Tokens
+## Open Finance no Android
 
-O diretório [server/](server/README.md) contém o endpoint Next.js `POST /api/connect-token`, com `pluggy-sdk` e credenciais exclusivamente server-side. Por escolha do usuário, o adaptador de login fica para uma etapa posterior: a rota retorna **401** até uma sessão real ser integrada. Informar credenciais Pluggy, sozinho, não remove essa proteção.
+A implementação 0.4.0 usa o serviço TypeScript em [cloud/](cloud/README.md). O Android abre o login por e-mail no navegador; um código de uso único, protegido por PKCE, retorna ao aparelho. O servidor verifica assinatura, validade e e-mail confirmado no Firebase, além da lista de acesso autorizada. A sessão do aparelho fica protegida pelo Android Keystore. Sem configuração do provedor, o login responde 503 e permanece fechado.
 
-Configure você mesmo `CLIENT_ID` e `CLIENT_SECRET` no ambiente do servidor ou em `server/.env.local` ignorado pelo Git. Não envie esses valores no chat, APK, preview ou variáveis `NEXT_PUBLIC_*`. O backend tem instalação e validação próprias; não foi implantado e não altera os dados locais do Android. Veja a [validação do endpoint](docs/validation-connect-token.md).
+Depois de entrar, o app solicita uma sessão Connect e abre a experiência oficial Pluggy em HTTPS. Apenas o servidor emite o Connect Token, deriva a identidade do usuário e confirma a propriedade do Item na API da Pluggy. O widget usa instituições de produção, com sandbox desativado. Credenciais bancárias são tratadas pelo fluxo da instituição e da Pluggy.
 
-Após iniciar o serviço, abra `http://127.0.0.1:3001/open-finance`. O botão solicita um token por **POST**, trata erros e carrega o widget somente depois da autorização do servidor. A tela mantém o bloqueio 401 até integrar o login e não usa tokens colados no código. A opção de incluir instituições de teste começa ativada, como no exemplo solicitado; desative-a para produção. A conclusão do widget ainda não persiste a conexão nem importa dados para o Android. [Decisões da tela](docs/design/openfinance-widget.md) e [validação](docs/validation-connect-widget.md).
+Contas e transações são consultadas pelo servidor e sincronizadas em um cache privado separado do banco manual. A troca do snapshot é atômica após todas as páginas e a confirmação de uma versão estável do Item. Valores e moedas são preservados; não existe conversão cambial inventada. Dados bancários não entram no saldo manual nem nos gráficos de consumo, evitando contar novamente transferências e pagamentos de cartão. O cache não entra no backup JSON; sair remove sessão e cache locais. Remover uma conexão é uma operação distinta, que também solicita exclusão no provedor.
 
-O receptor local `POST /api/webhooks/pluggy` autentica notificações, confere a aplicação e grava sinais numa fila SQLite antes do ACK. Um worker separado reconsulta o Item e registra somente seu ciclo de vida, sem importar dados financeiros ou criar vínculo de usuário. Essa versão exige segredo e volume persistente; o endereço público usa o adaptador cloud abaixo. [Configuração e operação](server/WEBHOOKS.md), [ADR 0005](docs/adr/0005-durable-pluggy-webhooks.md) e [validação](docs/validation-pluggy-webhooks.md).
+Configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_WEBHOOK_SECRET` apenas no servidor. Para o login, configure `AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` e `AUTH_ALLOWED_EMAIL_SHA256`. O último campo é o SHA-256 do e-mail permitido, normalizado em minúsculas; não registre o endereço em Git. A chave pública Firebase identifica o projeto no navegador; os segredos Pluggy nunca saem do servidor. Veja [contrato e configuração](docs/specs/openfinance.md).
 
-O [webhook HTTPS público](https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy) foi publicado com [cloud/](cloud/README.md), usando Cloudflare Workers, D1 e Queues dentro das cotas gratuitas, sem depender deste computador ligado. Em 13/11/2026, as credenciais foram migradas para a nova aplicação Pluggy no servidor local e na nuvem, com registros ativos `all` e `item/created` e cabeçalho secreto. Os dois callbacks gerenciados da aplicação anterior foram desativados; callbacks e dados foram preservados. Os três eventos de Item são processados e os demais ignorados. Login e importação continuam pendentes. O [ADR 0006](docs/adr/0006-free-cloudflare-webhook.md) registra a escolha; a [validação cloud](docs/validation-cloud-webhook.md) documenta a migração e o teste histórico de ACK de 451 ms, anterior à troca e sem conexão bancária real.
+O [webhook HTTPS](https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev/api/webhooks/pluggy) já possui implantação histórica na Cloudflare Workers com D1 e Queues. O receptor confirma a gravação durável antes do ACK e processa o Item fora da requisição. Migrações e publicação da integração 0.4.0 estão registradas no [relatório de validação](docs/validation-openfinance-v4.md); a existência do webhook não comprova login ou sincronização bancária real.
+
+O diretório [server/](server/README.md) preserva o protótipo Next.js anterior. Ele continua fechado por padrão e não é o backend usado pelo aplicativo Android. Não é necessário executar esse protótipo para usar o serviço cloud.
 
 ## Executar e compilar
 
@@ -72,11 +74,11 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 - Cofrinhos continuam no patrimônio, mas saem do caixa disponível. Posições de investimento representam patrimônio anterior informado; ajustá-las não cria entradas/saídas no caixa.
 - Recorrências mensais começam no mês de criação e ajustam dias 29–31 ao último dia válido. Excluir uma ocorrência não a recria ao reabrir o mês. Encerrar a regra preserva ocorrências já materializadas; remova previsões indesejadas pelo extrato.
 - Tema claro e escuro com os quatro HEX da prancha, Satoshi original e espaçamento 4/8/16/24/32/48/64 dp. Ícones, sinais, contornos e rótulos distinguem categorias e estados sem adicionar cores. Referências web orientam interações, sem incorporar componentes React no Android.
-- Nenhuma chave Pluggy vai ao APK. `meu.pluggy.ai` é o portal do consumidor; uma integração exige o backend descrito na especificação. Esta versão não possui permissão de Internet nem realiza chamadas bancárias.
+- Nenhuma credencial Pluggy vai ao APK. A permissão de Internet atende exclusivamente à integração opcional; dados manuais continuam locais. O Android acessa a API própria, que consulta a Pluggy no servidor.
 
 ## Segurança e backup
 
-Os dados ficam na área privada do aplicativo; não há telemetria nem upload automático. O banco não usa criptografia adicional à proteção do sistema Android. Auto Backup do Android está desativado para evitar cópia silenciosa de dados financeiros.
+Os dados manuais ficam na área privada do aplicativo; não há telemetria nem upload automático desses lançamentos. Ao usar Open Finance, autenticação e consultas passam pelo Firebase, pelo backend Katto e pela Pluggy conforme o consentimento. O banco não usa criptografia adicional à proteção do sistema Android. Auto Backup do Android está desativado para evitar cópia silenciosa de dados financeiros.
 
 O arquivo JSON exportado **não é criptografado**. Use um destino privado. A restauração substitui o banco apenas após validação integral e confirmação; salve um backup atual antes. A seleção aceita até 10 MB pela interface. Não há recuperação após desinstalação sem backup exportado. Exportação inclui a personalização do resumo, ícones/grupos das categorias e cores dos cartões. Não inclui a preferência de notificações do Android.
 
@@ -87,6 +89,7 @@ Avisos dependem da permissão, canal de notificações, bateria e agendador do s
 - [Intenção e especificação de produto](docs/specs/product.md)
 - [Auditoria e propostas priorizadas](docs/audit.md)
 - [Contrato de Open Finance](docs/specs/openfinance.md)
+- [Validação integrada 0.4.0 e pendências](docs/validation-openfinance-v4.md)
 - [ADRs](docs/adr/)
 - [Padrões de implementação](docs/standards.md)
 - [Sistema visual](DESIGN.md)
@@ -104,6 +107,6 @@ O diretório `app/src/main/java/dev/katto/app` separa domínio (`Finance`), pers
 
 ## Limites e evolução
 
-Uso pessoal em BRL, com caixa agregado único. Sem contas múltiplas, importação OFX/CSV, sincronização, ciclos anuais de assinatura, juros/rotativo, estornos completos, cotação ou negociação de investimentos. Compras no dia do fechamento entram no ciclo atual; alguns emissores têm regras diferentes. A UI registra quitação integral da fatura; não interpreta dívida bancária automaticamente.
+Uso pessoal em BRL, com caixa agregado único. Sem consolidação de contas bancárias no caixa manual, importação OFX/CSV, sincronização de lançamentos manuais, ciclos anuais de assinatura, juros/rotativo, estornos completos, cotação ou negociação de investimentos. Compras no dia do fechamento entram no ciclo atual; alguns emissores têm regras diferentes. A UI registra quitação integral da fatura; não interpreta dívida bancária automaticamente.
 
 Investimentos são acompanhamento manual, sem recomendação financeira. Bloqueio biométrico, backup criptografado, acessibilidade em dispositivos reais, tamanho de fonte ampliado, orientação, dobráveis e publicação na Play Store precisam de uma rodada própria antes de distribuição ampla. A conexão Pluggy depende de backend autenticado, conta/contrato do provedor, consentimento e testes reais.

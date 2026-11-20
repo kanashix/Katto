@@ -1,5 +1,14 @@
 # Katto — webhook em hospedagem gratuita
 
+## Integração Android 0.4.0
+
+Este Worker também atende login por e-mail, sessões Connect, propriedade de conexões e consultas de contas/transações. O [contrato atual](../docs/specs/openfinance.md) descreve rotas, configuração Firebase e cache separado no Android. A entrada exige `AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` e `AUTH_ALLOWED_EMAIL_SHA256`; sem configuração completa, fica fechada. Use o Firebase Spark sem faturamento e confirme o usuário permitido. Nunca registre o endereço pessoal em Git.
+
+Prepare a fonte com `python3 ../preview/assets/fonts/fetch-fonts.py --cloud`. A fonte original é ignorada pelo Git e servida pelo binding ASSETS. Após validar o código, aplique as migrações aditivas 0002 e 0003 via Wrangler antes de publicar; preserve os segredos e cadastros de webhook existentes. `scripts/sync-secrets.mjs` envia também os campos opcionais de autenticação definidos no ambiente, sem imprimir valores. O pareamento administrativo fica desabilitado em produção.
+
+`pnpm test:runtime` inclui D1 real local com saídas financeiras simuladas. `pnpm test`, `pnpm typecheck` e `pnpm build` verificam as demais camadas. Um teste de runtime não comprova login Firebase ou conexão bancária real. As seções históricas abaixo descrevem o receptor publicado anteriormente; a publicação da versão integrada precisa de evidência própria.
+
+
 Receptor público para Cloudflare Workers Free, com banco D1 e Cloudflare Queues. Um subdomínio `workers.dev` fornece HTTPS sem comprar domínio. Este serviço hospeda somente o webhook e seu processamento; não publica o Android, a interface Next.js ou o login ainda pendente.
 
 O projeto mantém a versão local em [server/](../server/README.md). Workers não possui o disco persistente e o processo Node contínuo exigidos por aquela versão, portanto o adaptador em nuvem usa serviços nativos.

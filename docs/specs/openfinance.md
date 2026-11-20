@@ -1,107 +1,68 @@
-# Preparação do plugin Open Finance / Pluggy
+# Open Finance — contrato 0.4.0
 
-Status: endpoint protegido, frontend Pluggy Connect e webhook durável com worker preparados em `server/`; login, vínculo de conexão e importação são integração futura. Não é backend implantado nem conexão bancária validada. Consulta das fontes: 13/11/2026.
+Implementação Android Kotlin + serviço TypeScript Cloudflare Workers. O protótipo Next.js em `server/` é histórico e permanece fechado. A existência de código e testes simulados não comprova acesso a um banco real; consulte o relatório de validação antes de ativar.
 
-## Stack recomendada do endpoint
+## Login por e-mail
 
-Para o backend novo do Katto, recomenda-se **Node.js com TypeScript e o SDK oficial `pluggy-sdk`**. A escolha favorece integração curta e contratos tipados, com exemplo oficial de emissão de token. Não significa que o Android precise abandonar Kotlin. C#/.NET e Java também possuem SDKs oficiais; Python e PHP podem usar a API REST. cURL serve para fazer requisições e diagnosticar o fluxo, não para hospedar um endpoint autenticado. A comparação, as hipóteses e o contrato estão no [ADR 0003](../adr/0003-connect-token-backend.md).
+Firebase Authentication no plano Spark identifica o usuário. O backend exige token RS256 com emissor, audiência, expiração e e-mail confirmado, e compara o SHA-256 do e-mail normalizado com a configuração autorizada. Nenhum endereço pessoal ou senha entra no Git. A interface oferece entrar, confirmar e-mail e redefinir senha; o usuário inicial deve ser criado pelo administrador no Firebase. A API pública Firebase pode permitir cadastro externo: a lista autorizada do Katto continua sendo a fronteira que concede acesso ao app.
 
-A stack foi adotada no endpoint Next.js preparado. Não há backend implantado, credenciais provisionadas ou conexão real ativada. O preview interativo usa somente dados locais de demonstração.
+1. Android gera verifier e estado aleatórios, salva-os de forma cifrada com Keystore e envia somente o desafio S256.
+2. `POST /api/auth/login-sessions` recebe `{codeChallenge,state,deviceName}` e retorna `{id,url,expiresAt}`. A tentativa dura dez minutos.
+3. O navegador envia a senha diretamente ao Firebase e apresenta o ID token ao endpoint de aprovação, na mesma origem do Katto.
+4. `POST /login/email/approve` valida identidade e devolve `katto://open-finance/login?request=...&state=...&code=...`. O navegador recebe somente um código de uso único, válido por até dois minutos.
+5. Android confere pedido, estado e validade antes de `POST /api/auth/login-sessions/exchange {id,code,codeVerifier}`. A troca atômica devolve `{accessToken,deviceId,expiresAt}`. O bearer dura até 90 dias e fica protegido por Keystore; no D1 fica apenas seu hash.
 
-## Distinção do serviço
+Sem provedor ou allowlist configurados, a rota responde 503. Sessões de navegador não concedem acesso à API bancária. Não existe concessão de login por polling; interceptar o deep link sem o verifier não permite trocar o código. Sair revoga o aparelho e limpa cache e credenciais locais.
 
-[Meu Pluggy](https://meu.pluggy.ai/) é apresentado pela Pluggy como carteira de dados para Open Finance do consumidor. O link não fornece, sozinho, uma API autenticada para o Katto. A integração de aplicativo deve seguir a [documentação oficial Pluggy](https://docs.pluggy.ai/en/docs/authentication) e usar o Connect Widget para consentimento e autenticação.
+## Configuração gratuita
 
-## Fronteira de confiança
+Crie um projeto Firebase Spark sem ativar faturamento. Em Authentication, habilite e-mail/senha. Obtenha o ID do projeto e a API key pública de um app web. Crie o usuário permitido no console e deixe a definição/redefinição de senha e confirmação do e-mail com seu titular. A chave pública não substitui o token autenticado.
 
-A API Key da Pluggy é de acesso amplo e pertence ao servidor. `CLIENT_ID`, `CLIENT_SECRET` e API Keys nunca vão no APK, no banco local, em backups, em campos de configuração da UI, em logs nem no Git. O app recebe somente uma sessão própria e um Connect Token com escopo restrito. A documentação consultada informa validade de 30 minutos para Connect Token e recomenda um por nova conexão/atualização; tratar esses limites como contrato do provedor sujeito a revisão.
+No ambiente privado do servidor, configure:
 
-A API Key expira em duas horas e deve ser reutilizada até sua renovação no backend; não chamar `/auth` para cada requisição do aplicativo. Reutilizar a instância do SDK é a linha de base de cache por processo; testar renovação concorrente e coordenar instâncias quando necessário. Configurar limite próprio por usuário/IP no endpoint Katto e respeitar `429` do fornecedor. Esses controles são requisitos do futuro backend, não funcionalidades já ativas. [Autenticação](https://docs.pluggy.ai/en/reference/authentication), [limites](https://docs.pluggy.ai/en/reference/rate-limits).
+```dotenv
+AUTH_PROVIDER=firebase
+FIREBASE_PROJECT_ID=seu-projeto
+FIREBASE_API_KEY=chave-publica-do-projeto
+AUTH_ALLOWED_EMAIL_SHA256=sha256-do-email-normalizado
+CLIENT_ID=credencial-privada-pluggy
+CLIENT_SECRET=credencial-privada-pluggy
+PLUGGY_WEBHOOK_SECRET=segredo-privado-do-webhook
+```
 
-Fluxo proposto:
+Use `cloud/scripts/sync-secrets.mjs` com o arquivo privado de ambiente e o Wrangler autenticado. O helper transmite via stdin e não mostra valores. Não adicione `NEXT_PUBLIC_` a credenciais Pluggy. Restrinja a chave pública Firebase às APIs e origens necessárias após validar o fluxo. O backend também suporta verificação Cloudflare Access, mas essa alternativa não foi configurada.
 
-1. Usuário autenticado no backend do Katto solicita conectar uma instituição e vê finalidade, dados acessados e política de exclusão.
-2. Backend autentica na Pluggy e emite Connect Token com `options.clientUserId` derivado da identidade no servidor; não confiar em ID de usuário enviado pelo aplicativo.
-3. App abre experiência Connect oficial aprovada, com OAuth/deep link configurado. Credenciais bancárias são tratadas pelo fluxo do provedor.
-4. Resultado contém `itemId`; backend confirma propriedade da conexão antes de associar dados ao usuário.
-5. Backend consulta contas, transações, faturas e investimentos segundo escopo e consentimento, normaliza e entrega ao app um snapshot paginado ou incremental.
-6. App aplica importação em transação local e registra origem, ID externo, horário da última sincronização e cursor confirmado.
+## API usada pelo Android
 
-Somente leitura nesta fase. Não incluir criação de pagamentos, transferências ou alteração de dados bancários.
+Origem fixa: `https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev`.
 
-## Endpoint preparado
+| Operação | Contrato |
+| --- | --- |
+| `GET /api/open-finance/capabilities` | Informa estado de configuração; sem dados bancários. |
+| `POST /api/open-finance/connect-sessions` | Bearer do aparelho; `{}` ou `{connectionId}` para reconexão própria. Retorna ID, URL e expiração. |
+| `GET /api/open-finance/connect-sessions/:id` | Estado da própria tentativa. |
+| `GET /api/open-finance/connections` | Metadados das conexões próprias. |
+| `GET /api/open-finance/connections/:id/accounts` | Contas normalizadas e `snapshotVersion` da versão estável do Item. |
+| `GET /api/open-finance/connections/:id/accounts/:accountId/transactions?cursor=...` | Exige `X-Katto-Snapshot` recebido com as contas. Cursor opaco vinculado ao usuário, conta e versão do Item. |
+| `DELETE /api/open-finance/connections/:id` | Remove conexão própria no provedor; tombstone impede ressurreição por webhook atrasado. |
+| `DELETE /api/devices/current` | Revoga o aparelho e sessões Connect em andamento. |
 
-`POST /api/connect-token` está implementado em `server/app/api/connect-token/route.ts`. O adaptador de autenticação retorna `null` por padrão, portanto a rota responde 401 até configurar login. O usuário escolheu explicitamente deixar essa integração para depois.
+Rotas internas de navegador bootstrap/complete/cancel aceitam somente a capacidade efêmera da tentativa. O ticket vai no fragmento da URL e é removido do histórico antes de carregar o SDK oficial. `clientUserId` é derivado no servidor como `katto:ownerUUID:sessionUUID`. Nenhum ID arbitrário recebido do Android pode escolher um usuário ou Item externo.
 
-O servidor usa `process.env.CLIENT_ID` e `process.env.CLIENT_SECRET`, configurados manualmente pelo usuário, apenas no módulo `server-only`. O corpo pode ser `{}`; `clientUserId` opcional precisa corresponder à sessão verificada. O SDK recebe `createConnectToken(undefined, { clientUserId: user.id, avoidDuplicates: true })`. A resposta bem-sucedida contém somente `accessToken`, sem cache. Não há suporte a reconexão/`itemId` nesta rota.
+O backend reconsulta o Item na Pluggy antes de confirmar vínculo. Webhooks são sinais para reconsulta, nunca fonte de identidade. Um Item só pode originar vínculo por sessão ativa; conexões removidas não são reativadas. O Connect usa sandbox desativado e callback OAuth fixo. A API key Pluggy permanece no servidor, com cache e renovação agrupada; somente o Connect Token limitado chega ao widget.
 
-A implementação inclui limite por usuário/processo, validação de corpo de até 4 KiB e sanitização de erros. Não foram enviadas chamadas reais à Pluggy. Veja [execução e autenticação](../../server/README.md) e [evidência de validação](../validation-connect-token.md).
+## Dados e sincronização
 
-## Widget web preparado
+A API usa `/v2/transactions`, preserva moeda, direção DEBIT/CREDIT e valores inteiros em centavos. Não converte câmbio: uma compra em USD pode pertencer a cartão em BRL. Saldo pode ser negativo. Paginação externa é validada e convertida em cursor interno com expiração; não se aceita URL arbitrária do cliente.
 
-`GET /open-finance` apresenta o componente React Pluggy Connect. A ação de conectar usa o endpoint POST existente; sem login, exibe erro recuperável 401 antes de carregar o SDK no navegador. Token fica no estado transitório da tentativa. Há cancelamento, tempo limite de preparação, nova tentativa, `onLoadError`, `onError` e proteção contra callbacks de tentativas anteriores. Não há logs de tokens ou de `itemData`.
+Contas e transações ficam em cache separado dos lançamentos manuais. A sincronização só troca a cópia após terminar as páginas e confirmar que o Item não mudou; atualização em andamento, mudança de versão ou falha mantém a cópia anterior. Não se soma saldo bancário a receitas importadas: isso duplicaria caixa. Não se classifica pagamento de cartão como novo consumo sem conciliação. Exclusões externas aparecem na substituição integral de um snapshot bem-sucedido. Cache e credenciais não entram no backup manual.
 
-A opção `includeSandbox` começa ativada, conforme o código solicitado; inclui instituições de teste e deve ser desativada em produção. Ela não limita a seleção aos conectores de teste. `onSuccess` fornece somente `item.id` ao callback opcional `onConnected`; a página não o envia a endpoint fictício. Persistência, autorização de propriedade e sincronização continuam pendentes. [Introdução oficial](https://docs.pluggy.ai/en/docs/connect-widget/introduction), [ambientes](https://docs.pluggy.ai/en/docs/connect-widget/environments), [validação local](../validation-connect-widget.md).
+O plano Meu Pluggy pode impor limites de conexões e atualização diária. O app consulta os dados disponíveis e não promete atualização forçada. Cobertura da instituição, MFA, consentimento e disponibilidade continuam sujeitos ao provedor.
 
-## Webhook preparado
+## Operação e verificação
 
-`POST /api/webhooks/pluggy` verifica segredo configurado em `X-Pluggy-Webhook-Secret` e a aplicação (`clientId`). Registre pelo recurso `POST /webhooks`, pois `webhookUrl` em Item/Connect Token não envia cabeçalhos personalizados. Configuração ausente retorna 503. A inbox SQLite durável deduplica `(clientId, eventId)` e é confirmada antes do 202; trabalho pesado fica no processo `pnpm webhooks:worker`.
+D1 guarda hashes de sessões, propriedade e metadados mínimos; dados financeiros consultados são entregues ao app. Migrações 0002 e 0003 são aditivas; não editar 0001 aplicada. O cron elimina capacidades expiradas em lotes limitados. Webhook existente permanece autenticado por cabeçalho secreto, com ACK após inbox durável e trabalho assíncrono em Queue. A preparação pública não habilita o endpoint administrativo de pareamento (`DEVICE_PAIRING_ENABLED` fica ausente).
 
-O worker trata os três sinais de Item consultando a fonte autorizada e grava somente metadados internos de status. Não confia em `clientUserId` ou erro do payload, não cria propriedade de usuário e não importa saldos/transações. Leases, transações, backoff, limite de tentativas e repetição administrativa evitam perda silenciosa e escrita por worker antigo. Requer host/volume local persistente compartilhado entre Next e worker; não é fila para armazenamento efêmero. [Operação e limites](../../server/WEBHOOKS.md), [decisão](../adr/0005-durable-pluggy-webhooks.md) e [evidência](../validation-pluggy-webhooks.md).
+Aceite exige testes de isolamento, repetição, expiração, revogação, PKCE, paginação, concorrência e snapshot parcial; build/lint Android e Worker; e teste real de login, retorno ao aparelho e consentimento bancário pelo titular. Fluxos ainda não executados devem constar como pendentes, sem dados fictícios apresentados como reais.
 
-## Contrato proposto entre app e backend
-
-Os caminhos abaixo são do Katto e não reproduzem endpoints da Pluggy. Precisam de implementação, autenticação, testes e revisão antes de ativação.
-
-| Operação | Resposta mínima | Regras |
-| --- | --- | --- |
-| `GET /v1/openfinance/capabilities` | fornecedor, versão de contrato, produtos e estado | Sem dados de terceiros; distinguir indisponível de desconectado. |
-| `POST /v1/openfinance/connect-sessions` | ID da sessão, token limitado ou URL de sessão, expiração | Usuário autenticado; rate limit; token sem cache persistente. |
-| `POST /v1/openfinance/connections` | conexão confirmada, estado e produtos | Verificar posse do Item no servidor; pedido idempotente. |
-| `GET /v1/openfinance/connections` | conexões do usuário e última atualização | Isolamento por usuário; sem expor credenciais. |
-| `POST /v1/openfinance/connections/{id}/sync` | ID de trabalho, estado | Aceita chave de idempotência; trabalho assíncrono e limitado. |
-| `GET /v1/openfinance/changes?cursor=...` | entidades, tombstones, próximo cursor | Cursor ligado ao usuário; paginação; datas e moeda explícitas. |
-| `DELETE /v1/openfinance/connections/{id}` | confirmação de revogação/remoção | Distinguir revogar no provedor e apagar cópia local; preservar/excluir histórico conforme escolha. |
-
-DTO de transação normalizada deve carregar `provider`, `connectionId`, `accountId`, `externalId`, `amountMinor`, `currency`, `occurredOn`, `description`, `status`, `updatedAt` e relação com fatura quando disponível. Não usar `Double` para centavos. Preservar metadados externos separadamente de campos ajustados pelo usuário.
-
-Na criação da sessão, o servidor deriva `options.clientUserId` da identidade autenticada. Em reconexões, recebe no máximo um `connectionId` local, resolve o `itemId` e verifica propriedade antes de emitir o token. Não repassar `options`, `clientUserId`, webhook ou callback arbitrários do cliente. A resposta de token recebe `Cache-Control: no-store`. O SDK atual usa `createConnectToken(itemId?, options?)`; verificar assinatura e requisitos `engines` da versão fixada no lockfile ao implementar. [SDK Node](https://github.com/pluggyai/pluggy-node/blob/master/src/client.ts).
-
-## Estados e tratamento de erro
-
-`UNCONFIGURED` → `READY` → `CONNECTING` → `SYNCING` → `CONNECTED`. Estados adicionais: `USER_ACTION_REQUIRED`, `CONSENT_EXPIRED`, `TEMPORARILY_UNAVAILABLE`, `ERROR` e `DISCONNECTED`.
-
-- Preparação inicial apresenta `UNCONFIGURED` e explica a dependência de backend; não cria dados fictícios como se tivessem vindo do banco.
-- Sem internet: manter última cópia e informar sua data.
-- Sessão expirada: obter nova sessão; não insistir em token vencido.
-- MFA/consentimento: encaminhar ao Connect; não solicitar senha em formulário próprio.
-- Falha parcial: manter cursor anterior até commit local completo; retomar com idempotência.
-- Conta de moeda não suportada: mostrar como indisponível para consolidação em BRL, sem conversão inventada.
-
-## Sincronização e reconciliação
-
-A chave `(provider, connectionId, externalId)` impede duplicação. Eventos de atualização e exclusão do provedor precisam ser refletidos, inclusive transação pendente que muda de ID ou estado. Matching por valor e data pode sugerir conciliação de lançamento manual, mas não deve mesclar silenciosamente registros ambíguos. Pagamento de cartão e transferência entre contas próprias requerem classificação de natureza antes de consolidar o gráfico de consumo.
-
-Webhooks HTTPS são recebidos pelo backend, não pelo Android. Aplicar a verificação de autenticidade suportada pelo contrato atual do provedor, controle de repetição, fila e verificação de propriedade. Reconsultar a fonte autorizada antes de confiar em conteúdo de evento. Não assumir entrega única ou ordem perfeita.
-
-## Critérios antes de ativar conexão real
-
-- Sandbox Pluggy validado, credenciais provisionadas no servidor e nenhum segredo extraído do APK ou dos backups.
-- Autenticação do backend, isolamento entre dois usuários, revogação e expiração testados.
-- Conexão, MFA, cancelamento, timeout, reautorização e erro de instituição testados.
-- Importação paginada idempotente; atualização/exclusão externa; restauração local sem ressuscitar conexão revogada.
-- Política de tratamento de dados e retenção apresentada no fluxo; coleta e telemetria mínimas.
-- Observabilidade sem descrições financeiras, tokens ou saldos nos logs.
-- Contrato e custos/cobertura do plano contratados pelo responsável. Preparar o plugin não contrata serviço.
-
-## Fontes oficiais
-
-- [Autenticação Pluggy](https://docs.pluggy.ai/en/docs/authentication)
-- [Connect Widget: autenticação e proteção de credenciais](https://v2.docs.pluggy.ai/en/docs/connect-widget/authentication)
-- [Connect Widget: plataformas e callbacks](https://v2.docs.pluggy.ai/en/docs/connect-widget/introduction)
-- [Referência de API e sandbox](https://docs.pluggy.ai/en/reference)
-- [Webhooks e eventos de dados](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref)
-- [SDKs server-side oficiais](https://docs.pluggy.ai/en/reference/server-sdks)
-- [SDK oficial Node.js/TypeScript](https://github.com/pluggyai/pluggy-node)
-- [Exemplo oficial de endpoint de Connect Token](https://github.com/pluggyai/quickstart/tree/master/examples/vercel-node-connect-token)
-- [Limites por endpoint](https://docs.pluggy.ai/en/reference/rate-limits)
+Fontes: [Pluggy Connect](https://docs.pluggy.ai/docs/pluggy-connect), [webhooks](https://docs.pluggy.ai/docs/webhooks), [Meu Pluggy pessoal](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use), [Firebase: verificar tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [planos Firebase](https://firebase.google.com/pricing), [limites Authentication](https://firebase.google.com/docs/auth/limits).

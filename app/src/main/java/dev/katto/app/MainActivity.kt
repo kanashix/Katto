@@ -1,9 +1,12 @@
 package dev.katto.app
 
 import android.Manifest
+import android.app.Application
 import android.os.Build
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,11 +19,15 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,21 +35,81 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+sealed interface FinanceLoginStatus {
+    data object Verifying : FinanceLoginStatus
+    data object Authorized : FinanceLoginStatus
+    data class Failed(val message: String) : FinanceLoginStatus
+}
+
+class FinanceReturnState(application: Application) : AndroidViewModel(application) {
+    var count by mutableIntStateOf(0)
+        private set
+    var loginStatus by mutableStateOf<FinanceLoginStatus?>(null)
+        private set
+
+    fun receive(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        if (uri.scheme != "katto" || uri.encodedAuthority != "open-finance") return
+        intent.data = null
+        when (uri.encodedPath) {
+            "/login" -> NativeLogin.callback(uri.toString())?.let(::exchange)
+            "/complete" -> count++
+        }
+    }
+
+    private fun exchange(callback: LoginCallback) {
+        if (loginStatus == FinanceLoginStatus.Verifying) return
+        loginStatus = FinanceLoginStatus.Verifying
+        count++
+        viewModelScope.launch {
+            val plugin = PluggyPlugin(getApplication<Application>())
+            try {
+                loginStatus = if (plugin.finishLogin(callback)) FinanceLoginStatus.Authorized
+                else FinanceLoginStatus.Failed("O retorno não corresponde à tentativa atual. Entre novamente com seu e-mail.")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                loginStatus = FinanceLoginStatus.Failed(bankFailure(error))
+            } finally {
+                plugin.close()
+            }
+        }
+    }
+
+    fun consume(status: FinanceLoginStatus) {
+        if (loginStatus === status) loginStatus = null
+    }
+}
+
 class MainActivity : ComponentActivity() {
+    private val financeReturn by viewModels<FinanceReturnState>()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        financeReturn.receive(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KattoTheme { KattoApp() } }
+        financeReturn.receive(intent)
+        setContent { KattoTheme { KattoApp(financeReturn.count, financeReturn.loginStatus, financeReturn::consume) } }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun KattoApp() {
+@Composable fun KattoApp(financeReturn: Int = 0, loginStatus: FinanceLoginStatus? = null, onLoginStatusConsumed: (FinanceLoginStatus) -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { FinanceStore(context) }
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<Snapshot?>(null) }
-    var page by remember { mutableStateOf("Resumo") }
+    var page by rememberSaveable { mutableStateOf("Resumo") }
+    var handledFinanceReturn by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(financeReturn) {
+        if (financeReturn > 0 && financeReturn != handledFinanceReturn) page = "Open Finance"
+        handledFinanceReturn = financeReturn
+    }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var dialog by remember { mutableStateOf("") }
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
@@ -121,7 +188,7 @@ class MainActivity : ComponentActivity() {
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
                 "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}})
                 "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
-                "Open Finance" -> OpenFinanceScreen()
+                "Open Finance" -> OpenFinanceScreen(loginStatus,onLoginStatusConsumed)
             }
         }
     }

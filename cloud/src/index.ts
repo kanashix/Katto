@@ -3,6 +3,9 @@ import { createCloudReceiver } from './receiver';
 import { createPluggyReader } from './provider';
 import { processWebhookSignal } from './processor';
 import type { Env, Signal } from './types';
+import { cleanupOpenFinance, createOpenFinanceApi } from './openfinance';
+import { connectPortal } from './portal';
+import { cleanupEmailLogin, createEmailLoginApi } from './email-auth';
 
 let reader: { clientId: string; secret: string; value: ReturnType<typeof createPluggyReader> } | undefined;
 function provider(env: Env) {
@@ -20,7 +23,28 @@ const receive = createCloudReceiver({
 });
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/auth/') || path.startsWith('/login/')) {
+      const response = await createEmailLoginApi(env).handle(request);
+      if (response) return response;
+    }
+    if (request.method === 'GET' && ['/open-finance/connect', '/open-finance/oauth-return'].includes(path)) {
+      return connectPortal(path.endsWith('oauth-return'));
+    }
+    if (path === '/open-finance/font.woff2' && request.method === 'GET' && env.ASSETS) {
+      return env.ASSETS.fetch(new Request(new URL('/Satoshi-Variable.woff2', request.url), { method: 'GET' }));
+    }
+    if (path.startsWith('/api/open-finance/') || path.startsWith('/api/devices/')) {
+      try {
+        const response = await createOpenFinanceApi(env, provider(env)).handle(request);
+        if (response) return response;
+      } catch {
+        return Response.json({ code: 'SERVICE_UNAVAILABLE', error: 'Serviço temporariamente indisponível.' }, {
+          status: 503, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+        });
+      }
+    }
     return receive(request, env, ctx);
   },
 
@@ -34,7 +58,8 @@ export default {
         continue;
       }
       try {
-        const result = await processWebhookSignal(signal, inbox, provider(env));
+        const result = await processWebhookSignal(signal, inbox, provider(env), Date.now,
+          createOpenFinanceApi(env, provider(env)).observeItem);
         if (result.state === 'retry') message.retry({ delaySeconds: result.delaySeconds ?? 5 });
         else message.ack();
       } catch {
@@ -49,5 +74,7 @@ export default {
     // D1 is the durable outbox: recover a failed Queue send or expired message.
     const due = await new D1WebhookInbox(env.DB).due(env.CLIENT_ID.toLowerCase(), 25);
     if (due.length) await env.EVENTS.sendBatch(due.map(body => ({ body })));
+    await cleanupOpenFinance(env);
+    await cleanupEmailLogin(env);
   },
 } satisfies ExportedHandler<Env, Signal>;
