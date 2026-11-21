@@ -20,19 +20,22 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local e se
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
-## Preview interativo
+## Previews da revisão UI/UX 06
 
-Prepare a fonte Satoshi original uma vez, na raiz do projeto:
+- [Figma editável — temas claro e escuro](https://www.figma.com/design/qxUw5xjFH5TO1diCZfQbO9?node-id=4-2): quatro fluxos (Resumo, Extrato, Open Finance e Entrada), oito telas, componentes locais e padrões de categoria/filtros. Manrope foi aprovada pelo usuário somente no Figma; app e web mantêm Satoshi.
+- [Preview web interativo](preview/v6/index.html): dashboard, gráficos, extrato, agenda, cartões, categorias, reordenação e fluxos demonstrativos de conexão/entrada. Dados fictícios, armazenamento somente no navegador, sem chamadas bancárias ou autenticação real.
 
-```bash
-python3 preview/assets/fonts/fetch-fonts.py --android
-```
+Prepare Satoshi uma vez com `python3 preview/assets/fonts/fetch-fonts.py --android`. Na raiz do projeto, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` e abra [o preview local](http://127.0.0.1:8916/v6/index.html). A URL depende do servidor local em execução; não é hospedagem pública. As fontes têm origem, hashes e licença em [fonts/README.md](preview/assets/fonts/README.md); os binários não são redistribuídos no Git.
 
-Abra a [galeria de seis telas](preview/board.html) para comparar o layout ou o [aplicativo navegável](preview/index.html) para explorar uma tela por vez; não é necessário servidor ou instalar dependências JavaScript. Mantenha `styles.css` e `assets/` junto do HTML. A prévia funciona sem rede após preparar as fontes. Elas são ignoradas pelo Git por restrição de redistribuição da licença; [origem, hashes e licença](preview/assets/fonts/README.md) acompanham o downloader.
+A revisão mantém a paleta estrita e espaçamento 4/8/16/24/32/48/64. Claro, Escuro e Sistema persistem no navegador e agora também no Android em Dados e privacidade. Componentes web consomem tokens semânticos de cor, feedback, borda, raio, sombra, espaço e movimento. O Android recebeu seleção de aparência e tokens de formas; a composição visual completa da proposta web/Figma ainda depende de adoção e validação nativa.
 
-O preview **0.3.0** usa somente `#04704E`, `#FFF3C3`, `#DEE9E3` e `#032F32`. Os dados são fictícios, identificados como demonstração. É possível navegar, editar e selecionar categorias por grupo, reordenar os blocos do resumo, escolher modelos de cartão, explorar os gráficos e alternar o tema. As escolhas do preview ficam no navegador e não alteram o banco do Android; a seleção de categorias afeta novos lançamentos da demonstração e preserva o histórico existente.
+[Decisões e análise da UIArc](docs/design/ui-review-v6.md), [contrato de movimento](animated.md), [handoff Figma](docs/design/figma-v6.md) e [validação web](docs/validation-ui-v6-web.md) documentam a proposta. Os vídeos fornecidos foram amostrados com FFmpeg; os tempos de movimento são decisões do Katto, não medições exatas das curvas dos vídeos. Antes de alterar movimento, consulte `animated.md`, conforme [AGENTS.md](AGENTS.md).
 
-A revisão deixou de usar Figma a pedido do usuário. O [mapa de referências atual](docs/design/references-v3.md) relaciona todos os links e anexos às decisões de layout e registra as limitações de acesso. O [sistema visual](DESIGN.md) define os tokens. A [validação atual](docs/validation-v3.md) separa inspeção do preview de verificações Android; a [validação 0.2](docs/validation-v2.md) permanece como histórico.
+As edições feitas pelo usuário no Figma são preservadas: leia o arquivo atual antes de uma sincronização e aplique mudanças incrementais. Não existe sincronização automática em segundo plano. O Figma representa os fluxos principais com estrutura simplificada; não é uma captura idêntica de todas as telas da web.
+
+Validação desta rodada: 88 testes Android passaram, lint sem ocorrências e APK debug compilado; checks web de temas, persistência, filtros, modal/foco, movimento reduzido e tokens passaram. A revisão independente não encontrou overflow horizontal nas larguras testadas nem alvos habilitados menores que 44×44 px nas nove telas verificadas. Faltam leitor de tela, fonte ampliada, toque e renderização em Android físico. Consulte [evidência e limites](docs/validation-ui-v6.md).
+
+As [prévias anteriores](preview/board.html) e o [mapa de referências original](docs/design/references-v3.md) permanecem como histórico.
 
 ## Open Finance no Android
 

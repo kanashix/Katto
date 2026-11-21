@@ -89,7 +89,7 @@ fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Un
                     Surface(
                         modifier = Modifier.weight(1f).clickable { color = hex },
                         color = background, contentColor = paletteForeground(background),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        shape = ShapeTokens.surface,
                         border = androidx.compose.foundation.BorderStroke(if (color == hex) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface),
                     ) {
                         Column(Modifier.padding(Space.md).semantics { contentDescription = "$label${if (color == hex) ", selecionado" else ""}" }, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
@@ -187,7 +187,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
                 row.forEach { (id, label) ->
                     Surface(
                         color = if (icon == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        shape = ShapeTokens.control,
                         modifier = Modifier.weight(1f).heightIn(min = Space.huge).clickable { icon = id },
                     ) {
                         Column(Modifier.padding(Space.sm).semantics { contentDescription = "$label${if (icon == id) ", selecionado" else ""}" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {

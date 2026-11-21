@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — revisão UI/UX 06 — 2026-11-20
+
+- Seleção persistente Sistema/Claro/Escuro no Android, com testes de preferência e fallback; formas Material 3 centralizadas em tokens.
+- Preview web v6 com temas, componentes e padrões de login, filtros, edição bancária e reordenação; foco de modais e alvos de toque corrigidos após revisão independente.
+- Figma editável com oito telas e variáveis de tema, componentes e conexões de protótipo; Manrope somente no Figma, substituição aprovada pelo usuário.
+- UIArc analisada como referência de fundações e padrões; nenhum item Pro instalado. Análise FFmpeg das duas referências, `animated.md` e referência obrigatória no `AGENTS.md`.
+- 88 testes Android, lint e build passaram; preview validado em Chromium. Sem nova publicação do backend, alteração de segredos ou release de APK nesta revisão. Validação física e adoção integral da proposta no Android pendentes.
+
 ## 0.5.0 — extrato bancário categorizado — 2026-11-20
 
 - Entradas e saídas Open Finance aparecem automaticamente no extrato após sincronização, com origem, moeda, pendência e indicação de categoria a revisar.

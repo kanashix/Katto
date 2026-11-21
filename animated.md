@@ -1,0 +1,41 @@
+# Movimento do Katto
+
+Referência de implementação para Android, web e previews. Esta é uma proposta para o Katto, informada pelas duas análises de vídeo em [docs/design/motion-v6.md](docs/design/motion-v6.md). Valores abaixo são **decisões de projeto**, não medições precisas dos vídeos.
+
+## Princípios
+
+1. A animação deve explicar origem, destino ou estado da ação: abrir um detalhe a partir da linha, confirmar uma seleção ou mostrar que um item mudou de posição.
+2. Dinheiro, datas e status permanecem legíveis. Não usar blur, contagem animada ou efeitos que escondam valores financeiros durante a leitura. O resultado não depende da animação terminar.
+3. Nas listas, preservar posição e identidade da transação. Nunca animar dados fictícios como se fossem saldo real. Carregamento, falha e cópia desatualizada têm texto explícito; não usar movimento infinito como único indicador.
+4. Manter a paleta aprovada, os temas claro/escuro e os espaçamentos `4/8/16/24/32/48/64` px ou dp. Movimento não substitui rótulos, foco, forma ou contraste.
+
+## Tokens propostos
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `motion.duration.instant` | 0 ms | Movimento reduzido e mudanças que não devem atrasar informação |
+| `motion.duration.fast` | 120 ms | Pressão, foco e seleção simples |
+| `motion.duration.standard` | 180 ms | Abas, filtros e alternância de tema |
+| `motion.duration.enter` | 220 ms | Entrada de diálogo ou painel |
+| `motion.duration.exit` | 160 ms | Fechamento de diálogo ou painel |
+| `motion.easing.standard` | cubic-bezier(0.2, 0, 0, 1) | Mudanças de estado comuns |
+| `motion.distance.enter` | 8 px / 8 dp | Deslocamento máximo de entrada de painel |
+| `motion.distance.reorder` | distância real entre posições | O item acompanha o dedo; os demais cedem lugar |
+
+Os valores são um ponto de partida, sujeitos a teste em aparelho. Evite atrasos encadeados e overshoot. Não reproduza trajetórias ou imagens das fontes como ativos do produto.
+
+## Padrões reutilizáveis
+
+- **Abrir/fechar categoria ou detalhe:** estado inicial estável → fundo de foco e painel aparecem em conjunto → foco vai ao título/primeiro controle. Na saída, voltar o foco à ação de origem. Se uma solicitação falhar, conservar dados e mostrar mensagem com nova tentativa.
+- **Selecionar categoria ou filtro:** a escolha e o resultado mudam juntos; indicador visual, texto e semântica acompanham o novo estado. Não depender somente de cor.
+- **Reordenar blocos:** item elevado sob controle do usuário; irmãos se deslocam para abrir espaço. Fornecer botões de mover para cima/baixo e anunciar a nova posição. Cancelar restaura a ordem anterior; salvar só confirma após persistência.
+- **Atualizar extrato:** indicador discreto enquanto há pedido real, última atualização visível e cópia anterior mantida em falha. Novos itens não devem mudar o scroll inesperadamente. Mudanças de dados aparecem sem falsear a origem.
+- **Tema claro/escuro:** preferir troca imediata ou transição curta entre tokens; o texto deve manter contraste durante todo o processo. Persistir escolha explícita e respeitar padrão do sistema quando selecionado.
+- **Cartões e formulários:** título fica junto da descrição e demais informações relacionadas. Usar proximidade e grupos consistentes antes de adicionar movimento; separar controles de ação do conteúdo.
+
+## Acessibilidade e teste
+
+- Web: usar `prefers-reduced-motion: reduce` para reduzir transições e animações ao estado final sem deslocamento; não usar rolagem suave obrigatória.
+- Android: respeitar escala de animação e configurações do sistema; a ação funciona com animações desativadas. Confirmar TalkBack, foco ao fechar modais e alvos de toque adequados.
+- Testar 320/360/390 dp, texto ampliado, tema escuro, teclado, troca rápida de telas e resposta lenta. Layout não deve saltar quando o conteúdo cresce. Pausar/remover movimento repetitivo e não animar seleção se o usuário não a acionou.
+- Para análise visual, extrair quadros com FFmpeg e marcar tempos. Conferir que o arquivo baixado é a fonte correta; registrar comandos, FPS e limites de amostragem. Nunca estimar curvas ou duração exatas por duas imagens isoladas.

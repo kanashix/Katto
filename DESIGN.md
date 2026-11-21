@@ -150,3 +150,11 @@ A [validação atual](docs/validation-v3.md) registra quais estados e renderiza�
 - **Don't** incluir anúncios, afiliados ou elementos promocionais das bibliotecas.
 - **Don't** sugerir conexão bancária, importação ou sincronização que não foi realizada.
 - **Don't** usar capturas do preview como comprovação da execução Android.
+
+## Revisão 06 — temas e contrato de componentes
+
+O contrato atualizado está em [tokens.json](preview/v6/tokens.json) e sua implementação em [styles.css](preview/v6/styles.css). A identidade original permanece; feedback usa rótulo/ícone além da cor. Não usar Firefly sobre Teal para texto pequeno (contraste 2,36:1). Claro/escuro alternam papéis semânticos, sem acrescentar cores à paleta. Sombras usam transparência de Firefly.
+
+Na web, as propriedades de cor, borda, raio, sombra, padding/margin/gap e movimento dos componentes usam tokens. Dimensões de gráficos e ícones podem exigir geometria própria. No Android, `Theme.kt` mantém `Space`, `ShapeTokens`, `ElevationTokens`, `MotionTokens` e a preferência Sistema/Claro/Escuro; declarar um token não significa que toda animação nativa já o utiliza. Raios não são espaçamento e usam uma escala de formas própria.
+
+Componentes reutilizáveis: ação primária/secundária, campo, chip, status, linha de movimento, indicador e navegação. Padrões: entrada contextual, conexão com estado, filtros combinados e correção de categoria. Os padrões web são demonstrativos e preservam o backend protegido existente. [Contrato de movimento](animated.md), [handoff Figma](docs/design/figma-v6.md) e [ADR 0010](docs/adr/0010-ui-themes-motion-and-previews.md) definem escopo e decisões.

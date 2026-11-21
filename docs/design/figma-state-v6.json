@@ -1,0 +1,90 @@
+{
+  "fileKey": "qxUw5xjFH5TO1diCZfQbO9",
+  "pageId": "0:1",
+  "font": {
+    "figma": "Manrope",
+    "code": "Satoshi",
+    "approved": true
+  },
+  "collections": {
+    "primitives": "VariableCollectionId:2:2",
+    "semantic": "VariableCollectionId:2:7",
+    "geometry": "VariableCollectionId:2:19"
+  },
+  "modes": {
+    "Light": "2:1",
+    "Dark": "2:2"
+  },
+  "variables": {
+    "background": "VariableID:2:8",
+    "surface": "VariableID:2:9",
+    "text": "VariableID:2:10",
+    "muted": "VariableID:2:11",
+    "action": "VariableID:2:12",
+    "onAction": "VariableID:2:13",
+    "outline": "VariableID:2:14",
+    "space4": "VariableID:2:20",
+    "space8": "VariableID:2:21",
+    "space16": "VariableID:2:22",
+    "space24": "VariableID:2:23",
+    "space32": "VariableID:2:24",
+    "space48": "VariableID:2:25",
+    "space64": "VariableID:2:26",
+    "radiusSmall": "VariableID:2:27",
+    "radiusSurface": "VariableID:2:28",
+    "radiusCard": "VariableID:2:29",
+    "radiusDevice": "VariableID:2:30",
+    "radiusPill": "VariableID:2:31",
+    "stroke": "VariableID:2:32",
+    "focus": "VariableID:2:33",
+    "shadowColor": "VariableID:6:132",
+    "shadowBlur": "VariableID:6:130",
+    "shadowOffset": "VariableID:6:131"
+  },
+  "completed": [
+    "discovery",
+    "foundations",
+    "components",
+    "screens",
+    "patterns",
+    "prototype-links",
+    "structural-audit",
+    "visual-review"
+  ],
+  "components": {
+    "button": "3:8",
+    "outline": "3:10",
+    "field": "3:12",
+    "chip": "3:15",
+    "status": "3:17",
+    "transaction": "3:20",
+    "metric": "3:25",
+    "nav": "3:28"
+  },
+  "screens": {
+    "summaryLight": "4:2",
+    "summaryDark": "4:41",
+    "ledgerLight": "4:80",
+    "ledgerDark": "4:128",
+    "financeLight": "4:176",
+    "financeDark": "4:206",
+    "loginLight": "4:236",
+    "loginDark": "4:256"
+  },
+  "textStyles": {
+    "display": "S:807cf34c35aecd560553f08e1e0ee03ce8420f8d,",
+    "title": "S:fbcc3c0d40a2be49ce87b213b0cb6908927b0c51,",
+    "heading": "S:f0bd0c98a9cd13fe645af3c6d968901eb55b3a90,",
+    "body": "S:9e61e524006cd80b7c81b7a0af9ef0483a3daf49,",
+    "label": "S:a7b27b9893fa9ba68a6716733549d71eef7ac01b,",
+    "button": "S:0677cba7719ee2e2ba7894559f331a9dfaa7f14d,"
+  },
+  "url": "https://www.figma.com/design/qxUw5xjFH5TO1diCZfQbO9",
+  "patterns": {
+    "categoryLight": "6:133",
+    "categoryDark": "6:165",
+    "filtersLight": "6:149",
+    "filtersDark": "6:181"
+  },
+  "userEdits": "Read current Figma before modifying; preserve user edits. No automatic synchronization."
+}

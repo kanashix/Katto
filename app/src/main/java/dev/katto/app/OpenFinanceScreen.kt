@@ -171,7 +171,7 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
             }
         }
         item { if(controlsDisabled) { LinearProgressIndicator(Modifier.fillMaxWidth());Spacer(Modifier.height(Space.sm));Text(if (authorized && loginStatus != FinanceLoginStatus.Verifying) "Atualizando sua conexão…" else "Processando login…",style=MaterialTheme.typography.bodySmall,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
-        error?.let { value -> item { Surface(color=MaterialTheme.colorScheme.errorContainer,contentColor=MaterialTheme.colorScheme.onErrorContainer,shape=androidx.compose.foundation.shape.RoundedCornerShape(Space.md)) {
+        error?.let { value -> item { Surface(color=MaterialTheme.colorScheme.errorContainer,contentColor=MaterialTheme.colorScheme.onErrorContainer,shape=ShapeTokens.surface) {
             Row(Modifier.padding(Space.md),horizontalArrangement=Arrangement.spacedBy(Space.sm)) { Icon(Icons.Outlined.Info,null);Text(value,modifier=Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) }
         } } }
         notice?.let { value -> item { Text(value,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
@@ -237,7 +237,7 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
             } }
             item { Heading("Contas bancárias") }
             if(snapshot.accounts.isEmpty()) item { Text(if(connections.isEmpty()) "Conecte uma instituição para consultar saldos e transações bancárias." else "A instituição ainda está preparando os dados. Toque em Atualizar após concluir a conexão.") }
-            items(snapshot.accounts,key={it.id}) { value -> Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=androidx.compose.foundation.shape.RoundedCornerShape(Space.md),modifier=Modifier.clickable{accountId=value.id}) {
+            items(snapshot.accounts,key={it.id}) { value -> Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=ShapeTokens.surface,modifier=Modifier.clickable{accountId=value.id}) {
                 Column(Modifier.fillMaxWidth().padding(Space.md),verticalArrangement=Arrangement.spacedBy(Space.sm)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
                         Icon(if(value.type=="CREDIT") Icons.Outlined.CreditCard else Icons.Outlined.AccountBalance,null)

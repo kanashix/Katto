@@ -73,7 +73,7 @@ fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
 
 @Composable
 fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md), content = content)
     }
 }
@@ -82,7 +82,7 @@ fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 fun CardVisual(name: String, color: String, amount: Long?, detail: String, modifier: Modifier = Modifier) {
     val background = hexColor(color)
     val foreground = paletteForeground(background)
-    Surface(modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = RoundedCornerShape(24.dp)) {
+    Surface(modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = ShapeTokens.card) {
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

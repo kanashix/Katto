@@ -1,0 +1,123 @@
+{
+  "project": "Katto — revisão 0.6",
+  "notice": "Dados fictícios. A conexão bancária e o login são simulações visuais.",
+  "viewport": {
+    "width": 432,
+    "height": 900
+  },
+  "screens": [
+    {
+      "name": "Resumo",
+      "header": "Katto",
+      "period": "Novembro de 2026",
+      "balanceLabel": "Saldo disponível hoje",
+      "balance": "R$ 3.272,50",
+      "projectionLabel": "Previsto até 30/11",
+      "projection": "R$ 2.983,00",
+      "chartLabel": "Gastos até o dia 13",
+      "chartAmount": "R$ 2.727,50",
+      "section": "Seu dinheiro",
+      "rows": [
+        [
+          "Saldo de caixa",
+          "R$ 3.272,50"
+        ],
+        [
+          "Fatura do mês",
+          "−R$ 845,60"
+        ],
+        [
+          "Cofrinhos",
+          "R$ 2.850,00"
+        ],
+        [
+          "Investimentos",
+          "R$ 5.240,00"
+        ]
+      ],
+      "nav": [
+        "Resumo",
+        "Extrato",
+        "Agenda",
+        "Planejar"
+      ]
+    },
+    {
+      "name": "Extrato",
+      "header": "Extrato",
+      "period": "Novembro de 2026",
+      "syncTitle": "Contas atualizadas",
+      "syncDetail": "Hoje, 9h41 · demonstração",
+      "search": "Buscar lançamento",
+      "filters": [
+        "Todos",
+        "Receitas",
+        "Despesas",
+        "Pendentes"
+      ],
+      "origin": "Todas",
+      "rows": [
+        [
+          "Consulta de rotina",
+          "22/11 · Saúde · Previsto",
+          "−R$ 224,00"
+        ],
+        [
+          "Projeto freelance",
+          "20/11 · Recebimentos · Previsto",
+          "+R$ 850,00"
+        ],
+        [
+          "Notebook · parcela 2 de 6",
+          "18/11 · Lazer · Previsto",
+          "−R$ 845,60"
+        ],
+        [
+          "Plano de streaming",
+          "15/11 · Assinaturas · Previsto",
+          "−R$ 69,90"
+        ]
+      ],
+      "nav": [
+        "Resumo",
+        "Extrato",
+        "Agenda",
+        "Planejar"
+      ],
+      "categoryFilter": "Todas"
+    },
+    {
+      "name": "Open Finance",
+      "header": "Open Finance",
+      "hero": "Suas contas, no mesmo lugar.",
+      "description": "Veja seus movimentos no extrato e acompanhe cada categoria com mais clareza.",
+      "action": "Entrar com e-mail",
+      "notice": "Prévia interativa. Nenhuma conexão real é feita aqui.",
+      "section": "Conexão de exemplo",
+      "bank": "Banco Exemplo",
+      "status": "Atualizada hoje, 9h41",
+      "balance": "R$ 4.250,00",
+      "nav": [
+        "Resumo",
+        "Extrato",
+        "Agenda",
+        "Planejar"
+      ]
+    },
+    {
+      "name": "Entrar",
+      "header": "Entrar",
+      "title": "Acesse com seu e-mail.",
+      "description": "Entre para autorizar seu dispositivo e conectar uma instituição.",
+      "fields": [
+        "E-mail",
+        "Senha"
+      ],
+      "actions": [
+        "Entrar e autorizar",
+        "Redefinir senha"
+      ],
+      "notice": "Demonstração visual. Não informe credenciais reais: nenhum dado é enviado."
+    }
+  ]
+}

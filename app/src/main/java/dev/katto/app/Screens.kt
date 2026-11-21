@@ -66,7 +66,7 @@ fun Overview(
             }
         }
         item {
-            Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(24.dp)) {
+            Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = ShapeTokens.card) {
                 Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
@@ -175,7 +175,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
         spending.forEach { (id, amount) ->
             val category = s.categories.firstOrNull { it.id == id }
             val selected = id == selectedId
-            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(12.dp)) {
+            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, shape = ShapeTokens.control) {
                 Row(Modifier.fillMaxWidth().clickable { selectedId = id }.padding(Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     CategoryBadge(category)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -230,10 +230,10 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
                             val value=week*7+day-offset+1
                             val valid=value in 1..m.lengthOfMonth()
                             val has=valid && s.entries.any{inMonth(it,m)&&LocalDate.parse(it.date).dayOfMonth==value && pending(it,s)}
-                            Surface(modifier=Modifier.weight(1f).heightIn(min=Space.xxl).then(if(valid) Modifier.clickable{selected=value} else Modifier),color=if(valid&&value==selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(8.dp)) {
+                            Surface(modifier=Modifier.weight(1f).heightIn(min=Space.xxl).then(if(valid) Modifier.clickable{selected=value} else Modifier),color=if(valid&&value==selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=ShapeTokens.small) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center,modifier=Modifier.padding(vertical=Space.xs).semantics{if(valid)contentDescription="Dia $value${if(has) ", com compromisso pendente" else ""}"}) {
                                     Text(if(valid) "$value" else "",style=MaterialTheme.typography.bodyMedium)
-                                    Box(Modifier.size(Space.xs).background(if(has) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(2.dp)))
+                                    Box(Modifier.size(Space.xs).background(if(has) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, ShapeTokens.micro))
                                 }
                             }
                         }
@@ -355,7 +355,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         }
         item {
             if (reordering) Text("Segure a alça e arraste. Você também pode usar as setas; a ordem é salva automaticamente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
+            else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                 Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, null) } }
                     Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
@@ -364,7 +364,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         }
         if (reordering) {
             items(s.categories, key = { it.id }) { category ->
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                     Column(Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                             CategoryBadge(category)
@@ -384,7 +384,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                 if (categories.isNotEmpty()) {
                     item(key = "group-$group") { Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Space.md)) }
                     items(categories, key = { it.id }) { category ->
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                             Row(Modifier.fillMaxWidth().clickable { onEdit(category) }.padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                                 CategoryBadge(category)
                                 Text(category.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -401,6 +401,8 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
         item{Text("Seus dados, sob seu controle.",style=MaterialTheme.typography.headlineSmall)}
         item{Text("Os registros manuais ficam na área privada do aplicativo. Open Finance usa sua conta e um servidor protegido para consultar as instituições autorizadas. Desinstalar o app apaga os dados locais. O Katto não tem anúncios.")}
+        item{AppearanceSettings()}
+        item{HorizontalDivider()}
         item{Heading("Backup")}
         item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
         item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(Icons.Outlined.FileUpload,null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
@@ -411,6 +413,6 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
         item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
         item{MenuRow("Open Finance","Contas e transações com Pluggy",Icons.Outlined.AccountBalance,onOpenFinance)}
-        item{Text("Katto 0.4.0 · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
+        item{Text("Katto · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
     }
 }

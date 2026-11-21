@@ -2,8 +2,13 @@ package dev.katto.app
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -14,6 +19,45 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
+enum class ThemeMode(val label: String) { SYSTEM("Sistema"), LIGHT("Claro"), DARK("Escuro") }
+object ThemeSettings {
+    fun preferences(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences("katto-appearance",Context.MODE_PRIVATE)
+    fun read(context: Context): ThemeMode = runCatching { ThemeMode.valueOf(preferences(context).getString("mode",ThemeMode.SYSTEM.name)!!) }.getOrDefault(ThemeMode.SYSTEM)
+    fun save(context: Context,mode: ThemeMode) { preferences(context).edit().putString("mode",mode.name).apply() }
+    fun isDark(mode: ThemeMode,systemDark: Boolean): Boolean = when(mode) { ThemeMode.SYSTEM->systemDark;ThemeMode.LIGHT->false;ThemeMode.DARK->true }
+}
+@Composable private fun currentThemeMode(): ThemeMode {
+    val context=LocalContext.current
+    var mode by remember(context) { mutableStateOf(ThemeSettings.read(context)) }
+    DisposableEffect(context) {
+        val preferences=ThemeSettings.preferences(context)
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key -> if(key=="mode") mode=ThemeSettings.read(context) }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return mode
+}
+@Composable fun AppearanceSettings() {
+    val context=LocalContext.current
+    val mode=currentThemeMode()
+    Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
+        Text("Aparência",style=MaterialTheme.typography.titleLarge)
+        Text("Escolha o tema ou acompanhe a configuração do Android.",style=MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
+            ThemeMode.entries.forEach { option -> FilterChip(selected=mode==option,onClick={ThemeSettings.save(context,option)},label={Text(option.label)}) }
+        }
+    }
+}
+object ShapeTokens {
+    val micro=RoundedCornerShape(4.dp)
+    val small=RoundedCornerShape(8.dp)
+    val control=RoundedCornerShape(12.dp)
+    val surface=RoundedCornerShape(16.dp)
+    val card=RoundedCornerShape(24.dp)
+    val sheet=RoundedCornerShape(32.dp)
+}
+object ElevationTokens { val none=0.dp;val raised=4.dp;val modal=8.dp }
+object MotionTokens { const val fast=120;const val standard=180;const val enter=220;const val exit=160 }
 object Space { val xs=4.dp; val sm=8.dp; val md=16.dp; val lg=24.dp; val xl=32.dp; val xxl=48.dp; val huge=64.dp }
 val br = Locale.forLanguageTag("pt-BR")
 fun money(value: Long): String = NumberFormat.getCurrencyInstance(br).format(BigDecimal.valueOf(value, 2))
@@ -76,7 +120,8 @@ private val kattoType = Typography(
 )
 
 @Composable
-fun KattoTheme(content: @Composable () -> Unit) {
+fun KattoTheme(mode: ThemeMode? = null, content: @Composable () -> Unit) {
+    val preference=mode ?: currentThemeMode()
     val light = lightColorScheme(
         primary = KattoPalette.teal, onPrimary = KattoPalette.barley,
         primaryContainer = KattoPalette.mercury, onPrimaryContainer = KattoPalette.firefly,
@@ -120,6 +165,6 @@ fun KattoTheme(content: @Composable () -> Unit) {
         scrim = KattoPalette.firefly,
     )
     CompositionLocalProvider(LocalTonalElevationEnabled provides false) {
-        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, typography = kattoType, content = content)
+        MaterialTheme(colorScheme = if (ThemeSettings.isDark(preference,isSystemInDarkTheme())) dark else light, typography = kattoType, shapes=Shapes(extraSmall=ShapeTokens.small,small=ShapeTokens.control,medium=ShapeTokens.surface,large=ShapeTokens.card,extraLarge=ShapeTokens.sheet),content = content)
     }
 }
