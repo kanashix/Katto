@@ -20,6 +20,16 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local e se
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 
+## Preview web atual — revisão 07
+
+A revisão atual usa **somente preview web**, conforme pedido do usuário. Abra [a prévia interativa 07](http://127.0.0.1:8916/v7/index.html) após iniciar o servidor na raiz: `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview`. O arquivo é [preview/v7/index.html](preview/v7/index.html); a URL depende do servidor local em execução.
+
+Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Olive `#3F3F3F`. Superfícies e divisórias usam misturas dessas cores. Vermelho marca a ação, com texto preto de contraste suficiente; receitas/despesas também têm sinal e texto. Satoshi e escala 4/8/16/24/32/48/64 preservadas.
+
+Os três componentes EaseUI foram adaptados em React/Motion como ilhas: **Expandable Tabs** na navegação, **Tabs** nos filtros do extrato e **Theme Toggle** nos controles de aparência. O restante da demonstração permanece HTML/JS. [Origem, licença, instalação e build](docs/design/easeui-integration.md) explicam a adaptação dos comandos shadcn fornecidos. O bundle é local, sem CDN em tempo de execução. Recompile com `pnpm --dir preview/easeui install --frozen-lockfile --ignore-scripts` e `pnpm --dir preview/easeui build`; `pnpm --dir preview/easeui typecheck` valida TypeScript.
+
+Dados e login são fictícios, as escolhas ficam no navegador e não alteram contas reais. A revisão não altera Android, backend ou Figma. A v6 e o arquivo Figma abaixo permanecem como histórico. Veja [validação da revisão 07](docs/validation-ui-v7.md) e [movimento atualizado](animated.md).
+
 ## Previews da revisão UI/UX 06
 
 - [Figma editável — temas claro e escuro](https://www.figma.com/design/qxUw5xjFH5TO1diCZfQbO9?node-id=4-2): quatro fluxos (Resumo, Extrato, Open Finance e Entrada), oito telas, componentes locais e padrões de categoria/filtros. Manrope foi aprovada pelo usuário somente no Figma; app e web mantêm Satoshi.

@@ -158,3 +158,11 @@ O contrato atualizado está em [tokens.json](preview/v6/tokens.json) e sua imple
 Na web, as propriedades de cor, borda, raio, sombra, padding/margin/gap e movimento dos componentes usam tokens. Dimensões de gráficos e ícones podem exigir geometria própria. No Android, `Theme.kt` mantém `Space`, `ShapeTokens`, `ElevationTokens`, `MotionTokens` e a preferência Sistema/Claro/Escuro; declarar um token não significa que toda animação nativa já o utiliza. Raios não são espaçamento e usam uma escala de formas própria.
 
 Componentes reutilizáveis: ação primária/secundária, campo, chip, status, linha de movimento, indicador e navegação. Padrões: entrada contextual, conexão com estado, filtros combinados e correção de categoria. Os padrões web são demonstrativos e preservam o backend protegido existente. [Contrato de movimento](animated.md), [handoff Figma](docs/design/figma-v6.md) e [ADR 0010](docs/adr/0010-ui-themes-motion-and-previews.md) definem escopo e decisões.
+
+## Revisão web 07 — nova paleta e EaseUI
+
+A nova paleta enviada pelo usuário substitui a anterior **somente no preview web atual**: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16` e Black Olive `#3F3F3F`. [tokens.json](preview/v7/tokens.json) registra a intenção; o CSS define misturas das cores para superfícies e divisórias, com nomes semânticos. O histórico v6, Figma e Android preservam suas cores até outro pedido.
+
+Vermelho indica a ação/seleção principal. Texto sobre vermelho usa Rich Black, evitando rótulo claro de contraste insuficiente. Feedback e valores financeiros não dependem de cor: sinais, ícones e palavras continuam presentes. Tipografia Satoshi, tokens de espaço e formas existentes permanecem.
+
+[Componentes EaseUI](docs/design/easeui-integration.md): navegação expansível, abas de filtro e tema usam React/Motion com classes CSS e tokens do Katto. Inputs, modal e funções financeiras da demonstração permanecem reutilizados. [animated.md](animated.md) registra os tempos e fallback de movimento reduzido.

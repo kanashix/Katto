@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — preview web 07 / EaseUI — 2026-11-20
+
+- Nova paleta Rich Black, Platinum, Red e Black Olive somente na revisão web 07, com temas claro/escuro/Sistema persistentes.
+- Adaptação dos componentes EaseUI Expandable Tabs, Tabs e Theme Toggle em ilhas React/Motion, sem converter o aplicativo Android.
+- Navegação por setas/Home/End, foco preservado nos filtros, labels acessíveis e alvos mínimos de 48 px nos componentes novos.
+- Troca de tema com revelação circular quando suportada, resposta imediata em movimento reduzido e fallback sem View Transitions.
+- Licença MIT, lockfile local e build do bundle documentados; prévia 06 preservada.
+
 ## Não lançado — revisão UI/UX 06 — 2026-11-20
 
 - Seleção persistente Sistema/Claro/Escuro no Android, com testes de preferência e fallback; formas Material 3 centralizadas em tokens.

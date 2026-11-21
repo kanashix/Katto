@@ -39,3 +39,13 @@ Os valores são um ponto de partida, sujeitos a teste em aparelho. Evite atrasos
 - Android: respeitar escala de animação e configurações do sistema; a ação funciona com animações desativadas. Confirmar TalkBack, foco ao fechar modais e alvos de toque adequados.
 - Testar 320/360/390 dp, texto ampliado, tema escuro, teclado, troca rápida de telas e resposta lenta. Layout não deve saltar quando o conteúdo cresce. Pausar/remover movimento repetitivo e não animar seleção se o usuário não a acionou.
 - Para análise visual, extrair quadros com FFmpeg e marcar tempos. Conferir que o arquivo baixado é a fonte correta; registrar comandos, FPS e limites de amostragem. Nunca estimar curvas ou duração exatas por duas imagens isoladas.
+
+## Revisão web 07 — EaseUI
+
+Aplicação somente em `preview/v7/`, sem alterar o contrato nativo ou o Figma histórico. Fonte: [EaseUI](https://github.com/rjcuff/easeui/tree/8292b45cc31d17b824d1caed6867b8f60428822a), componentes e licença em `preview/easeui/`.
+
+- Expandable Tabs: rótulo selecionado expande com largura/opacity e indicador compartilhado, spring de layout 220 ms, bounce zero; IDs de layout exclusivos por instância. Estado controlado pela navegação da demonstração.
+- Tabs: indicador do filtro desliza em 200 ms com `cubic-bezier(.23,1,.32,1)`. Setas/Home/End movem foco e selecionam; manter o host React e restaurar foco ao atualizar o extrato.
+- Theme Toggle: ícone troca com escala/opacidade (150 ms entrada/100 ms saída); revelação circular de 400 ms a partir do botão usa View Transitions quando disponível. Impedir transições concorrentes e limpar o estado ao concluir ou falhar. Sem API ou com movimento reduzido, atualizar o tema diretamente.
+- Em `prefers-reduced-motion: reduce`, os componentes usam duração zero, a revelação não roda e a informação permanece imediata. O estado final não depende da animação.
+- Alvos novos têm no mínimo 48 px. Espaçamento dos componentes segue tokens globais; valores de tempo acima são as exceções específicas dos componentes EaseUI, centralizadas no módulo React/CSS e verificadas no build.
