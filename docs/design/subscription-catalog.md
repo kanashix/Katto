@@ -15,3 +15,9 @@ A base e os logotipos são somente da prévia web; não foram ligados ao banco A
 ## Manutenção e testes
 
 Após editar `data/subscriptions.json`, execute `python3 preview/v7/data/build-subscriptions.py` para regenerar `preview/v7/subscriptions.js` com os mesmos dados embutidos, sem fetch em runtime. Rode `node preview/v7/subscriptions.test.cjs`. O teste cobre unicidade, correspondência explícita, aliases confiáveis, colisões, descritores ambíguos, estorno, transferência e existência de SVGs. Revisar origens e licença antes de adicionar novos vetores. O campo `icon` aceita somente caminhos locais já curados: nunca inserir HTML ou paths recebidos de extrato ou API.
+
+## Cor de referência dos serviços
+
+Os 21 SVGs disponíveis usam `brandColor`, extraída do campo `hex` no mesmo commit do catálogo Simple Icons, com a origem registrada em `colorSource`. O atributo `fill` fica no vetor local: não há filtro CSS que invente a tonalidade. Netflix usa `#E50914`, Spotify `#1ED760`, YouTube `#FF0000` e Dropbox `#0061FF`. Marcas monocromáticas na fonte permanecem monocromáticas; serviços sem vetor continuam com ícone genérico. São símbolos monocromáticos na cor de referência, não recriações de logos oficiais multicoloridos.
+
+`iconBackground` escolhe Rich Black ou Platinum para o maior contraste com o símbolo (mínimo verificado de 3:1). A placa mantém a mesma cor nos dois temas para preservar a leitura e o hue da marca; tokens estão em `preview/v7/brand-colors.css`. Dados e regras financeiras não mudam.

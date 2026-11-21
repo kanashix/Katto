@@ -11,7 +11,10 @@
       ],
       "icon": "assets/brands/netflix.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/netflix.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#E50914",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "disneyplus",
@@ -51,7 +54,10 @@
       ],
       "icon": "assets/brands/max.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/hbo.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "globoplay",
@@ -77,7 +83,10 @@
       ],
       "icon": "assets/brands/paramountplus.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/paramountplus.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#0064FF",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "crunchyroll",
@@ -89,7 +98,10 @@
       ],
       "icon": "assets/brands/crunchyroll.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/crunchyroll.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#FF5E00",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "appletv",
@@ -102,7 +114,10 @@
       ],
       "icon": "assets/brands/appletv.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/appletv.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "youtube",
@@ -115,7 +130,10 @@
       ],
       "icon": "assets/brands/youtube.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/youtube.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#FF0000",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "spotify",
@@ -127,7 +145,10 @@
       ],
       "icon": "assets/brands/spotify.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/spotify.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#1ED760",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "deezer",
@@ -139,7 +160,10 @@
       ],
       "icon": "assets/brands/deezer.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/deezer.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#A238FF",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "tidal",
@@ -151,7 +175,10 @@
       ],
       "icon": "assets/brands/tidal.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/tidal.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "applemusic",
@@ -163,7 +190,10 @@
       ],
       "icon": "assets/brands/applemusic.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/applemusic.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#FA243C",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "amazonmusic",
@@ -188,7 +218,10 @@
       ],
       "icon": "assets/brands/icloud.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/icloud.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#3693F3",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "googleone",
@@ -212,7 +245,10 @@
       ],
       "icon": "assets/brands/dropbox.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/dropbox.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#0061FF",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "microsoft365",
@@ -263,7 +299,10 @@
       ],
       "icon": "assets/brands/notion.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/notion.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "githubcopilot",
@@ -275,7 +314,10 @@
       ],
       "icon": "assets/brands/githubcopilot.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/githubcopilot.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "chatgpt",
@@ -302,7 +344,10 @@
       ],
       "icon": "assets/brands/playstationplus.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/playstation.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#0070D1",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "xboxgamepass",
@@ -339,7 +384,10 @@
       ],
       "icon": "assets/brands/eaplay.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/ea.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "ubisoftplus",
@@ -352,7 +400,10 @@
       ],
       "icon": "assets/brands/ubisoftplus.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/ubisoft.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#000000",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "duolingo",
@@ -364,7 +415,10 @@
       ],
       "icon": "assets/brands/duolingo.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/duolingo.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#58CC02",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "alura",
@@ -388,7 +442,10 @@
       ],
       "icon": "assets/brands/coursera.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/coursera.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#0056D2",
+      "iconBackground": "#E2E7EA",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "strava",
@@ -400,7 +457,10 @@
       ],
       "icon": "assets/brands/strava.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/strava.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#FC4C02",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "headspace",
@@ -412,7 +472,10 @@
       ],
       "icon": "assets/brands/headspace.svg",
       "iconSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/icons/headspace.svg",
-      "verifiedAt": "2026-11-20"
+      "verifiedAt": "2026-11-20",
+      "brandColor": "#F47D31",
+      "iconBackground": "#0A0A11",
+      "colorSource": "https://github.com/simple-icons/simple-icons/blob/32e030086fdc605196391aab28519b14dc4295b4/data/simple-icons.json"
     },
     {
       "id": "calm",

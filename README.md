@@ -134,3 +134,9 @@ O diretório `app/src/main/java/dev/katto/app` separa domínio (`Finance`), pers
 Uso pessoal em BRL, com caixa agregado único. Sem consolidação de contas bancárias no caixa manual, importação OFX/CSV, sincronização de lançamentos manuais, ciclos anuais de assinatura, juros/rotativo, estornos completos, cotação ou negociação de investimentos. Compras no dia do fechamento entram no ciclo atual; alguns emissores têm regras diferentes. A UI registra quitação integral da fatura; não interpreta dívida bancária automaticamente.
 
 Investimentos são acompanhamento manual, sem recomendação financeira. Bloqueio biométrico, backup criptografado, acessibilidade em dispositivos reais, tamanho de fonte ampliado, orientação, dobráveis e publicação na Play Store precisam de uma rodada própria antes de distribuição ampla. A conexão Pluggy depende de backend autenticado, conta/contrato do provedor, consentimento e testes reais.
+
+## Hooks de design no ambiente local
+
+O detector Impeccable está habilitado em `.impeccable/config.json`. A instalação local foi conectada ao Codex em `.codex/hooks.json`, com link para a skill instalada; esses caminhos e o consentimento local não são publicados no Git. Após o Codex recarregar a configuração, a primeira ativação exige aprovação do usuário em `/hooks`. A existência do manifesto não comprova que esta sessão já carregou os hooks. Em outro computador, instale a skill para o Codex e execute `$impeccable hooks on` novamente.
+
+Os logotipos de assinatura disponíveis no preview usam as cores de referência dos serviços, com fundo neutro escolhido por contraste; veja a origem e os limites no documento do catálogo.

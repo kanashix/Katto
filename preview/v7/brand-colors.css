@@ -1,0 +1,23 @@
+/* Brand hues from pinned Simple Icons metadata. Plates maximize icon contrast. */
+:root{--brand-netflix:#E50914;--brand-netflix-plate:#0A0A11;--brand-max:#000000;--brand-max-plate:#E2E7EA;--brand-paramountplus:#0064FF;--brand-paramountplus-plate:#0A0A11;--brand-crunchyroll:#FF5E00;--brand-crunchyroll-plate:#0A0A11;--brand-appletv:#000000;--brand-appletv-plate:#E2E7EA;--brand-youtube:#FF0000;--brand-youtube-plate:#0A0A11;--brand-spotify:#1ED760;--brand-spotify-plate:#0A0A11;--brand-deezer:#A238FF;--brand-deezer-plate:#0A0A11;--brand-tidal:#000000;--brand-tidal-plate:#E2E7EA;--brand-applemusic:#FA243C;--brand-applemusic-plate:#0A0A11;--brand-icloud:#3693F3;--brand-icloud-plate:#0A0A11;--brand-dropbox:#0061FF;--brand-dropbox-plate:#E2E7EA;--brand-notion:#000000;--brand-notion-plate:#E2E7EA;--brand-githubcopilot:#000000;--brand-githubcopilot-plate:#E2E7EA;--brand-playstationplus:#0070D1;--brand-playstationplus-plate:#0A0A11;--brand-eaplay:#000000;--brand-eaplay-plate:#E2E7EA;--brand-ubisoftplus:#000000;--brand-ubisoftplus-plate:#E2E7EA;--brand-duolingo:#58CC02;--brand-duolingo-plate:#0A0A11;--brand-coursera:#0056D2;--brand-coursera-plate:#E2E7EA;--brand-strava:#FC4C02;--brand-strava-plate:#0A0A11;--brand-headspace:#F47D31;--brand-headspace-plate:#0A0A11;}
+.brand-icon[data-brand="netflix"]{background:var(--brand-netflix-plate)}
+.brand-icon[data-brand="max"]{background:var(--brand-max-plate)}
+.brand-icon[data-brand="paramountplus"]{background:var(--brand-paramountplus-plate)}
+.brand-icon[data-brand="crunchyroll"]{background:var(--brand-crunchyroll-plate)}
+.brand-icon[data-brand="appletv"]{background:var(--brand-appletv-plate)}
+.brand-icon[data-brand="youtube"]{background:var(--brand-youtube-plate)}
+.brand-icon[data-brand="spotify"]{background:var(--brand-spotify-plate)}
+.brand-icon[data-brand="deezer"]{background:var(--brand-deezer-plate)}
+.brand-icon[data-brand="tidal"]{background:var(--brand-tidal-plate)}
+.brand-icon[data-brand="applemusic"]{background:var(--brand-applemusic-plate)}
+.brand-icon[data-brand="icloud"]{background:var(--brand-icloud-plate)}
+.brand-icon[data-brand="dropbox"]{background:var(--brand-dropbox-plate)}
+.brand-icon[data-brand="notion"]{background:var(--brand-notion-plate)}
+.brand-icon[data-brand="githubcopilot"]{background:var(--brand-githubcopilot-plate)}
+.brand-icon[data-brand="playstationplus"]{background:var(--brand-playstationplus-plate)}
+.brand-icon[data-brand="eaplay"]{background:var(--brand-eaplay-plate)}
+.brand-icon[data-brand="ubisoftplus"]{background:var(--brand-ubisoftplus-plate)}
+.brand-icon[data-brand="duolingo"]{background:var(--brand-duolingo-plate)}
+.brand-icon[data-brand="coursera"]{background:var(--brand-coursera-plate)}
+.brand-icon[data-brand="strava"]{background:var(--brand-strava-plate)}
+.brand-icon[data-brand="headspace"]{background:var(--brand-headspace-plate)}

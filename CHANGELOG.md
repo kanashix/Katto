@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado — cores de marca e hooks — 2026-11-20
+
+- Os 21 logotipos disponíveis usam a cor de referência da fonte Simple Icons; placa neutra escolhida para contraste mínimo de 3:1. Marcas monocromáticas e fallbacks genéricos preservados.
+- Hooks Impeccable habilitados na configuração compartilhada e manifesto Codex instalado localmente; primeira execução depende de aprovação do usuário em `/hooks`.
+- Catálogo, tokens e testes focais de gráficos/assinaturas passaram; detector no novo CSS sem ocorrências.
+
 ## Não lançado — cores de categorias e assinaturas — 2026-11-20
 
 - Paleta analítica própria por ID, nos temas claro/escuro; todos os rótulos/valores/percentuais permanecem visíveis na legenda. Foco preservado ao selecionar uma categoria.
