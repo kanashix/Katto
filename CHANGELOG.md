@@ -1,5 +1,13 @@
 # Changelog
 
+## Não lançado — cores de categorias e assinaturas — 2026-11-20
+
+- Paleta analítica própria por ID, nos temas claro/escuro; todos os rótulos/valores/percentuais permanecem visíveis na legenda. Foco preservado ao selecionar uma categoria.
+- 41 ícones funcionais substituídos por desenhos Keyline stroke/rounded locais, incluindo os controles React de tema.
+- Base local de 34 assinaturas, 21 logotipos Simple Icons e 13 fallbacks genéricos; busca no organizador e identificação conservadora nas linhas de assinatura.
+- Netflix aplicada à cobrança fictícia; descrições ambíguas, transferências e estornos mantêm fallback. Sem mudança no Android ou processamento bancário real.
+- Skills solicitadas instaladas para o usuário com revisões fixadas; aplicação e limites documentados.
+
 ## Não lançado — preview web 07 / EaseUI — 2026-11-20
 
 - Nova paleta Rich Black, Platinum, Red e Black Olive somente na revisão web 07, com temas claro/escuro/Sistema persistentes.

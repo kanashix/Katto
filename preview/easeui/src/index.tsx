@@ -7,7 +7,7 @@ import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/re
 
 type Tab = {id:string; label:string; iconSVG?:string};
 type NavProps = {value:string; tabs:Tab[]; onChange:(id:string)=>void; label?:string; panelId?:string};
-type ThemeProps = {isDark:boolean; onToggle:(button:HTMLButtonElement)=>void};
+type ThemeProps = {iconSVG:string; isDark:boolean; onToggle:(button:HTMLButtonElement)=>void};
 type Props = NavProps | ThemeProps;
 type Handle<T> = {update:(props:T)=>void; unmount:()=>void};
 const springLayout = {type:'spring', duration:.22, bounce:0} as const;
@@ -40,10 +40,10 @@ function Tabs({value,tabs,onChange,panelId,label='Filtrar lançamentos'}:NavProp
     </button>})}
   </div></motion.div></MotionConfig>;
 }
-function ThemeToggle({isDark,onToggle}:ThemeProps) {
+function ThemeToggle({isDark,onToggle,iconSVG}:ThemeProps) {
   const reduce=useReducedMotion();
   return <button type="button" className="ease-theme-toggle" aria-label={isDark?'Ativar tema claro':'Ativar tema escuro'} onClick={e=>onToggle(e.currentTarget)}>
-    <AnimatePresence mode="popLayout" initial={false}><motion.span key={isDark?'sun':'moon'} initial={reduce?false:{opacity:0,scale:.6}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:reduce?1:.6,transition:{duration:reduce?0:.1}}} transition={{duration:reduce?0:.15,ease:[.23,1,.32,1]}} className="ease-theme-toggle__icon" aria-hidden="true">{isDark?<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>:<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg>}</motion.span></AnimatePresence>
+    <AnimatePresence mode="popLayout" initial={false}><motion.span key={isDark?'sun':'moon'} initial={reduce?false:{opacity:0,scale:.6}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:reduce?1:.6,transition:{duration:reduce?0:.1}}} transition={{duration:reduce?0:.15,ease:[.23,1,.32,1]}} className="ease-theme-toggle__icon" aria-hidden="true"><span dangerouslySetInnerHTML={{__html:iconSVG}}/></motion.span></AnimatePresence>
   </button>;
 }
 // Separate React roots remain stable across updates so keyboard focus survives.

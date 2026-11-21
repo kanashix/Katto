@@ -166,3 +166,9 @@ A nova paleta enviada pelo usuário substitui a anterior **somente no preview we
 Vermelho indica a ação/seleção principal. Texto sobre vermelho usa Rich Black, evitando rótulo claro de contraste insuficiente. Feedback e valores financeiros não dependem de cor: sinais, ícones e palavras continuam presentes. Tipografia Satoshi, tokens de espaço e formas existentes permanecem.
 
 [Componentes EaseUI](docs/design/easeui-integration.md): navegação expansível, abas de filtro e tema usam React/Motion com classes CSS e tokens do Katto. Inputs, modal e funções financeiras da demonstração permanecem reutilizados. [animated.md](animated.md) registra os tempos e fallback de movimento reduzido.
+
+## Categorias e marcas — revisão incremental web 07
+
+A paleta de interface continua Rich Black/Platinum/Red/Black Olive. Cores de dados têm função própria: oito tokens `--chart-1` a `--chart-8`, com variantes claras/escuras, associadas a IDs estáveis. Moradia azul, Lazer violeta, Alimentação laranja, Saúde verde, Transporte rosa e Assinaturas ocre/amarelo. A legenda completa conserva nome/valor/percentual e índice de leitura; seleção por teclado atualiza o centro do gráfico e preserva o foco. Rótulos permitem comparar quando as cores se parecem; categorias personalizadas podem reutilizar tons. Isso não é certificação de distinção em todas as deficiências de visão cromática.
+
+Ícones funcionais: Keyline stroke/rounded, 24×24, traço 2 e `currentColor`, 41 slots semânticos. Seleção/foco continuam indicados por forma/cor/rótulo, sem biblioteca adicional por estado. Logotipos são uma família distinta para reconhecimento de comerciante e não precisam imitar traço dos controles. Os 21 vetores de marca são locais e os 13 serviços sem vetor usam ícone genérico explicitamente identificado. Nenhum ícone muda a contabilização de uma transação. Fontes/licenças acompanham a base.

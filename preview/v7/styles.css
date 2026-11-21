@@ -573,3 +573,21 @@ body[data-theme="dark"] .version-label{color:var(--color-ink);border-color:var(-
 body[data-theme="dark"] .button,body[data-theme="dark"] .fab{background:var(--color-action);color:var(--color-on-action)}
 body[data-theme="dark"] .button.secondary{background:var(--color-surface);color:var(--color-ink)}
 body[data-theme="dark"] .button.outlined{background:transparent;color:var(--color-ink)}
+
+/* Analytical colors have a different job from the red action color. */
+:root{--chart-1:#0072B2;--chart-2:#6F56B5;--chart-3:#BC5200;--chart-4:#008563;--chart-5:#AA4F8D;--chart-6:#946500;--chart-7:#606873;--chart-8:#477DA8;--chart-swatch-size:16px;--chart-ring-width:16px;--chart-ring-selected:20px}
+body[data-theme="dark"]{--chart-1:#56B4E9;--chart-2:#A494FF;--chart-3:#FF9561;--chart-4:#58C4A2;--chart-5:#DE95C1;--chart-6:#EAC54F;--chart-7:#A0ACB9;--chart-8:#75A8CF}
+.donut-outline{stroke:var(--color-surface);stroke-width:var(--chart-ring-selected)}
+.donut-segment{stroke-width:var(--chart-ring-width);stroke-linecap:butt;cursor:default}
+.donut-segment:hover{stroke-width:var(--chart-ring-width)}
+.donut-segment.selected{stroke-width:var(--chart-ring-selected)}
+.swatch-dot{width:var(--chart-swatch-size);height:var(--chart-swatch-size);outline:var(--stroke-default) solid var(--color-surface);border-radius:var(--radius-sm)}
+.chart-index{font-size:11px;min-width:var(--space-3);font-variant-numeric:tabular-nums;color:var(--color-muted)}
+.brand-icon{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border-radius:var(--radius-md);background:var(--platinum);color:var(--black)}
+.brand-icon img{width:24px;height:24px;object-fit:contain}
+.catalog-search{margin-top:var(--space-3);margin-bottom:var(--space-3)}
+.subscription-service .transaction-main{min-width:0}
+.subscription-service .transaction-name{overflow-wrap:anywhere}
+.brand-mark svg{stroke-width:2}
+:root{--chart-value-size:22px;--chart-value-width:144px}
+.donut-center strong{font-size:var(--chart-value-size);max-width:var(--chart-value-width);line-height:1.15;text-align:center;overflow-wrap:anywhere}
