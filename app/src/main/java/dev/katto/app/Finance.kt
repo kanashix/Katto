@@ -96,6 +96,7 @@ data class Goal(
     val target: Long,
     val saved: Long = 0,
     val targetDate: String = "",
+    val archived: Boolean = false,
 )
 data class Investment(val id: String = identifier(), val name: String, val contributed: Long, val current: Long)
 data class Snapshot(
@@ -152,6 +153,7 @@ object Finance {
     fun validate(g: Goal) {
         text(g.id); text(g.name)
         require(g.target in 1..MAX_AMOUNT && g.saved in 0..MAX_AMOUNT) { "Valor do cofrinho inválido." }
+        require(!g.archived || g.saved == 0L) { "Cofrinho excluído não pode ter saldo guardado." }
         GoalFundingPlan.parseDeadline(g.targetDate)
     }
     fun validate(i: Investment) {

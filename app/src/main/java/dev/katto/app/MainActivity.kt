@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity() {
             "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day ->
                 val subscription=dialog=="subscription"; saveForm{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription), generateThrough = month)}
             }
-            "goal" -> GoalForm(initial=selectedGoal,planned=goalPlanned,onClose={dialog=""}) {name,target,date->
+            "goal" -> GoalForm(initial=selectedGoal,planned=goalPlanned,onClose={dialog=""},onDelete=selectedGoal?.let { goal -> { saveForm{store.deleteGoal(goal.id)} } }) {name,target,date->
                 val editing=selectedGoal
                 saveForm(afterSuccess={goalsTab=date.isNotEmpty()}){if(editing!=null)store.updateGoalPlan(editing.id,name,target,date) else store.saveGoal(Goal(name=name,target=target,saved=0,targetDate=date))}
             }

@@ -1,3 +1,14 @@
+# APK Android — versão atual 0.10.0
+
+- [Katto-0.10.0.apk](Katto-0.10.0.apk) · [Google Drive](https://drive.google.com/file/d/1FA00SdFGlgbQMxDXTs-XRcWPRG1OGvzo/view?usp=drivesdk).
+- `dev.katto.app`, versionCode 10, Android mínimo API 26 e target 35.
+- SHA-256: `93e33b88882edb54e0a2d9b272b89f8d01e27b51cdd8bce91e43272779f3d65f`.
+- Tamanho: 11.933.095 bytes; release não depurável, assinatura v2 com o mesmo certificado anterior para atualização pessoal. Não desinstale para atualizar. A assinatura de desenvolvimento não é uma configuração para publicação em loja.
+
+Calendário para prazo e exclusão de metas/cofrinhos com devolução do saldo ao caixa e histórico preservado. Backup exporta v4, restaura v1–v4. Passaram 123 testes, lint debug/release e build; validação em Android físico/TalkBack pendente. [Relatório](../docs/validation-v10.md).
+
+## Distribuições anteriores preservadas
+
 # APK Android — versão atual 0.9.0
 
 - [Katto-0.9.0.apk](Katto-0.9.0.apk) · [Google Drive](https://drive.google.com/file/d/1f2cUV5bWzHUCYf7LCUoy9oBflgbML330/view?usp=drivesdk).

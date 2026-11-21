@@ -342,7 +342,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
 }
 
 @Composable fun GoalsScreen(s:Snapshot,tab:Boolean,onTab:(Boolean)->Unit,onAdd:(Boolean)->Unit,onDeposit:(Goal)->Unit,onEdit:(Goal)->Unit) {
-    val visible=s.goals.filter { (it.targetDate.isNotEmpty()) == tab }
+    val visible=s.goals.filter { !it.archived && (it.targetDate.isNotEmpty()) == tab }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {

@@ -611,3 +611,5 @@ section+.goal-card{margin-top:var(--space-3)}
 .aside-nav button:hover:not(.active){background:var(--olive);color:var(--platinum)}
 .goal-tabs button{min-width:var(--control-min-size)}
 .goal-tabs button{min-height:var(--control-min-size)}
+
+.goal-delete-copy{margin-bottom:var(--space-3)}

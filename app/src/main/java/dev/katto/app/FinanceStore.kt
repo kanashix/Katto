@@ -126,6 +126,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 
     @Synchronized fun updateGoalPlan(id: String, name: String, target: Long, targetDate: String) = transaction { db ->
         val existing = goalById(db, id) ?: error("Cofrinho não encontrado.")
+        require(!existing.archived) { "Este cofrinho já foi excluído." }
         val updated = existing.copy(name = name, target = target, targetDate = targetDate)
         Finance.validate(updated)
         insert(db, "goals", id, Json.goal(updated))
@@ -136,21 +137,40 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             if (cursor.moveToFirst()) Json.goal(JSONObject(cursor.getString(0))) else null
         }
 
-    @Synchronized fun deleteGoal(id: String) = transaction { db ->
-        require(read().entries.none { it.assetId == "goal:$id" }) { "Cofrinho com movimentações não pode ser excluído; preserve o histórico." }
-        db.delete("goals", "id = ?", arrayOf(id))
-        Unit
+    /** Devolve o saldo ao caixa e mantém o vínculo dos lançamentos anteriores. */
+    @Synchronized fun deleteGoal(id: String): Unit = transaction { db ->
+        val goal = goalById(db, id) ?: return@transaction
+        if (goal.archived) return@transaction
+        val archived = goal.copy(saved = 0L, archived = true)
+        Finance.validate(archived)
+        if (goal.saved > 0) recordGoalTransfer(db, goal, goal.saved, withdrawal = true)
+        insert(db, "goals", id, Json.goal(archived))
     }
     @Synchronized fun addGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, false)
     @Synchronized fun withdrawGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, true)
     private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) = transaction { db ->
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um valor positivo." }
         val goal = goalById(db, goalId) ?: error("Cofrinho não encontrado.")
+        require(!goal.archived) { "Este cofrinho já foi excluído." }
         val updated = goal.copy(saved = if (withdrawal) goal.saved - amount else goal.saved + amount)
         Finance.validate(updated)
-        val entry = Entry(title = if (withdrawal) "Resgate • ${goal.name}" else "Guardar • ${goal.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "goal-transfer", paid = true, assetId = "goal:$goalId", transferIn = withdrawal)
-        Finance.validate(entry)
+        recordGoalTransfer(db, goal, amount, withdrawal)
         insert(db, "goals", goal.id, Json.goal(updated))
+    }
+
+    private fun recordGoalTransfer(db: SQLiteDatabase, goal: Goal, amount: Long, withdrawal: Boolean) {
+        val prefix = if (withdrawal) "Resgate • " else "Guardar • "
+        val entry = Entry(
+            title = prefix + goal.name.take(160 - prefix.length).trimEnd { it.isHighSurrogate() },
+            amount = amount,
+            kind = "transfer",
+            date = java.time.LocalDate.now().toString(),
+            category = "goal-transfer",
+            paid = true,
+            assetId = "goal:${goal.id}",
+            transferIn = withdrawal,
+        )
+        Finance.validate(entry)
         insert(db, "entries", entry.id, Json.entry(entry))
     }
     @Synchronized fun saveInvestment(investment: Investment) {
@@ -310,7 +330,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
     companion object {
-        private const val BACKUP_VERSION = 3
+        private const val BACKUP_VERSION = 4
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
         private const val MAX_BACKUP_DEPTH = 16
@@ -364,8 +384,17 @@ private object Json {
     }
     fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth)
     fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"))
-    fun goal(g: Goal) = JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved).put("targetDate", g.targetDate)
-    fun goal(j: JSONObject) = Goal(j.getString("id"), j.getString("name"), long(j, "target"), long(j, "saved"), optionalString(j, "targetDate", ""))
+    fun goal(g: Goal) = JSONObject()
+        .put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
+        .put("targetDate", g.targetDate).put("archived", g.archived)
+    fun goal(j: JSONObject) = Goal(
+        id = j.getString("id"),
+        name = j.getString("name"),
+        target = long(j, "target"),
+        saved = long(j, "saved"),
+        targetDate = optionalString(j, "targetDate", ""),
+        archived = j.has("archived") && bool(j, "archived"),
+    )
     fun investment(i: Investment) = JSONObject().put("id", i.id).put("name", i.name).put("contributed", i.contributed).put("current", i.current)
     fun investment(j: JSONObject) = Investment(j.getString("id"), j.getString("name"), long(j, "contributed"), long(j, "current"))
     private fun long(j: JSONObject, key: String): Long {

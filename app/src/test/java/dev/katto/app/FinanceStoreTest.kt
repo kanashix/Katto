@@ -42,7 +42,10 @@ class FinanceStoreTest {
         val cards = getJSONArray("cards")
         for (index in 0 until cards.length()) cards.getJSONObject(index).remove("color")
         val goals = getJSONArray("goals")
-        for (index in 0 until goals.length()) goals.getJSONObject(index).remove("targetDate")
+        for (index in 0 until goals.length()) {
+            goals.getJSONObject(index).remove("targetDate")
+            goals.getJSONObject(index).remove("archived")
+        }
     }
 
     @Test fun backupRoundTripPreservesEveryCollectionAndTransfer() {
@@ -193,12 +196,95 @@ class FinanceStoreTest {
         val versionOne = legacyBackup()
         val versionTwo = JSONObject(store.exportBackup()).apply {
             put("version", 2)
-            getJSONArray("goals").getJSONObject(0).remove("targetDate")
+            val goal = getJSONArray("goals").getJSONObject(0)
+            goal.remove("targetDate")
+            goal.remove("archived")
         }
         for (backup in listOf(versionOne, versionTwo)) {
             store.updateGoalPlan("reserve", "Prazo temporário", 50_000, "2028-02-29")
             store.importBackup(backup.toString())
             assertEquals(expected, store.read())
+        }
+    }
+
+    @Test fun deleteGoalReturnsTheCurrentBalanceAndKeepsPreviousTransfers() {
+        store.saveEntry(Entry(id = "salary", title = "Recebimento", amount = 12_000,
+            kind = "income", date = LocalDate.now().toString(), category = "income", paid = true))
+        store.saveGoal(Goal("reserve", "Viagem", 50_000, targetDate = "2028-02-29"))
+        store.addGoalFunds("reserve", 5000)
+        store.withdrawGoalFunds("reserve", 1000)
+        val before = store.read()
+
+        store.deleteGoal("reserve")
+        val after = store.read()
+        val refund = (after.entries - before.entries.toSet()).single()
+        assertEquals(before.goals.single().copy(saved = 0, archived = true), after.goals.single())
+        assertTrue(after.entries.containsAll(before.entries))
+        assertEquals("transfer", refund.kind)
+        assertEquals("goal:reserve", refund.assetId)
+        assertEquals(4000L, refund.amount)
+        assertTrue(refund.transferIn && refund.paid)
+        assertEquals(12_000L, Finance.balance(after.entries))
+        assertEquals(Finance.balance(before.entries) + before.goals.sumOf { it.saved },
+            Finance.balance(after.entries) + after.goals.sumOf { it.saved })
+        assertEquals(before.entries.filter { it.kind == "income" || it.kind == "expense" },
+            after.entries.filter { it.kind == "income" || it.kind == "expense" })
+
+        FinanceStore(context).use { retry -> retry.deleteGoal("reserve") }
+        expectInvalid { store.addGoalFunds("reserve", 1) }
+        expectInvalid { store.withdrawGoalFunds("reserve", 1) }
+        expectInvalid { store.updateGoalPlan("reserve", "Viagem nova", 3000, "") }
+        assertEquals(after, store.read())
+
+        val backup = store.exportBackup()
+        assertEquals(4, JSONObject(backup).getInt("version"))
+        store.importBackup(backup)
+        assertEquals(after, store.read())
+    }
+
+    @Test fun deletingEmptyGoalDoesNotCreateATransfer() {
+        store.saveGoal(Goal("empty", "Reserva vazia", 50_000))
+        store.deleteGoal("empty")
+        assertTrue(store.read().goals.single().archived)
+        assertTrue(store.read().entries.isEmpty())
+    }
+
+    @Test fun deletingGoalAfterLongRenameKeepsRefundTitleValid() {
+        store.saveGoal(Goal("reserve", "Reserva", 50_000))
+        store.addGoalFunds("reserve", 5000)
+        val maxLengthName = "a".repeat(149) + "💰" + "b".repeat(9)
+        store.updateGoalPlan("reserve", maxLengthName, 50_000, "")
+        store.deleteGoal("reserve")
+        val refund = store.read().entries.single { it.transferIn }
+        assertEquals("Resgate • " + "a".repeat(149), refund.title)
+        assertEquals(maxLengthName, store.read().goals.single().name)
+        assertEquals(5000L, refund.amount)
+    }
+
+    @Test fun versionThreeGoalKeepsItsDeadlineAndDefaultsToActive() {
+        store.saveGoal(Goal("reserve", "Viagem", 50_000, targetDate = "2028-02-29"))
+        store.addGoalFunds("reserve", 5000)
+        val before = store.read()
+        val versionThree = JSONObject(store.exportBackup()).apply {
+            put("version", 3)
+            getJSONArray("goals").getJSONObject(0).remove("archived")
+        }
+        store.deleteGoal("reserve")
+        store.importBackup(versionThree.toString())
+        assertEquals(before, store.read())
+        assertFalse(store.read().goals.single().archived)
+    }
+
+    @Test fun rejectsArchivedGoalsWithFundsAndNonBooleanArchiveFlags() {
+        store.saveGoal(Goal("reserve", "Reserva", 50_000))
+        store.addGoalFunds("reserve", 5000)
+        val before = store.read()
+        val backup = store.exportBackup()
+        for (invalid in listOf(true, "false", 1, JSONObject.NULL)) {
+            val malformed = JSONObject(backup)
+            malformed.getJSONArray("goals").getJSONObject(0).put("archived", invalid)
+            expectInvalid { store.importBackup(malformed.toString()) }
+            assertEquals(before, store.read())
         }
     }
 
@@ -317,7 +403,6 @@ class FinanceStoreTest {
             expectInvalid { store.saveEntry(before.entries.first().copy(id = "invalid", assetId = asset)) }
             assertEquals(before, store.read())
         }
-        expectInvalid { store.deleteGoal("reserve") }
         expectInvalid { store.deleteInvestment("fund") }
         assertEquals(before, store.read())
     }
@@ -372,13 +457,13 @@ class FinanceStoreTest {
         assertEquals(1, restored.entries.size)
     }
 
-    @Test fun versionThreeRoundTripPreservesCategoryCardAndDashboardStyles() {
+    @Test fun versionFourRoundTripPreservesCategoryCardAndDashboardStyles() {
         store.saveCategory(store.read().categories.first { it.id == "food" }.copy(icon = "coffee", group = "lifestyle", color = "#654321"))
         store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#123456"))
         store.saveDashboardLayout(DashboardLayout().moved("categories", -1).moved("accounts", -1).toggled("evolution"))
         val expected = store.read()
         val backup = store.exportBackup()
-        assertEquals(3, JSONObject(backup).getInt("version"))
+        assertEquals(4, JSONObject(backup).getInt("version"))
         store.saveDashboardLayout(DashboardLayout())
         store.saveCategory(expected.categories.first { it.id == "food" }.copy(icon = "restaurant", group = "everyday"))
         store.importBackup(backup)

@@ -17,8 +17,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
 val LocalFormOperation=staticCompositionLocalOf { FormOperation() }
@@ -151,11 +153,15 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
     }
 }
-@Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onSave:(String,Long,String)->Unit) {
+@Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onDelete:(()->Unit)?=null,onSave:(String,Long,String)->Unit) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
     var target by remember(initial?.id) { mutableStateOf(initial?.let { decimalValue(it.target) } ?: "") }
     var date by remember(initial?.id) { mutableStateOf(initial?.targetDate ?: "") }
     var wantsDate by remember(initial?.id,planned) { mutableStateOf(planned || !initial?.targetDate.isNullOrEmpty()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val operation=LocalFormOperation.current
+    val keyboard=LocalSoftwareKeyboardController.current
     val parsedAmount=runCatching { amountOf(target) }.getOrNull()
     val parsedDate=runCatching { LocalDate.parse(date.trim()) }.getOrNull()
     val preview=if(wantsDate && parsedAmount!=null && parsedDate!=null) {
@@ -164,7 +170,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
     FormSheet(if(initial!=null) "Editar objetivo" else if(planned) "Criar meta" else "Criar reserva",onClose,{
         val value=amountOf(target)
         val deadline=if(wantsDate) {
-            val parsed=runCatching { GoalFundingPlan.parseDeadline(date.trim()) }.getOrNull() ?: throw IllegalArgumentException("Informe uma data válida no formato AAAA-MM-DD.")
+            val parsed=runCatching { GoalFundingPlan.parseDeadline(date.trim()) }.getOrNull() ?: throw IllegalArgumentException("Selecione uma data para o objetivo.")
             require(!parsed.isBefore(LocalDate.now()) || parsed.toString()==initial?.targetDate) { "Escolha um prazo de hoje em diante." }
             parsed.toString()
         } else ""
@@ -174,16 +180,32 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         Field("Objetivo em reais",target,{target=it},true,"Exemplo: 1234,56")
         Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{wantsDate=it=="yes"})
         if(wantsDate) {
-            Field("Data do objetivo (AAAA-MM-DD)",date,{date=it},helper="Exemplo: 2027-12-31")
+            Text("Data do objetivo",style=MaterialTheme.typography.labelLarge)
+            OutlinedButton(onClick={keyboard?.hide();showDatePicker=true},enabled=!operation.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                Icon(keylineVector("calendar"),contentDescription=null)
+                Spacer(Modifier.width(Space.sm))
+                Text(parsedDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "Selecionar data")
+            }
             if(preview!=null) {
                 val example=Goal(name=name.ifBlank { "Meta" },target=parsedAmount!!,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())
                 Text(goalPlanDescription(example),style=MaterialTheme.typography.bodyMedium)
-                Text("Inclui este mês. Sem rendimentos.",style=MaterialTheme.typography.bodySmall)
+                if(preview.status==GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",style=MaterialTheme.typography.bodySmall)
             }
         }
         if(initial!=null) Text("Valor já guardado: ${money(initial.saved)}. Editar o plano não movimenta seu caixa.",style=MaterialTheme.typography.bodySmall)
         else Text("Criar o objetivo não movimenta seu caixa. Aportes são feitos separadamente.",style=MaterialTheme.typography.bodySmall)
+        if(initial!=null && onDelete!=null) TextButton(onClick={keyboard?.hide();confirmDelete=true},enabled=!operation.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+            Text(if(initial.targetDate.isBlank()) "Excluir cofrinho" else "Excluir meta",color=MaterialTheme.colorScheme.error)
+        }
     }
+    if(showDatePicker) GoalDatePicker(date,initial?.targetDate,onDismiss={showDatePicker=false},onConfirm={date=it;showDatePicker=false})
+    if(confirmDelete && onDelete!=null) AlertDialog(
+        onDismissRequest={if(!operation.busy)confirmDelete=false},
+        title={Text(if(initial?.targetDate.isNullOrBlank()) "Excluir cofrinho?" else "Excluir meta?")},
+        text={Column { Text("O saldo guardado retorna ao caixa e o histórico permanece."); operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) } }},
+        confirmButton={TextButton(enabled=!operation.busy,onClick=onDelete,modifier=Modifier.heightIn(min=48.dp)){Text("Excluir")}},
+        dismissButton={TextButton(enabled=!operation.busy,onClick={confirmDelete=false},modifier=Modifier.heightIn(min=48.dp)){Text("Cancelar")}},
+    )
 }
 @Composable fun DepositForm(goal:Goal,onClose:()->Unit,onSave:(Long)->Unit) {
     var amount by remember{mutableStateOf("")};var mode by remember{mutableStateOf("deposit")}
@@ -254,7 +276,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
         Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${e.date} · ${if(e.paid)"Realizado" else "Previsto"}")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(isAsset)Text("Use o cofrinho para resgatar esta movimentação. O registro preserva a consistência do patrimônio.")
+        if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
         else if(deleting)Text("${if(e.installmentCount>1)"Apenas esta parcela será excluída." else "Este registro será excluído."} A ação não pode ser desfeita.")
         else {
             if(!isCard) {OutlinedButton(enabled=!operation.busy,onClick=onPaid){Text(if(e.paid)"Marcar como pendente" else if(e.kind=="income")"Confirmar recebimento" else "Confirmar pagamento")};TextButton(enabled=!operation.busy,onClick={editing=true}){Text("Editar lançamento")}}

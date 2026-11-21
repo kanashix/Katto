@@ -46,6 +46,7 @@
     "bell": "bell",
     "dots": "more-horizontal",
     "target": "target",
-    "flag": "flag"
+    "flag": "flag",
+    "delete": "bin"
   }
 }

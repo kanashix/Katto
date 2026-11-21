@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — calendário e exclusão de objetivos — 2026-11-21
+
+- Prazo de metas escolhido em calendário Material3, exibido como dia/mês/ano, com cancelamento e conversão UTC sem deslocamento de dia.
+- Edição de meta/cofrinho inclui exclusão com confirmação. O saldo retorna integralmente ao caixa via transferência, sem receita/despesa; o objetivo é arquivado internamente e o extrato preservado. Repetir a operação não duplica o resgate.
+- Backup v4 inclui o estado arquivado e continua aceitando v1–v3. Objetivos excluídos não aceitam novos aportes ou edição.
+- Preview acompanha exclusão, rollback de falha e foco por teclado. Revisão Impeccable e QA independente; 123 testes Android, lint e build release aprovados, além de testes web e regressão de 72 combinações. Validação visual do calendário em Android físico pendente.
+
 ## 0.9.0 — metas em Cofrinhos — 2026-11-21
 
 - Separa Reservas e Metas com prazo, com criação/edição e sugestão mensal em centavos; planejamento preserva saldo e histórico e não movimenta caixa.
