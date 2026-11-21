@@ -341,17 +341,21 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
     remove?.let{r->AlertDialog(onDismissRequest={remove=null},title={Text("Encerrar ${r.title}?")},text={Text("Novas ocorrências deixarão de ser geradas. Os lançamentos já criados serão preservados e podem ser excluídos pelo Extrato. Isso não cancela um serviço contratado com a empresa.")},confirmButton={TextButton(onClick={onDelete(r);remove=null}){Text("Encerrar recorrência")}},dismissButton={TextButton(onClick={remove=null}){Text("Voltar")}})}
 }
 
-@Composable fun GoalsScreen(s:Snapshot,onAdd:()->Unit,onDeposit:(Goal)->Unit) {
+@Composable fun GoalsScreen(s:Snapshot,tab:Boolean,onTab:(Boolean)->Unit,onAdd:(Boolean)->Unit,onDeposit:(Goal)->Unit,onEdit:(Goal)->Unit) {
+    val visible=s.goals.filter { (it.targetDate.isNotEmpty()) == tab }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item{FilledTonalButton(onClick=onAdd){Text("Criar cofrinho")}}
-        if(s.goals.isEmpty())item{EmptyState("Uma reserva começa com um destino","Dê um nome à sua meta e defina quanto quer guardar. Cada aporte sai do saldo disponível, sem virar uma despesa.")}
-        items(s.goals,key={it.id}){g->Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
-            Heading(g.name)
-            Text("${money(g.saved)} de ${money(g.target)}",style=MaterialTheme.typography.titleMedium)
-            LinearProgressIndicator(progress={(g.saved.toFloat()/g.target).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
-            Text("Faltam ${money((g.target-g.saved).coerceAtLeast(0))}",style=MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick={onDeposit(g)}){Text("Guardar ou resgatar")}
-        }}
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
+                FilterChip(selected=!tab,onClick={onTab(false)},label={Text("Reservas")},leadingIcon={Icon(keylineVector("pig"),null)},modifier=Modifier.heightIn(min=48.dp))
+                FilterChip(selected=tab,onClick={onTab(true)},label={Text("Metas")},leadingIcon={Icon(keylineVector("target"),null)},modifier=Modifier.heightIn(min=48.dp))
+            }
+        }
+        item { Text(if(tab) "Metas com prazo" else "Suas reservas",style=MaterialTheme.typography.headlineSmall) }
+        item { Text(if(tab) "Planeje quanto guardar por mês para chegar ao objetivo." else "Guarde no seu ritmo, sem prazo obrigatório.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { FilledTonalButton(onClick={onAdd(tab)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if(tab) "Criar meta" else "Criar reserva") } }
+        if(visible.isEmpty()) item { EmptyState(if(tab) "Nenhuma meta com prazo" else "Nenhuma reserva criada",if(tab) "Defina um objetivo e um prazo para calcular o valor mensal sugerido." else "Crie uma reserva e guarde dinheiro quando quiser.") }
+        items(visible,key={it.id}) { goal -> GoalProgressCard(goal,onDeposit={onDeposit(goal)},onEdit={onEdit(goal)}) }
+        item { Text("Planejar não movimenta o caixa. Aportes e resgates são registrados quando você os confirma.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 @Composable fun InvestmentsScreen(s:Snapshot,onAdd:()->Unit,onEdit:(Investment)->Unit) {

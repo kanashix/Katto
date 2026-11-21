@@ -29,7 +29,7 @@ class KattoVisualAssetsTest {
         assertEquals("#0A0A11",paletteHex("#032F32"))
     }
     @Test fun allBundledIconPathsParseBeforeDisplay() {
-        val names=listOf("dashboard","receipt","calendar","wallet","card","grid","grip","home","food","cart","car","heart","play","health","plane","bag","trend","pig","repeat","chart","bank","sun","moon","eye","eyeoff","plus","left","right","up","down","back","close","check","edit","search","settings","shield","info","download","bell","dots","contactless","delete","upload","tune","arrow-up","arrow-down")
+        val names=listOf("target","flag","dashboard","receipt","calendar","wallet","card","grid","grip","home","food","cart","car","heart","play","health","plane","bag","trend","pig","repeat","chart","bank","sun","moon","eye","eyeoff","plus","left","right","up","down","back","close","check","edit","search","settings","shield","info","download","bell","dots","contactless","delete","upload","tune","arrow-up","arrow-down")
         names.forEach { name -> assertNotNull("Icon $name",keylineVector(name)) }
         subscriptionCatalog.flatMap { it.paths }.forEach { path -> assertTrue(androidx.compose.ui.graphics.vector.PathParser().parsePathString(path).toNodes().isNotEmpty()) }
     }

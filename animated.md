@@ -49,3 +49,9 @@ Aplicação somente em `preview/v7/`, sem alterar o contrato nativo ou o Figma h
 - Theme Toggle: ícone troca com escala/opacidade (150 ms entrada/100 ms saída); revelação circular de 400 ms a partir do botão usa View Transitions quando disponível. Impedir transições concorrentes e limpar o estado ao concluir ou falhar. Sem API ou com movimento reduzido, atualizar o tema diretamente.
 - Em `prefers-reduced-motion: reduce`, os componentes usam duração zero, a revelação não roda e a informação permanece imediata. O estado final não depende da animação.
 - Alvos novos têm no mínimo 48 px. Espaçamento dos componentes segue tokens globais; valores de tempo acima são as exceções específicas dos componentes EaseUI, centralizadas no módulo React/CSS e verificadas no build.
+
+## Metas — versão 0.9.0
+
+As barras anexadas (`project-card`, `goal-bar`, `install`) orientam a apresentação horizontal e o agrupamento de objetivo, prazo e progresso. Seus scripts não são executados nem distribuídos. O Katto usa a identidade existente, sem brilhos, laços de instalação ou incrementos fictícios.
+
+A barra mostra saldo/alvo com limite visual de 100%; texto percentual e valores mudam imediatamente. No Android o preenchimento usa `animateFloatAsState` com duração de 220 ms ao mudar o saldo e acompanha a escala do sistema, inclusive zero. Na web, a transição termina diretamente com `prefers-reduced-motion: reduce`. Estados vencido, concluído e sem prazo continuam legíveis sem movimento. A semântica informa o progresso real e o nome da meta.

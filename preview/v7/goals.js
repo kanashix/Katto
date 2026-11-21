@@ -1,0 +1,10 @@
+/* Pure goal planning helpers shared by the interactive preview and tests. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.KattoGoals=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+function dateParts(value){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));if(!m)return null;const y=+m[1],month=+m[2],day=+m[3];if(y<1||month<1||month>12||day<1||day>31)return null;const d=new Date(0);d.setUTCFullYear(y,month-1,day);d.setUTCHours(0,0,0,0);return d.getUTCFullYear()===y&&d.getUTCMonth()===month-1&&d.getUTCDate()===day?{y,month,day}:null;}
+function today(){const d=new Date();return `${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function amount(text){const input=String(text).trim();if(!/^\d+(?:[,.]\d{1,2})?$/.test(input))throw Error('Informe um valor como 1234,56.');const [whole,fraction='']=input.replace(',','.').split('.');const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(cents)||cents<1||cents>99999999999)throw Error('Informe um valor positivo menor que R$ 1 bilhão.');return cents;}
+function calculate(goal,now=today()){if(!Number.isSafeInteger(goal.target)||goal.target<1||!Number.isSafeInteger(goal.saved)||goal.saved<0)throw Error('Valor do objetivo inválido.');const start=dateParts(now);if(!start)throw Error('Data atual inválida.');const remaining=Math.max(goal.target-goal.saved,0);if(!remaining)return {status:'COMPLETED',remaining:0,months:0,monthly:0};if(!goal.targetDate)return {status:'NO_DEADLINE',remaining,months:0,monthly:null};const deadline=dateParts(goal.targetDate);if(!deadline)throw Error('Informe uma data válida.');if(goal.targetDate<now)return {status:'OVERDUE',remaining,months:0,monthly:null};const months=(deadline.y-start.y)*12+deadline.month-start.month+1;return {status:'ACTIVE',remaining,months,monthly:Math.ceil(remaining/months)};}
+function percentage(goal){return Math.floor(Math.min(goal.saved,goal.target)*100/goal.target);}
+return {dateParts,today,amount,calculate,percentage};
+});

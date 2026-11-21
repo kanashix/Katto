@@ -2,13 +2,15 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.8.0
+## APK Android atual — 0.9.0
 
-[Baixar APK](downloads/Katto-0.8.0.apk) · [Google Drive](https://drive.google.com/file/d/1UpPONo31EWOazbyZScN-Dp2Pznt0Z59m/view?usp=drivesdk). A versão Android agora inclui a nova paleta claro/escuro, gráficos com cores por categoria, navegação expansível, Keyline e catálogo de 34 assinaturas/21 marcas coloridas. Os padrões EaseUI foram adaptados em Compose, sem incorporar React no Android.
+[Baixar APK](downloads/Katto-0.9.0.apk) · [Google Drive](https://drive.google.com/file/d/1f2cUV5bWzHUCYf7LCUoy9oBflgbML330/view?usp=drivesdk). A versão 0.9.0 adiciona **Metas** dentro de Cofrinhos: objetivo, prazo, barra animada e reserva mensal sugerida, com edição que preserva o saldo. A identidade Android inclui a nova paleta claro/escuro, gráficos com cores por categoria, navegação expansível, Keyline e catálogo de 34 assinaturas/21 marcas coloridas. Os padrões EaseUI foram adaptados em Compose, sem incorporar React no Android.
+
+Metas divide o valor restante pelos meses até o prazo, incluindo este mês e o mês final, com arredondamento para cima no centavo. Sem rendimento estimado ou aporte automático. [Decisão](docs/adr/0011-goals-and-monthly-funding.md) · [UI e movimento](docs/design/goals-v9.md) · [Revisão de ícones](docs/design/icons-v9.md) · [Validação 0.9.0](docs/validation-v9.md).
 
 O APK não é depurável e usa o mesmo certificado da distribuição anterior para permitir atualização sem desinstalar. A chave é de desenvolvimento para sideload pessoal, sem configuração de publicação em loja. [SHA-256 e instruções](downloads/README.md).
 
-Foram corrigidos problemas de backup, concorrência, recorrências e gravação/retorno de formulários. [Revisão de segurança](docs/security-review-v8.md) · [Validação independente](docs/validation-v8.md). Passaram 103 testes Android, lint debug/release, build, 135 testes cloud e smokes simulados. Consulta OSV de 69 coordenadas Maven e audit npm sem avisos registrados nessa consulta. Não equivale a garantia de ausência de vulnerabilidades.
+Em 0.9.0 passaram 116 testes Android, lint debug/release e build release. Na versão 0.8.0 foram corrigidos problemas de backup, concorrência, recorrências e gravação/retorno de formulários. [Revisão de segurança](docs/security-review-v8.md) · [Validação independente](docs/validation-v8.md). Passaram 103 testes Android, lint debug/release, build, 135 testes cloud e smokes simulados. Consulta OSV de 69 coordenadas Maven e audit npm sem avisos registrados nessa consulta. Não equivale a garantia de ausência de vulnerabilidades.
 
 A tentativa em emulador sem KVM não produziu execução/captura estável. Android físico, TalkBack, fontes ampliadas, lembretes em aparelho e consentimento bancário real continuam pendentes. O app inicia sem dados financeiros de demonstração.
 
@@ -23,7 +25,7 @@ A tentativa em emulador sem KVM não produziu execução/captura estável. Andro
 | Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
 | Recorrências | Receitas/despesas mensais e assinaturas; geração idempotente ao abrir o mês; encerramento de novas gerações preservando histórico. |
 | Categorias | Criar, renomear, escolher ícone/cor/grupo e reordenar; identificadores estáveis preservam o histórico. |
-| Cofrinhos | Criar meta, guardar e resgatar; transferências alteram caixa e reserva atomicamente. |
+| Cofrinhos | Reservas sem prazo e Metas com data, barra animada, edição e cálculo mensal em centavos. Guardar/resgatar altera caixa e reserva atomicamente; planejar não movimenta dinheiro. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
 | Open Finance | Integração 0.4.0: login por e-mail, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Firebase configurado; cadastro/confirmação do titular e fluxo real ainda em validação. |
@@ -100,7 +102,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 ## Dados e decisões
 
 - Kotlin, Compose e componentes Material 3 mantêm navegação, teclado, acessibilidade e tema coerentes com Android.
-- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema do banco e do backup estão na versão 2; a migração preserva o banco anterior e a importação continua aceitando backups da versão 1.
+- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema SQLite permanece na versão 2; backup exporta versão 3 e aceita versões 1, 2 e 3. A data opcional preserva os cofrinhos anteriores como reservas sem prazo.
 - Dinheiro é `Long` em centavos, BRL. A divisão de parcelas distribui o resto de forma determinística, sem ponto flutuante.
 - `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. Fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.

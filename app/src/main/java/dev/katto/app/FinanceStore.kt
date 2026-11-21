@@ -118,9 +118,24 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
         generated.forEach { insert(db, "entries", it.id, Json.entry(it)) }
     }
-    @Synchronized fun saveGoal(goal: Goal) {
-        Finance.validate(goal); insert(writableDatabase, "goals", goal.id, Json.goal(goal))
+    @Synchronized fun saveGoal(goal: Goal) = transaction { db ->
+        Finance.validate(goal)
+        require(goalById(db, goal.id) == null) { "O cofrinho já existe. Edite sua meta para atualizar os dados." }
+        insert(db, "goals", goal.id, Json.goal(goal))
     }
+
+    @Synchronized fun updateGoalPlan(id: String, name: String, target: Long, targetDate: String) = transaction { db ->
+        val existing = goalById(db, id) ?: error("Cofrinho não encontrado.")
+        val updated = existing.copy(name = name, target = target, targetDate = targetDate)
+        Finance.validate(updated)
+        insert(db, "goals", id, Json.goal(updated))
+    }
+
+    private fun goalById(db: SQLiteDatabase, id: String): Goal? =
+        db.query("goals", arrayOf("body"), "id = ?", arrayOf(id), null, null, null).use { cursor ->
+            if (cursor.moveToFirst()) Json.goal(JSONObject(cursor.getString(0))) else null
+        }
+
     @Synchronized fun deleteGoal(id: String) = transaction { db ->
         require(read().entries.none { it.assetId == "goal:$id" }) { "Cofrinho com movimentações não pode ser excluído; preserve o histórico." }
         db.delete("goals", "id = ?", arrayOf(id))
@@ -130,7 +145,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun withdrawGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, true)
     private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) = transaction { db ->
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um valor positivo." }
-        val goal = read().goals.firstOrNull { it.id == goalId } ?: error("Cofrinho não encontrado.")
+        val goal = goalById(db, goalId) ?: error("Cofrinho não encontrado.")
         val updated = goal.copy(saved = if (withdrawal) goal.saved - amount else goal.saved + amount)
         Finance.validate(updated)
         val entry = Entry(title = if (withdrawal) "Resgate • ${goal.name}" else "Guardar • ${goal.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "goal-transfer", paid = true, assetId = "goal:$goalId", transferIn = withdrawal)
@@ -180,12 +195,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
         require(recordCount <= MAX_ROWS) { "Não foi possível exportar: o backup excederia o limite de 100 mil registros aceito na restauração." }
         require(bodyBytes <= MAX_BACKUP_BYTES) { "Não foi possível exportar: o backup excederia o limite de 10 MB aceito na restauração." }
-        val json = JSONObject().put("format", "katto-backup").put("version", 2).put("currency", "BRL")
+        val json = JSONObject().put("format", "katto-backup").put("version", BACKUP_VERSION).put("currency", "BRL")
         TABLES.forEach { table ->
-            // Explicita no backup2 os defaults inferidos de um banco legado, sem reescrevê-lo.
+            // Explicita os campos opcionais inferidos de um banco legado, sem reescrevê-lo.
             val values = rows(table).map { row -> when (table) {
                 "categories" -> Json.category(Json.category(row))
                 "cards" -> Json.card(Json.card(row))
+                "goals" -> Json.goal(Json.goal(row))
                 else -> row
             } }
             val exported = if (table == "preferences" && values.isEmpty()) listOf(Json.dashboard(DashboardLayout())) else values
@@ -213,7 +229,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         checkBackupStructure(content)
         val json = JSONObject(content)
         val version = json.get("version")
-        require(json.getString("format") == "katto-backup" && version is Int && version in 1..2 && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
+        require(json.getString("format") == "katto-backup" && version is Int && version in 1..BACKUP_VERSION && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
         require(version != 1 || !json.has("preferences")) { "Backup versão 1 não pode conter preferências da versão 2." }
         val decoded = TABLES.associateWith { table ->
             val array = if (table == "preferences" && version == 1) JSONArray() else json.getJSONArray(table)
@@ -294,6 +310,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
     companion object {
+        private const val BACKUP_VERSION = 3
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
         private const val MAX_BACKUP_DEPTH = 16
@@ -347,8 +364,8 @@ private object Json {
     }
     fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth)
     fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"))
-    fun goal(g: Goal) = JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
-    fun goal(j: JSONObject) = Goal(j.getString("id"), j.getString("name"), long(j, "target"), long(j, "saved"))
+    fun goal(g: Goal) = JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved).put("targetDate", g.targetDate)
+    fun goal(j: JSONObject) = Goal(j.getString("id"), j.getString("name"), long(j, "target"), long(j, "saved"), optionalString(j, "targetDate", ""))
     fun investment(i: Investment) = JSONObject().put("id", i.id).put("name", i.name).put("contributed", i.contributed).put("current", i.current)
     fun investment(j: JSONObject) = Investment(j.getString("id"), j.getString("name"), long(j, "contributed"), long(j, "current"))
     private fun long(j: JSONObject, key: String): Long {

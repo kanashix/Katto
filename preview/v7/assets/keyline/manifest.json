@@ -44,6 +44,8 @@
     "info": "info",
     "download": "download",
     "bell": "bell",
-    "dots": "more-horizontal"
+    "dots": "more-horizontal",
+    "target": "target",
+    "flag": "flag"
   }
 }

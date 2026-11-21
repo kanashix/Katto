@@ -151,9 +151,39 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
     }
 }
-@Composable fun GoalForm(onClose:()->Unit,onSave:(String,Long)->Unit) {
-    var name by remember{mutableStateOf("")};var target by remember{mutableStateOf("")}
-    FormSheet("Criar cofrinho",onClose,{onSave(validTitle(name),amountOf(target))}) {Field("Nome da meta",name,{name=it});Field("Objetivo em reais",target,{target=it},true)}
+@Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onSave:(String,Long,String)->Unit) {
+    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var target by remember(initial?.id) { mutableStateOf(initial?.let { decimalValue(it.target) } ?: "") }
+    var date by remember(initial?.id) { mutableStateOf(initial?.targetDate ?: "") }
+    var wantsDate by remember(initial?.id,planned) { mutableStateOf(planned || !initial?.targetDate.isNullOrEmpty()) }
+    val parsedAmount=runCatching { amountOf(target) }.getOrNull()
+    val parsedDate=runCatching { LocalDate.parse(date.trim()) }.getOrNull()
+    val preview=if(wantsDate && parsedAmount!=null && parsedDate!=null) {
+        runCatching { GoalFundingPlan.calculate(Goal(name=name.ifBlank { "Meta" },target=parsedAmount,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())) }.getOrNull()
+    } else null
+    FormSheet(if(initial!=null) "Editar objetivo" else if(planned) "Criar meta" else "Criar reserva",onClose,{
+        val value=amountOf(target)
+        val deadline=if(wantsDate) {
+            val parsed=runCatching { GoalFundingPlan.parseDeadline(date.trim()) }.getOrNull() ?: throw IllegalArgumentException("Informe uma data válida no formato AAAA-MM-DD.")
+            require(!parsed.isBefore(LocalDate.now()) || parsed.toString()==initial?.targetDate) { "Escolha um prazo de hoje em diante." }
+            parsed.toString()
+        } else ""
+        onSave(validTitle(name),value,deadline)
+    }) {
+        Field("Nome do objetivo",name,{name=it})
+        Field("Objetivo em reais",target,{target=it},true,"Exemplo: 1234,56")
+        Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{wantsDate=it=="yes"})
+        if(wantsDate) {
+            Field("Data do objetivo (AAAA-MM-DD)",date,{date=it},helper="Exemplo: 2027-12-31")
+            if(preview!=null) {
+                val example=Goal(name=name.ifBlank { "Meta" },target=parsedAmount!!,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())
+                Text(goalPlanDescription(example),style=MaterialTheme.typography.bodyMedium)
+                Text("Inclui este mês. Sem rendimentos.",style=MaterialTheme.typography.bodySmall)
+            }
+        }
+        if(initial!=null) Text("Valor já guardado: ${money(initial.saved)}. Editar o plano não movimenta seu caixa.",style=MaterialTheme.typography.bodySmall)
+        else Text("Criar o objetivo não movimenta seu caixa. Aportes são feitos separadamente.",style=MaterialTheme.typography.bodySmall)
+    }
 }
 @Composable fun DepositForm(goal:Goal,onClose:()->Unit,onSave:(Long)->Unit) {
     var amount by remember{mutableStateOf("")};var mode by remember{mutableStateOf("deposit")}

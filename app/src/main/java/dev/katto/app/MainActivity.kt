@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
     var selectedCard by remember { mutableStateOf<Card?>(null) }
     var selectedGoal by remember { mutableStateOf<Goal?>(null) }
+    var goalPlanned by remember { mutableStateOf(false) }
+    var goalsTab by rememberSaveable { mutableStateOf(false) }
     var selectedInvestment by remember { mutableStateOf<Investment?>(null) }
     var categoryEdit by remember { mutableStateOf<Category?>(null) }
     var restoring by remember { mutableStateOf<String?>(null) }
@@ -194,10 +196,10 @@ class MainActivity : ComponentActivity() {
             } finally { busy=false }
         }
     }
-    fun saveForm(action: () -> Unit) {
+    fun saveForm(afterSuccess: () -> Unit = {}, action: () -> Unit) {
         val currentDialog=dialog
         formError=null
-        mutate(afterSuccess={if(dialog==currentDialog)dialog=""},onFailure={formError=it},action=action)
+        mutate(afterSuccess={afterSuccess();if(dialog==currentDialog)dialog=""},onFailure={formError=it},action=action)
     }
     LaunchedEffect(month) {
         try { snapshot = withContext(Dispatchers.IO) { store.generateMonth(month); store.read() } }
@@ -252,7 +254,7 @@ class MainActivity : ComponentActivity() {
                 "Planejar" -> Planner(s) { page=it }
                 "Cartões" -> CardsScreen(s,month,onAdd={dialog="card"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } })
                 "Recorrências", "Assinaturas" -> RecurringScreen(s,page=="Assinaturas",onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
-                "Cofrinhos" -> GoalsScreen(s,onAdd={dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"})
+                "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
                 "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}})
                 "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
@@ -277,7 +279,10 @@ class MainActivity : ComponentActivity() {
             "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day ->
                 val subscription=dialog=="subscription"; saveForm{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription), generateThrough = month)}
             }
-            "goal" -> GoalForm({dialog=""}) {name,target->saveForm{store.saveGoal(Goal(name=name,target=target,saved=0))}}
+            "goal" -> GoalForm(initial=selectedGoal,planned=goalPlanned,onClose={dialog=""}) {name,target,date->
+                val editing=selectedGoal
+                saveForm(afterSuccess={goalsTab=date.isNotEmpty()}){if(editing!=null)store.updateGoalPlan(editing.id,name,target,date) else store.saveGoal(Goal(name=name,target=target,saved=0,targetDate=date))}
+            }
             "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> saveForm{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)} } }
             "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> saveForm{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))}}
             "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->saveForm{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))}}

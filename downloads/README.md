@@ -1,3 +1,19 @@
+# APK Android — versão atual 0.9.0
+
+- [Katto-0.9.0.apk](Katto-0.9.0.apk) · [Google Drive](https://drive.google.com/file/d/1f2cUV5bWzHUCYf7LCUoy9oBflgbML330/view?usp=drivesdk).
+- Aplicação `dev.katto.app`, versionCode `9`, Android mínimo API 26, target API 35.
+- Variante release não depurável, assinatura v2 com o mesmo certificado da versão anterior. Instale como atualização para preservar o banco; não desinstale.
+- SHA-256: `98f1beeef03f5b7015b1c513888ede09715fede0c86801ca92bf63c76aa46d79`.
+- Tamanho: 11.933.087 bytes.
+
+Inclui Metas com prazo, cálculo mensal, barra animada e edição que preserva saldo/histórico. Planejar não movimenta o caixa. Backups antigos v1/v2 continuam aceitos; novos arquivos usam v3. Passaram 116 testes Android, lint debug/release e build release. Assinatura, alinhamento e manifesto conferidos. [Validação e limites](../docs/validation-v9.md).
+
+A assinatura pessoal usa o certificado debug anterior para compatibilidade, embora o APK não seja depurável; distribuição ampla/loja exige assinatura própria. Não houve validação em aparelho físico ou TalkBack nesta rodada.
+
+Confira com `sha256sum Katto-0.9.0.apk`, comparando com [SHA256SUMS](SHA256SUMS).
+
+## Versões anteriores preservadas
+
 # APK Android — versão atual 0.8.0
 
 - [Katto-0.8.0.apk](Katto-0.8.0.apk) · [Google Drive](https://drive.google.com/file/d/1UpPONo31EWOazbyZScN-Dp2Pznt0Z59m/view?usp=drivesdk).

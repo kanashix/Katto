@@ -90,7 +90,13 @@ data class Recurring(
     val category: String, val day: Int, val subscription: Boolean = false,
     val startMonth: String = YearMonth.now().toString(),
 )
-data class Goal(val id: String = identifier(), val name: String, val target: Long, val saved: Long = 0)
+data class Goal(
+    val id: String = identifier(),
+    val name: String,
+    val target: Long,
+    val saved: Long = 0,
+    val targetDate: String = "",
+)
 data class Investment(val id: String = identifier(), val name: String, val contributed: Long, val current: Long)
 data class Snapshot(
     val entries: List<Entry> = emptyList(), val categories: List<Category> = emptyList(),
@@ -146,6 +152,7 @@ object Finance {
     fun validate(g: Goal) {
         text(g.id); text(g.name)
         require(g.target in 1..MAX_AMOUNT && g.saved in 0..MAX_AMOUNT) { "Valor do cofrinho inválido." }
+        GoalFundingPlan.parseDeadline(g.targetDate)
     }
     fun validate(i: Investment) {
         text(i.id); text(i.name)

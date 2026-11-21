@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');const goals=require('./goals.js');
+assert.equal(goals.amount('10,01'),1001);assert.throws(()=>goals.amount('1,001'));assert.throws(()=>goals.amount('0'));
+assert.equal(goals.dateParts('2026-02-30'),null);assert(goals.dateParts('2028-02-29'));
+assert.deepEqual(goals.calculate({target:1001,saved:0,targetDate:'2027-01-31'},'2026-11-20'),{status:'ACTIVE',remaining:1001,months:3,monthly:334});
+assert.equal(goals.calculate({target:100,saved:0,targetDate:'2026-11-19'},'2026-11-20').monthly,null);
+assert.equal(goals.calculate({target:100,saved:100,targetDate:'2026-11-19'},'2026-11-20').status,'COMPLETED');
+assert.equal(goals.calculate({target:100,saved:0,targetDate:''},'2026-11-20').status,'NO_DEADLINE');
+for(const saved of [29,57,58,99,100,101])assert.equal(goals.percentage({saved,target:100}),Math.min(saved,100));
+assert.equal(goals.percentage({saved:999,target:1000}),99);
+console.log('PASS cálculo inclusivo, centavos, prazo encerrado, conclusão e datas inválidas');

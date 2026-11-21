@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — metas em Cofrinhos — 2026-11-21
+
+- Separa Reservas e Metas com prazo, com criação/edição e sugestão mensal em centavos; planejamento preserva saldo e histórico e não movimenta caixa.
+- Barra de progresso animada e acessível, redução de movimento e percentual que só chega a 100% ao atingir o alvo. Trata conclusão, prazo vencido e ausência de data.
+- Backup v3 com prazo opcional e restauração compatível com v1/v2; edição transacional preserva o saldo atual.
+- Preview web interativo acompanha a funcionalidade com dados demonstrativos locais. Ícones auditados com referências Phosphor/Feather, mantendo família Keyline consistente e adicionando alvo/bandeira.
+- 116 testes Android, lint debug/release, build release, testes web de metas e regressão de 72 combinações aprovados. APK compatível com a assinatura anterior; validação física/TalkBack pendente.
+
+
 ## 0.8.0 — revisão Android e segurança — 2026-11-20
 
 - Migra para Compose a paleta claro/escuro, navegação expansível, gráfico com cores por categoria, 47 ícones Keyline e catálogo local de 34 assinaturas com 21 marcas coloridas.

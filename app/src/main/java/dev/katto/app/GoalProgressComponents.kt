@@ -1,0 +1,56 @@
+package dev.katto.app
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+fun goalProgressPercent(goal:Goal):Int = if(goal.target>0) ((goal.saved.coerceIn(0,goal.target)*100)/goal.target).toInt() else 0
+fun goalProgress(goal:Goal):Float = if(goal.target>0) (goal.saved.toDouble()/goal.target).coerceIn(0.0,1.0).toFloat() else 0f
+fun goalPlanDescription(goal:Goal, today:LocalDate=LocalDate.now()):String {
+    val plan=GoalFundingPlan.calculate(goal,today)
+    return when(plan.status) {
+        GoalPlanStatus.NO_DEADLINE -> "Sem prazo definido"
+        GoalPlanStatus.COMPLETED -> "Objetivo alcançado"
+        GoalPlanStatus.OVERDUE -> "Prazo encerrado · faltam ${money(plan.remaining)}"
+        GoalPlanStatus.ACTIVE -> "Faltam ${money(plan.remaining)} · ${money(requireNotNull(plan.monthly))} por mês durante ${plan.months} ${if(plan.months==1) "mês" else "meses"}"
+    }
+}
+@Composable fun GoalProgressCard(goal:Goal,onDeposit:()->Unit,onEdit:()->Unit) {
+    val ratio=goalProgress(goal)
+    // Compose's MotionDurationScale follows Android's animator scale, including zero.
+    val animated by animateFloatAsState(targetValue=ratio,animationSpec=tween(durationMillis=MotionTokens.enter),label="Progresso da meta")
+    val date=goal.targetDate.takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
+    val percent=goalProgressPercent(goal)
+    KattoPanel {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(Space.xs)) {
+                Text(goal.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                Text(date?.let { "Prazo: $it" } ?: "Reserva sem prazo",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl)) { Icon(keylineVector("edit"),contentDescription="Editar ${goal.name}") }
+        }
+        Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge)
+        LinearProgressIndicator(progress={animated},modifier=Modifier.fillMaxWidth().height(12.dp).semantics(mergeDescendants=true) {
+            contentDescription="Progresso de ${goal.name}: $percent por cento, ${money(goal.saved)} de ${money(goal.target)}"
+            progressBarRangeInfo=ProgressBarRangeInfo(ratio,0f..1f)
+        })
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(Space.xs)) {
+            Text("$percent% guardado",style=MaterialTheme.typography.labelLarge)
+            Text("Faltam ${money((goal.target-goal.saved).coerceAtLeast(0))}",style=MaterialTheme.typography.labelLarge)
+        }
+        Text(goalPlanDescription(goal),style=MaterialTheme.typography.bodyMedium)
+        if(GoalFundingPlan.calculate(goal).status==GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick=onDeposit,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Guardar ou resgatar") }
+    }
+}
