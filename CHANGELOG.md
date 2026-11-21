@@ -1,5 +1,10 @@
 # Changelog
 
+## Distribuição de APK para testes — 2026-11-20
+
+- APK debug Android 0.5.0, originado de `3d9fbf7`, adicionado ao repositório e ao Drive, com SHA-256 e limites documentados.
+- 88 testes, lint e build passaram; assinatura verificada. Não inclui migração das revisões exclusivas do preview web.
+
 ## Não lançado — cores de marca e hooks — 2026-11-20
 
 - Os 21 logotipos disponíveis usam a cor de referência da fonte Simple Icons; placa neutra escolhida para contraste mínimo de 3:1. Marcas monocromáticas e fallbacks genéricos preservados.
