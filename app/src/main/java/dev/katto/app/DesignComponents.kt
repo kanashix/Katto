@@ -40,26 +40,26 @@ val categoryIconChoices = listOf(
 )
 val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
 val cardColorChoices = listOf(
-    KattoPalette.tealHex to "Teal Green", KattoPalette.barleyHex to "Barley White",
-    KattoPalette.mercuryHex to "Mercury", KattoPalette.fireflyHex to "Firefly",
+    KattoPalette.tealHex to "Red", KattoPalette.barleyHex to "Platinum",
+    KattoPalette.mercuryHex to "Black Olive", KattoPalette.fireflyHex to "Rich Black",
 )
 
-fun categoryIcon(name: String): ImageVector = when (name) {
-    "shopping-cart", "food" -> Icons.Outlined.ShoppingCart
-    "home" -> Icons.Outlined.Home
-    "bus", "transport" -> Icons.Outlined.DirectionsBus
-    "health" -> Icons.Outlined.HealthAndSafety
-    "gamepad", "leisure" -> Icons.Outlined.SportsEsports
-    "shopping-bag" -> Icons.Outlined.ShoppingBag
-    "restaurant" -> Icons.Outlined.Restaurant
-    "repeat", "subscriptions" -> Icons.Outlined.Subscriptions
-    "banknote", "income" -> Icons.Outlined.Payments
-    "plane" -> Icons.Outlined.Flight
-    "school" -> Icons.Outlined.School
-    "pets" -> Icons.Outlined.Pets
-    "coffee" -> Icons.Outlined.Coffee
-    else -> Icons.Outlined.Category
-}
+fun categoryIcon(name: String): ImageVector = keylineVector(when(name) {
+    "shopping-cart", "food" -> "cart"
+    "home" -> "home"
+    "bus", "transport" -> "car"
+    "health" -> "health"
+    "gamepad", "leisure" -> "play"
+    "shopping-bag" -> "bag"
+    "restaurant" -> "food"
+    "repeat", "subscriptions" -> "repeat"
+    "banknote", "income" -> "bank"
+    "plane" -> "plane"
+    "school" -> "grid"
+    "pets" -> "heart"
+    "coffee" -> "food"
+    else -> "grid"
+})
 
 @Composable
 fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
@@ -86,10 +86,10 @@ fun CardVisual(name: String, color: String, amount: Long?, detail: String, modif
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Icon(Icons.Outlined.CreditCard, null)
+                    Icon(keylineVector("card"), null)
                     Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, false))
                 }
-                Icon(Icons.Outlined.Contactless, null)
+                Icon(keylineVector("contactless"), null)
             }
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text(if (amount == null) "Seu cartão no Katto" else "Fatura do mês", style = MaterialTheme.typography.bodyMedium, color = foreground)
@@ -105,7 +105,8 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
     val expenses = s.entries.filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankCurrency=="BRL" && it.bankStatus=="POSTED" && it.bankManualEntryId.isEmpty()) && inMonth(it, month) }
     val daily = (1..month.lengthOfMonth()).map { day -> expenses.filter { LocalDate.parse(it.date).dayOfMonth <= day }.sumOf { it.amount } }
     val total = daily.lastOrNull() ?: 0L
-    val primary = KattoPalette.teal
+    val primary = MaterialTheme.colorScheme.onSurface
+    val chartFill = MaterialTheme.colorScheme.surfaceVariant
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text("Gastos no mês", style = MaterialTheme.typography.titleMedium)
@@ -129,7 +130,7 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
                 }
                 fill.lineTo(size.width, floor)
                 fill.close()
-                drawPath(fill, KattoPalette.mercury)
+                drawPath(fill, chartFill)
                 drawPath(line, primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
         }
@@ -199,7 +200,7 @@ fun DragHandle(label: String, onMove: (Int) -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Outlined.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    ) { Icon(keylineVector("grip"), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -217,8 +218,8 @@ fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, I
                     DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(Icons.Outlined.ArrowUpward, null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
-                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(Icons.Outlined.ArrowDownward, null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(keylineVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(keylineVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
                 }
             }
         }

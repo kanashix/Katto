@@ -473,7 +473,7 @@ class PluggyPlugin(
         const val CONSUMER_PORTAL = "https://meu.pluggy.ai"
         fun validLaunchUrl(value: String): Boolean = runCatching {
             val url = URI(value)
-            url.scheme == "https" && url.host == HOST && url.port in setOf(-1,443) && url.userInfo == null && url.path == "/open-finance/connect" && url.query == null && !url.fragment.isNullOrBlank() && url.fragment.length <= 1024 && url.fragment.matches(Regex("[A-Za-z0-9_=&-]+"))
+            url.scheme == "https" && url.host == HOST && url.port in setOf(-1,443) && url.userInfo == null && url.rawPath == "/open-finance/connect" && url.rawQuery == null && url.rawFragment?.matches(Regex("ticket=[A-Za-z0-9_-]{43}")) == true
         }.getOrDefault(false)
     }
 }

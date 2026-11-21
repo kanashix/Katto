@@ -16,7 +16,10 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
@@ -59,11 +62,13 @@ class DueReminderWorker(context: Context, parameters: WorkerParameters) : Corout
                 // Virada de mês também deve avisar contas dos três próximos dias.
                 store.generateMonth(YearMonth.from(today.plusDays(3)))
                 val snapshot = store.read()
-                val direct = snapshot.entries.any { it.kind == "expense" && it.cardId.isEmpty() && !it.paid && !LocalDate.parse(it.date).isAfter(today.plusDays(3)) }
-                val cards = snapshot.entries.filter { it.kind == "expense" && it.cardId.isNotEmpty() && !LocalDate.parse(it.date).isAfter(today.plusDays(3)) }
-                    .any { Finance.billDue(snapshot.entries, it.cardId, YearMonth.from(LocalDate.parse(it.date))) > 0 }
+                val horizon = today.plusDays(3)
+                val direct = snapshot.entries.any { it.kind == "expense" && it.cardId.isEmpty() && !it.paid && !LocalDate.parse(it.date).isAfter(horizon) }
+                val cards = Finance.outstandingBills(snapshot.entries, horizon).isNotEmpty()
                 direct || cards
             }
+            currentCoroutineContext().ensureActive()
+            if (!Reminders.enabled(applicationContext)) return@withContext Result.success()
             if (pending) {
                 val intent = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName) ?: Intent()
                 val action = PendingIntent.getActivity(applicationContext, 1001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -77,6 +82,8 @@ class DueReminderWorker(context: Context, parameters: WorkerParameters) : Corout
                 NotificationManagerCompat.from(applicationContext).notify(1001, notification)
             } else NotificationManagerCompat.from(applicationContext).cancel(1001)
             Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // Não registrar dados financeiros nem o conteúdo do banco em logs.
             Result.retry()

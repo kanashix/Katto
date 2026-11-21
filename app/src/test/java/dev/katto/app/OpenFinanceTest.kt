@@ -90,6 +90,9 @@ class OpenFinanceTest {
         assertFalse(PluggyPlugin.validLaunchUrl("https://attacker@${PluggyPlugin.HOST}/open-finance/connect#$fragment"))
         assertFalse(PluggyPlugin.validLaunchUrl(PluggyPlugin.ORIGIN+"/other#$fragment"))
         assertFalse(PluggyPlugin.validLaunchUrl(PluggyPlugin.ORIGIN+"/open-finance/connect?token=bad#$fragment"))
+        assertFalse(PluggyPlugin.validLaunchUrl(PluggyPlugin.ORIGIN+"/open-finance/connect#$fragment&$fragment"))
+        assertFalse(PluggyPlugin.validLaunchUrl(PluggyPlugin.ORIGIN+"/open-finance/connect#key="+"B".repeat(43)))
+        assertFalse(PluggyPlugin.validLaunchUrl(PluggyPlugin.ORIGIN+"/open-finance/%63onnect#$fragment"))
     }
     @Test fun repeatedSnapshotDoesNotDuplicateAndExternalDeletionIsApplied() = runBlocking {
         val first = PluggyPlugin(sessions,cache,transport())

@@ -2,9 +2,15 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK para testes
+## APK Android atual — 0.8.0
 
-[Baixar APK Android atual](downloads/Katto-0.5.0-dev-3d9fbf7.apk) · [Google Drive](https://drive.google.com/file/d/1uwIxz5APldmzRjEUMYK-7MwFudfjc8lX/view?usp=drivesdk). Versão de desenvolvimento 0.5.0; assinatura, checksum e limites em [downloads/README.md](downloads/README.md). As últimas alterações do preview web ainda não estão neste APK.
+[Baixar APK](downloads/Katto-0.8.0.apk) · [Google Drive](https://drive.google.com/file/d/1UpPONo31EWOazbyZScN-Dp2Pznt0Z59m/view?usp=drivesdk). A versão Android agora inclui a nova paleta claro/escuro, gráficos com cores por categoria, navegação expansível, Keyline e catálogo de 34 assinaturas/21 marcas coloridas. Os padrões EaseUI foram adaptados em Compose, sem incorporar React no Android.
+
+O APK não é depurável e usa o mesmo certificado da distribuição anterior para permitir atualização sem desinstalar. A chave é de desenvolvimento para sideload pessoal, sem configuração de publicação em loja. [SHA-256 e instruções](downloads/README.md).
+
+Foram corrigidos problemas de backup, concorrência, recorrências e gravação/retorno de formulários. [Revisão de segurança](docs/security-review-v8.md) · [Validação independente](docs/validation-v8.md). Passaram 103 testes Android, lint debug/release, build, 135 testes cloud e smokes simulados. Consulta OSV de 69 coordenadas Maven e audit npm sem avisos registrados nessa consulta. Não equivale a garantia de ausência de vulnerabilidades.
+
+A tentativa em emulador sem KVM não produziu execução/captura estável. Android físico, TalkBack, fontes ampliadas, lembretes em aparelho e consentimento bancário real continuam pendentes. O app inicia sem dados financeiros de demonstração.
 
 ## O que esta versão faz
 
@@ -32,13 +38,13 @@ Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Oliv
 
 O gráfico de categorias usa cores analíticas próprias, diferentes nos temas claro/escuro, com todos os rótulos, valores e percentuais. IDs iniciais mantêm suas cores; categorias personalizadas têm escolha determinística e podem reutilizar uma das oito cores. Esses tons não mudam as cores da interface ou dos cartões.
 
-Ícones funcionais foram unificados em 41 desenhos Keyline locais, estilo stroke/rounded, grade 24 e traço de 2 px. [Origem e licença MIT](preview/v7/assets/keyline/manifest.json) acompanham os SVGs. Marcas usam símbolos próprios. O [catálogo de assinaturas](docs/design/subscription-catalog.md) tem 34 serviços, 21 logotipos locais e fallback genérico nos demais; fica acessível em Planejar → Assinaturas. A cobrança fictícia Netflix mostra a aplicação no extrato e agenda. Identificação por alias só em movimento já classificado como assinatura e com descrição inequívoca; sem chamadas externas, preços, mudança automática de categoria ou prova de contratação. O banco de referência é JSON versionado, com módulo JS derivado e busca local; Android/Pluggy não foram integrados a esse catálogo nesta rodada.
+Ícones funcionais foram unificados em 41 desenhos Keyline locais, estilo stroke/rounded, grade 24 e traço de 2 px. [Origem e licença MIT](preview/v7/assets/keyline/manifest.json) acompanham os SVGs. Marcas usam símbolos próprios. O [catálogo de assinaturas](docs/design/subscription-catalog.md) tem 34 serviços, 21 logotipos locais e fallback genérico nos demais; fica acessível em Planejar → Assinaturas. A cobrança fictícia Netflix mostra a aplicação no extrato e agenda. Identificação por alias só em movimento já classificado como assinatura e com descrição inequívoca; sem chamadas externas, preços, mudança automática de categoria ou prova de contratação. O banco de referência é JSON versionado, com módulo JS derivado e busca local; Android 0.8.0 utiliza o catálogo local para identificação visual; isso não altera o processamento financeiro da Pluggy.
 
 [Skills instaladas e decisões aplicadas](docs/design/skills-icons-chart-review.md) e [validação desta revisão](docs/validation-charts-subscriptions.md) registram origem, uso e limites.
 
 Os três componentes EaseUI foram adaptados em React/Motion como ilhas: **Expandable Tabs** na navegação, **Tabs** nos filtros do extrato e **Theme Toggle** nos controles de aparência. O restante da demonstração permanece HTML/JS. [Origem, licença, instalação e build](docs/design/easeui-integration.md) explicam a adaptação dos comandos shadcn fornecidos. O bundle é local, sem CDN em tempo de execução. Recompile com `pnpm --dir preview/easeui install --frozen-lockfile --ignore-scripts` e `pnpm --dir preview/easeui build`; `pnpm --dir preview/easeui typecheck` valida TypeScript.
 
-Dados e login são fictícios, as escolhas ficam no navegador e não alteram contas reais. A revisão não altera Android, backend ou Figma. A v6 e o arquivo Figma abaixo permanecem como histórico. Veja [validação da revisão 07](docs/validation-ui-v7.md) e [movimento atualizado](animated.md).
+Dados e login são fictícios, as escolhas ficam no navegador e não alteram contas reais. A implementação web é independente; a identidade e o catálogo foram adotados no Android 0.8.0. Backend e Figma histórico permanecem independentes. Veja [validação da revisão 07](docs/validation-ui-v7.md) e [movimento atualizado](animated.md).
 
 ## Previews da revisão UI/UX 06
 
@@ -141,6 +147,6 @@ Investimentos são acompanhamento manual, sem recomendação financeira. Bloquei
 
 ## Hooks de design no ambiente local
 
-O detector Impeccable está habilitado em `.impeccable/config.json`. A instalação local foi conectada ao Codex em `.codex/hooks.json`, com link para a skill instalada; esses caminhos e o consentimento local não são publicados no Git. Após o Codex recarregar a configuração, a primeira ativação exige aprovação do usuário em `/hooks`. A existência do manifesto não comprova que esta sessão já carregou os hooks. Em outro computador, instale a skill para o Codex e execute `$impeccable hooks on` novamente.
+O detector Impeccable está habilitado em `.impeccable/config.json`. A instalação local foi conectada ao Codex em `.codex/hooks.json`, com link para a skill instalada; esses caminhos e o consentimento local não são publicados no Git. A aprovação do usuário já está registrada no Codex para os eventos do plugin PostToolUse/Stop. O teste direto do hook foi executado e retornou `skipped: native-platform` para o projeto Android: o scanner Impeccable não analisa Kotlin. Android é validado por Gradle, lint, testes e revisão independente, sem simular cobertura do detector web. Em outro computador, instale a skill para o Codex e execute `$impeccable hooks on` novamente.
 
 Os logotipos de assinatura disponíveis no preview usam as cores de referência dos serviços, com fundo neutro escolhido por contraste; veja a origem e os limites no documento do catálogo.

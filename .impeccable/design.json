@@ -1,24 +1,24 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-21T02:16:53.083798+00:00",
+  "generatedAt": "2026-11-21T02:47:35.466833+00:00",
   "title": "Design System: Katto",
   "extensions": {
     "colorMeta": {
       "teal": {
         "role": "primary",
-        "displayName": "Teal Green"
+        "displayName": "Red (alias legado teal)"
       },
       "barley": {
         "role": "neutral",
-        "displayName": "Barley White"
+        "displayName": "Platinum (alias legado barley)"
       },
       "mercury": {
         "role": "neutral",
-        "displayName": "Mercury"
+        "displayName": "Black Olive (alias legado mercury)"
       },
       "firefly": {
         "role": "neutral",
-        "displayName": "Firefly"
+        "displayName": "Rich Black (alias legado firefly)"
       }
     },
     "typographyMeta": {
@@ -115,17 +115,17 @@
     ],
     "sources": {
       "designDocument": "DESIGN.md",
-      "designSha256": "f2e53fc5d8d13502a352112addee4edfbeef4194e311d86a8f0e8c9760707f00",
+      "designSha256": "81089e942ac7a0f7c64710f5e470d01d2687b9ae0504c7de82c5d04910ce8752",
       "activeWebPreview": "preview/v7/index.html",
       "webTokens": "preview/v7/tokens.json",
       "webStyles": "preview/v7/styles.css",
       "reactComponents": "preview/easeui/src/index.tsx",
-      "scope": "Component specimens below describe preview/v7. Root frontmatter colorMeta still describes the historical/native palette. DESIGN.md preserved byte for byte."
+      "scope": "Current palette is shared by Android 0.8.0 and web v7. Legacy token names remain aliases; component specimens describe the web implementation.",
+      "activeAndroid": "app/src/main/java/dev/katto/app/Theme.kt"
     },
     "scopeNotes": [
-      "DESIGN.md frontmatter remains the original/native palette. Its later revision sections define web v7 exceptions.",
-      "Current preview uses Rich Black/Platinum/Red/Black Olive, a separate analytical palette and local brand logos. Read preview/v7/tokens.json for those primitives.",
-      "Native and Figma designs are not synchronized by this refresh. Narrative is copied verbatim from DESIGN.md, including historical sections."
+      "Android 0.8.0 adopts the current UI palette and curated local symbols. Figma and historical examples remain independent.",
+      "Native Material 3 typography and behavior come from Theme.kt and Compose; web snippets below are reference specimens."
     ]
   },
   "components": [

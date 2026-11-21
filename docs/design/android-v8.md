@@ -1,0 +1,11 @@
+# Revisão Android — interface, categorias e assinaturas
+
+A identidade do preview web 07 foi adaptada em Compose nativo. A paleta de interface usa Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16` e Black Olive `#3F3F3F` com superfícies neutras e ambos os temas. Dados históricos de cores mantêm os valores originais no banco/backup; o mapeamento para a nova identidade ocorre somente na apresentação. A preferência Sistema/Claro/Escuro permanece persistente.
+
+As cores analíticas do gráfico são distintas para os seis IDs iniciais, com variantes para temas, valores e rótulos textuais; IDs personalizados usam seleção determinística e podem compartilhar cores. Valores pequenos mantêm extensão proporcional e não há soma de transferências ou duplicação de pagamento da fatura.
+
+Os 34 serviços e 21 marcas com cor original são incorporados localmente a `KattoVisualAssets.kt`, gerados dos dados já curados em `preview/v7/data/subscriptions.json`. Existe catálogo pesquisável em Assinaturas e sugestões de serviço no formulário. Não há preços ou rede para carregar ícones. A correspondência por nome exige descritor inequívoco e categoria ou recorrência de assinatura; estornos e transferências não são identificados como assinatura. Isso é indicação visual e não prova contratação nem altera categoria/dados financeiros. Ícones de categoria, navegação e ações nas telas principais usam desenhos Keyline, incluindo seis vetores adicionais do mesmo commit e licença. Outros módulos devem ser verificados na integração. Créditos MIT Keyline e CC0 Simple Icons ficam também nos assets do APK em `katto_notices`; marcas pertencem aos seus titulares.
+
+A navegação expansível e o seletor de tema são equivalentes nativos em Compose, com alvos de pelo menos 48 dp e mudança imediata, sem depender de animação. O mecanismo React/Motion e a revelação circular do preview não foram portados literalmente. O código segue a escala 4/8/16/24/32/48/64 dp para espaçamento. O app mantém Satoshi; o Figma histórico permanece independente.
+
+A validação final Android, APK, teste de toque em hardware, TalkBack, fontes ampliadas e fluxo Open Finance real são relatados na entrega de integração. Não considerar o preview web como comprovação de renderização Android.

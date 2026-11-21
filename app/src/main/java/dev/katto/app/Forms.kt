@@ -20,16 +20,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import java.math.BigDecimal
 import java.time.LocalDate
 
+data class FormOperation(val busy:Boolean=false,val error:String?=null)
+val LocalFormOperation=staticCompositionLocalOf { FormOperation() }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun FormSheet(title:String,onClose:()->Unit,onSave:()->Unit,content:@Composable ColumnScope.()->Unit) {
     var error by remember{mutableStateOf<String?>(null)}
-    ModalBottomSheet(onDismissRequest=onClose,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    val operation=LocalFormOperation.current
+    val busyNow=rememberUpdatedState(operation.busy)
+    val canChangeSheet=remember { { next:SheetValue -> !busyNow.value || next != SheetValue.Hidden } }
+    ModalBottomSheet(onDismissRequest={if(!operation.busy)onClose()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange=canChangeSheet)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=Space.lg).padding(bottom=Space.lg),verticalArrangement=Arrangement.spacedBy(Space.md)) {
             Text(title,style=MaterialTheme.typography.headlineSmall)
             content()
-            error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)}
-            Button(onClick={try{onSave()}catch(e:Exception){error=e.message ?: "Confira os campos e tente novamente."}},modifier=Modifier.fillMaxWidth()){Text("Salvar")}
-            TextButton(onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Cancelar")}
+            (error ?: operation.error)?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)}
+            if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+            Button(enabled=!operation.busy,onClick={error=null;try{onSave()}catch(e:Exception){error=e.message ?: "Confira os campos e tente novamente."}},modifier=Modifier.fillMaxWidth()){Text("Salvar")}
+            TextButton(enabled=!operation.busy,onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Cancelar")}
         }
     }
 }
@@ -94,8 +101,8 @@ fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Un
                     ) {
                         Column(Modifier.padding(Space.md).semantics { contentDescription = "$label${if (color == hex) ", selecionado" else ""}" }, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Icon(Icons.Outlined.CreditCard, null)
-                                if (color == hex) Icon(Icons.Outlined.CheckCircle, null)
+                                Icon(keylineVector("card"), null)
+                                if (color == hex) Icon(keylineVector("check"), null)
                             }
                             Text(label, style = MaterialTheme.typography.titleSmall)
                         }
@@ -125,7 +132,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
                         border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, paletteForeground(hexColor(hex))),
                     ) {
                         Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
-                            if (hex == selected) Icon(Icons.Outlined.Check, null, tint = paletteForeground(hexColor(hex)))
+                            if (hex == selected) Icon(keylineVector("check"), null, tint = paletteForeground(hexColor(hex)))
                         }
                     }
                 }
@@ -135,9 +142,10 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 }
 
 @Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int)->Unit) {
-    var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf(s.categories.firstOrNull()?.id.orEmpty())}
+    var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
     FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(validTitle(title),amountOf(amount),kind,category,validDay(day))}) {
         if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it})
+        if(subscription)SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
         Field("Descrição",title,{title=it});Field("Valor mensal em reais",amount,{amount=it},true);Field("Dia do mês",day,{day=it},true)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
         Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
@@ -208,17 +216,20 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
 @Composable fun EntryDetail(e:Entry,s:Snapshot,onClose:()->Unit,onPaid:()->Unit,onDelete:()->Unit,onUpdate:(Entry)->Unit) {
     var deleting by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf(false)}
+    val operation=LocalFormOperation.current
     val isAsset=e.assetId.isNotEmpty()
     val isCard=e.cardId.isNotEmpty()
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
-    AlertDialog(onDismissRequest=onClose,title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
+    AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
         Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${e.date} · ${if(e.paid)"Realizado" else "Previsto"}")
+        operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+        if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(isAsset)Text("Use o cofrinho para resgatar esta movimentação. O registro preserva a consistência do patrimônio.")
         else if(deleting)Text("${if(e.installmentCount>1)"Apenas esta parcela será excluída." else "Este registro será excluído."} A ação não pode ser desfeita.")
         else {
-            if(!isCard) {OutlinedButton(onClick=onPaid){Text(if(e.paid)"Marcar como pendente" else if(e.kind=="income")"Confirmar recebimento" else "Confirmar pagamento")};TextButton(onClick={editing=true}){Text("Editar lançamento")}}
+            if(!isCard) {OutlinedButton(enabled=!operation.busy,onClick=onPaid){Text(if(e.paid)"Marcar como pendente" else if(e.kind=="income")"Confirmar recebimento" else "Confirmar pagamento")};TextButton(enabled=!operation.busy,onClick={editing=true}){Text("Editar lançamento")}}
             if(isCard && e.kind=="expense")Text("Gerencie o pagamento pela fatura na tela Cartões.")
-            TextButton(onClick={deleting=true}){Text("Excluir registro",color=MaterialTheme.colorScheme.error)}
+            TextButton(enabled=!operation.busy,onClick={deleting=true}){Text("Excluir registro",color=MaterialTheme.colorScheme.error)}
         }
-    }},confirmButton={TextButton(onClick={if(deleting)onDelete() else onClose()}){Text(if(deleting)"Excluir" else "Fechar")}},dismissButton={if(deleting)TextButton(onClick={deleting=false}){Text("Cancelar")}})
+    }},confirmButton={TextButton(enabled=!operation.busy,onClick={if(deleting)onDelete() else onClose()}){Text(if(deleting)"Excluir" else "Fechar")}},dismissButton={if(deleting)TextButton(enabled=!operation.busy,onClick={deleting=false}){Text("Cancelar")}})
 }

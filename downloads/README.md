@@ -1,3 +1,19 @@
+# APK Android — versão atual 0.8.0
+
+- [Katto-0.8.0.apk](Katto-0.8.0.apk) · [Google Drive](https://drive.google.com/file/d/1UpPONo31EWOazbyZScN-Dp2Pznt0Z59m/view?usp=drivesdk).
+- Aplicação `dev.katto.app`, versionCode `8`, Android mínimo API 26, target API 35.
+- Variante release não depurável; assinatura local compatível com o APK anterior. A chave privada não é publicada. Distribuição para sideload pessoal, sem configuração de assinatura de loja.
+- SHA-256: `c8309b4cc9f912fe8bea7d4f08235808b2dc8f9016444734d4ec3efac9689b30`.
+- Tamanho: 11.916.703 bytes.
+
+Instale como atualização da versão anterior para preservar o banco; não é necessário desinstalar se a assinatura da instalação for a mesma. Esta versão traz as adaptações nativas de identidade/gráficos/ícones/assinaturas da revisão web e as correções de segurança/integridade documentadas. Não é uma cópia React dentro de WebView.
+
+Build `testDebugUnitTest lintDebug assembleDebug` e `lintRelease assembleRelease` aprovados; 103 testes Android, lint sem ocorrências, assinatura v2, alinhamento e manifesto conferidos. Testes cloud são simulados. [Relatório e pendências](../docs/validation-v8.md). Emulador sem KVM inconclusivo; sem prova de instalação em hardware, TalkBack, lembretes ou conexão bancária real.
+
+Confira o download com `sha256sum Katto-0.8.0.apk`, comparando com [SHA256SUMS](SHA256SUMS). APKs só são adicionados ao Git por solicitação explícita.
+
+## Distribuição anterior preservada
+
 # APK Android para testes
 
 - Arquivo: [Katto-0.5.0-dev-3d9fbf7.apk](Katto-0.5.0-dev-3d9fbf7.apk)

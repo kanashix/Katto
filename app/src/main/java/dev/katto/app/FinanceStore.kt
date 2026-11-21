@@ -4,8 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.JsonReader
+import android.util.JsonToken
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.io.StringReader
 import java.time.YearMonth
 
 /** Banco privado do aplicativo. Toda restauração é validada antes da transação destrutiva. */
@@ -19,13 +23,15 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         db.execSQL("CREATE TABLE preferences (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
     }
 
-    @Synchronized fun read(): Snapshot = Snapshot(
-        rows("entries").map(Json::entry).sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id }),
-        rows("categories").map(Json::category).sortedBy { it.position },
-        rows("cards").map(Json::card), rows("recurring").map(Json::recurring),
-        rows("goals").map(Json::goal), rows("investments").map(Json::investment),
-        rows("preferences").firstOrNull { it.getString("id") == "dashboard" }?.let(Json::dashboard) ?: DashboardLayout(),
-    )
+    @Synchronized fun read(): Snapshot = transaction {
+        Snapshot(
+            rows("entries").map(Json::entry).sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id }),
+            rows("categories").map(Json::category).sortedBy { it.position },
+            rows("cards").map(Json::card), rows("recurring").map(Json::recurring),
+            rows("goals").map(Json::goal), rows("investments").map(Json::investment),
+            rows("preferences").firstOrNull { it.getString("id") == "dashboard" }?.let(Json::dashboard) ?: DashboardLayout(),
+        )
+    }
 
     @Synchronized fun saveDashboardLayout(layout: DashboardLayout) {
         layout.validate()
@@ -33,10 +39,11 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     @Synchronized fun saveEntry(entry: Entry) = saveEntries(listOf(entry))
-    @Synchronized fun saveEntries(entries: List<Entry>) {
+    @Synchronized fun saveEntries(entries: List<Entry>) = transaction { db ->
         val before = read()
+        val previousEntries = before.entries.associateBy(Entry::id)
         val normalized = entries.map { entry ->
-            val previous = before.entries.firstOrNull { it.id == entry.id }
+            val previous = previousEntries[entry.id]
             when {
                 !entry.paid -> entry.copy(settledOn = "")
                 previous != null && !previous.paid -> entry.copy(settledOn = java.time.LocalDate.now().toString())
@@ -47,18 +54,16 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             Finance.validate(it)
         }
         validateReferences(normalized, emptyList(), before)
-        transaction { db -> normalized.forEach {
+        normalized.forEach {
             insert(db, "entries", it.id, Json.entry(it))
             db.delete("deleted_occurrences", "id = ?", arrayOf(it.id))
-        } }
+        }
     }
 
-    @Synchronized fun deleteEntry(id: String) {
+    @Synchronized fun deleteEntry(id: String) = transaction { db ->
         require(read().entries.none { it.id == id && it.assetId.isNotEmpty() }) { "Use aporte ou resgate para ajustar transferências patrimoniais." }
-        transaction { db ->
-            db.delete("entries", "id = ?", arrayOf(id))
-            if (id.startsWith("recurring:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
-        }
+        db.delete("entries", "id = ?", arrayOf(id))
+        if (id.startsWith("recurring:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
     }
     @Synchronized fun saveCategory(category: Category) {
         Finance.validate(category)
@@ -78,14 +83,15 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         Finance.validate(card)
         insert(writableDatabase, "cards", card.id, Json.card(card))
     }
-    @Synchronized fun saveRecurring(recurring: Recurring) {
+    @Synchronized fun saveRecurring(recurring: Recurring, generateThrough: YearMonth? = null) = transaction { db ->
         Finance.validate(recurring)
         validateReferences(emptyList(), listOf(recurring), read())
-        insert(writableDatabase, "recurring", recurring.id, Json.recurring(recurring))
+        insert(db, "recurring", recurring.id, Json.recurring(recurring))
+        if (generateThrough != null) generateMonth(generateThrough)
     }
     /** Encerra gerações futuras. Ocorrências já geradas são preservadas para manter histórico. */
     @Synchronized fun deleteRecurring(id: String) { writableDatabase.delete("recurring", "id = ?", arrayOf(id)) }
-    @Synchronized fun generateMonth(month: YearMonth) {
+    @Synchronized fun generateMonth(month: YearMonth) = transaction { db ->
         val snapshot = read()
         val existing = snapshot.entries.map { it.id }.toSet() + rows("deleted_occurrences").map { it.getString("id") }
         val generated = mutableListOf<Entry>()
@@ -110,58 +116,59 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
                 if (id !in existing) generated += Finance.recurringEntry(rule, occurrenceMonth)!!
             }
         }
-        transaction { db -> generated.forEach {
-            val values = ContentValues().apply { put("id", it.id); put("body", Json.entry(it).toString()) }
-            db.insertWithOnConflict("entries", null, values, SQLiteDatabase.CONFLICT_IGNORE)
-        } }
+        generated.forEach { insert(db, "entries", it.id, Json.entry(it)) }
     }
     @Synchronized fun saveGoal(goal: Goal) {
         Finance.validate(goal); insert(writableDatabase, "goals", goal.id, Json.goal(goal))
     }
-    @Synchronized fun deleteGoal(id: String) {
+    @Synchronized fun deleteGoal(id: String) = transaction { db ->
         require(read().entries.none { it.assetId == "goal:$id" }) { "Cofrinho com movimentações não pode ser excluído; preserve o histórico." }
-        writableDatabase.delete("goals", "id = ?", arrayOf(id))
+        db.delete("goals", "id = ?", arrayOf(id))
+        Unit
     }
     @Synchronized fun addGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, false)
     @Synchronized fun withdrawGoalFunds(goalId: String, amount: Long) = changeGoalFunds(goalId, amount, true)
-    private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) {
+    private fun changeGoalFunds(goalId: String, amount: Long, withdrawal: Boolean) = transaction { db ->
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um valor positivo." }
         val goal = read().goals.firstOrNull { it.id == goalId } ?: error("Cofrinho não encontrado.")
         val updated = goal.copy(saved = if (withdrawal) goal.saved - amount else goal.saved + amount)
         Finance.validate(updated)
         val entry = Entry(title = if (withdrawal) "Resgate • ${goal.name}" else "Guardar • ${goal.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "goal-transfer", paid = true, assetId = "goal:$goalId", transferIn = withdrawal)
         Finance.validate(entry)
-        transaction { db -> insert(db, "goals", goal.id, Json.goal(updated)); insert(db, "entries", entry.id, Json.entry(entry)) }
+        insert(db, "goals", goal.id, Json.goal(updated))
+        insert(db, "entries", entry.id, Json.entry(entry))
     }
     @Synchronized fun saveInvestment(investment: Investment) {
         Finance.validate(investment); insert(writableDatabase, "investments", investment.id, Json.investment(investment))
     }
-    @Synchronized fun deleteInvestment(id: String) {
+    @Synchronized fun deleteInvestment(id: String) = transaction { db ->
         require(read().entries.none { it.assetId == "investment:$id" }) { "Investimento com movimentações não pode ser excluído; preserve o histórico." }
-        writableDatabase.delete("investments", "id = ?", arrayOf(id))
+        db.delete("investments", "id = ?", arrayOf(id))
+        Unit
     }
-    @Synchronized fun contributeInvestment(id: String, amount: Long) {
+    @Synchronized fun contributeInvestment(id: String, amount: Long) = transaction { db ->
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um aporte positivo." }
         val investment = read().investments.firstOrNull { it.id == id } ?: error("Investimento não encontrado.")
         val updated = investment.copy(contributed = investment.contributed + amount, current = investment.current + amount)
         Finance.validate(updated)
         val entry = Entry(title = "Aporte • ${investment.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "investment-transfer", paid = true, assetId = "investment:$id")
         Finance.validate(entry)
-        transaction { db -> insert(db, "investments", id, Json.investment(updated)); insert(db, "entries", entry.id, Json.entry(entry)) }
+        insert(db, "investments", id, Json.investment(updated))
+        insert(db, "entries", entry.id, Json.entry(entry))
     }
 
     /** Quitação atômica. Chamar duas vezes não cria um segundo pagamento. */
-    @Synchronized fun saveCardPayment(cardId: String, month: YearMonth, amount: Long? = null) {
+    @Synchronized fun saveCardPayment(cardId: String, month: YearMonth, amount: Long? = null) = transaction {
         val snapshot = read()
         val card = snapshot.cards.firstOrNull { it.id == cardId } ?: error("Cartão não encontrado.")
         val outstanding = Finance.billDue(snapshot.entries, cardId, month)
-        if (outstanding == 0L) return
+        if (outstanding == 0L) return@transaction
         val payment = amount ?: outstanding
         require(payment in 1..outstanding) { "Pagamento deve ser positivo e não exceder a fatura." }
         saveEntry(Entry(title = "Pagamento • ${card.name}", amount = payment, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true, cardId = cardId, invoiceMonth = month.toString()))
     }
 
-    @Synchronized fun exportBackup(): String {
+    @Synchronized fun exportBackup(): String = transaction {
         var recordCount = 0L
         var bodyBytes = 0L
         TABLES.forEach { table ->
@@ -187,7 +194,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         val content = json.toString(2)
         // A mesma validação de tipos, datas, IDs, referências e limites vale nos dois sentidos.
         validateBackup(content)
-        return content
+        content
     }
 
     @Synchronized fun importBackup(content: String) {
@@ -201,6 +208,9 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 
     private fun validateBackup(content: String): Map<String, List<JSONObject>> {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Backup excede 10 MB." }
+        // Check the object with a streaming reader before materializing it.
+        // The standard JSON grammar keeps container depth independent of text.
+        checkBackupStructure(content)
         val json = JSONObject(content)
         val version = json.get("version")
         require(json.getString("format") == "katto-backup" && version is Int && version in 1..2 && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
@@ -227,6 +237,39 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         return decoded
     }
 
+    private fun checkBackupStructure(content: String) {
+        try {
+            JsonReader(StringReader(content)).use { reader ->
+                reader.beginObject()
+                var depth = 1
+                while (true) {
+                    when (reader.peek()) {
+                        JsonToken.BEGIN_OBJECT -> {
+                            require(++depth <= MAX_BACKUP_DEPTH) { "Backup contém uma estrutura muito profunda." }
+                            reader.beginObject()
+                        }
+                        JsonToken.BEGIN_ARRAY -> {
+                            require(++depth <= MAX_BACKUP_DEPTH) { "Backup contém uma estrutura muito profunda." }
+                            reader.beginArray()
+                        }
+                        JsonToken.END_OBJECT -> { reader.endObject(); depth-- }
+                        JsonToken.END_ARRAY -> { reader.endArray(); depth-- }
+                        JsonToken.END_DOCUMENT -> {
+                            require(depth == 0) { "Estrutura de backup inválida." }
+                            return
+                        }
+                        JsonToken.NAME -> reader.nextName()
+                        JsonToken.STRING, JsonToken.NUMBER, JsonToken.BOOLEAN, JsonToken.NULL -> reader.skipValue()
+                    }
+                }
+            }
+        } catch (_: IOException) {
+            throw IllegalArgumentException("Formato de backup inválido.")
+        } catch (_: IllegalStateException) {
+            throw IllegalArgumentException("Formato de backup inválido.")
+        }
+    }
+
     private fun validateReferences(entries: List<Entry>, rules: List<Recurring>, snapshot: Snapshot) {
         val categoryIds = snapshot.categories.map { it.id }.toHashSet()
         val cardIds = snapshot.cards.map { it.id }.toHashSet()
@@ -241,14 +284,19 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     private fun rows(table: String): List<JSONObject> = readableDatabase.query(table, arrayOf("body"), null, null, null, null, "id").use { cursor ->
         buildList { while (cursor.moveToNext()) add(JSONObject(cursor.getString(0))) }
     }
-    private fun transaction(action: (SQLiteDatabase) -> Unit) {
+    private fun <T> transaction(action: (SQLiteDatabase) -> T): T {
         val db = writableDatabase
         db.beginTransaction()
-        try { action(db); db.setTransactionSuccessful() } finally { db.endTransaction() }
+        try {
+            return action(db).also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
+        }
     }
     companion object {
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
+        private const val MAX_BACKUP_DEPTH = 16
         private const val MAX_CATCH_UP_MONTHS = 120
         private val TABLES = listOf("entries", "categories", "cards", "recurring", "goals", "investments", "deleted_occurrences", "preferences")
         private fun insert(db: SQLiteDatabase, table: String, id: String, body: JSONObject) {

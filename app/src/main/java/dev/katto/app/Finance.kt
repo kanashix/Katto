@@ -171,12 +171,7 @@ object Finance {
         val pendingCash = due.filter { it.cardId.isEmpty() && (!it.paid || cashDate(it).isAfter(through)) }.sumOf {
             when (it.kind) { "income" -> it.amount; "expense" -> -it.amount; "transfer" -> if (it.transferIn) it.amount else -it.amount; else -> 0L }
         }
-        val cardPurchases = due.filter { it.kind == "expense" && it.cardId.isNotEmpty() }
-        val pendingBills = cardPurchases.groupBy { it.cardId to YearMonth.from(LocalDate.parse(it.date)) }
-            .entries.sumOf { (key, purchases) ->
-                val payments = entries.filter { it.kind == "transfer" && it.paid && !cashDate(it).isAfter(through) && it.cardId == key.first && it.invoiceMonth == key.second.toString() }.sumOf { it.amount }
-                (purchases.sumOf { it.amount } - payments).coerceAtLeast(0)
-            }
+        val pendingBills = outstandingBills(entries, through).values.sum()
         return balance(entries, through) + pendingCash - pendingBills
     }
 
@@ -196,9 +191,30 @@ object Finance {
 
     private fun cashDate(entry: Entry): LocalDate = LocalDate.parse(entry.settledOn.ifEmpty { entry.date })
 
-    fun cardOutstanding(entries: List<Entry>, cardId: String): Long = entries
-        .filter { it.cardId == cardId && it.kind == "expense" }
-        .map { YearMonth.from(LocalDate.parse(it.date)) }.distinct().sumOf { billDue(entries, cardId, it) }
+    /** Aggregate each invoice once, including payments made before the report horizon. */
+    internal fun outstandingBills(entries: List<Entry>, through: LocalDate? = null): Map<Pair<String, YearMonth>, Long> {
+        val balances = mutableMapOf<Pair<String, YearMonth>, Long>()
+        for (entry in entries) {
+            if (entry.cardId.isEmpty() || entry.bankAccountId.isNotEmpty()) continue
+            val (month, amount) = when {
+                entry.kind == "expense" -> {
+                    val due = LocalDate.parse(entry.date)
+                    if (through != null && due.isAfter(through)) continue
+                    YearMonth.from(due) to entry.amount
+                }
+                entry.kind == "transfer" && entry.paid -> {
+                    if (through != null && cashDate(entry).isAfter(through)) continue
+                    YearMonth.parse(entry.invoiceMonth) to -entry.amount
+                }
+                else -> continue
+            }
+            val key = entry.cardId to month
+            balances[key] = balances.getOrDefault(key, 0) + amount
+        }
+        return balances.filterValues { it > 0 }
+    }
+
+    fun cardOutstanding(entries: List<Entry>, cardId: String): Long = outstandingBills(entries.filter { it.cardId == cardId }).values.sum()
 
     /** O primeiro vencimento respeita fechamento e meses curtos. No dia de fechamento entra na fatura atual. */
     fun invoiceDueDate(purchaseDate: LocalDate, card: Card): LocalDate {
@@ -230,9 +246,11 @@ object Finance {
         }
     }
 
-    fun remainingInstallments(entries: List<Entry>, purchaseId: String): Int = entries
-        .filter { it.purchaseId == purchaseId && it.kind == "expense" && it.cardId.isNotEmpty() }
-        .count { billDue(entries, it.cardId, YearMonth.from(LocalDate.parse(it.date))) > 0 }
+    fun remainingInstallments(entries: List<Entry>, purchaseId: String): Int {
+        val outstanding = outstandingBills(entries)
+        return entries.count { entry -> entry.purchaseId == purchaseId && entry.kind == "expense" && entry.cardId.isNotEmpty() &&
+            (entry.cardId to YearMonth.from(LocalDate.parse(entry.date))) in outstanding }
+    }
 
     fun recurringEntry(rule: Recurring, month: YearMonth): Entry? {
         validate(rule)

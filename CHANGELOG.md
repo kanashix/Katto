@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — revisão Android e segurança — 2026-11-20
+
+- Migra para Compose a paleta claro/escuro, navegação expansível, gráfico com cores por categoria, 47 ícones Keyline e catálogo local de 34 assinaturas com 21 marcas coloridas.
+- Formulários aguardam a gravação, mantêm erros visíveis e bloqueiam duplicação; falha de recarga após commit não solicita repetir a escrita.
+- Backup valida UTF-8, profundidade JSON e EOF antes de modificar dados; transações passam a incluir leituras usadas por aportes, resgates, faturas e recorrências.
+- Reforça URL de Connect, cancelamento de lembretes e cálculo agrupado de faturas. Sem mudança ou implantação do backend.
+- 103 testes Android, lint debug/release e build aprovados; 135 testes cloud e smokes locais passaram. Consulta OSV de 69 coordenadas Maven e audit npm sem avisos registrados.
+- APK não depurável, assinado para atualizar a instalação anterior; distribuído com SHA-256. Validação visual em Android físico e consentimento bancário real pendentes. Emulador sem KVM ficou instável e não produziu captura válida.
+
 ## Distribuição de APK para testes — 2026-11-20
 
 - APK debug Android 0.5.0, originado de `3d9fbf7`, adicionado ao repositório e ao Drive, com SHA-256 e limites documentados.

@@ -1,11 +1,11 @@
 ---
 name: Katto
-description: Finanças pessoais em português com a paleta estrita enviada pelo usuário.
+description: Finanças pessoais em português; identidade atual compartilhada pelo preview v7 e Android 0.8.0.
 colors:
-  teal: "#04704E"
-  barley: "#FFF3C3"
-  mercury: "#DEE9E3"
-  firefly: "#032F32"
+  teal: "#F22F16"
+  barley: "#E2E7EA"
+  mercury: "#3F3F3F"
+  firefly: "#0A0A11"
 typography:
   display:
     fontFamily: 'Satoshi, "Segoe UI", sans-serif'
@@ -82,6 +82,9 @@ components:
 # Sistema visual Katto — revisão 0.3
 
 ## Overview
+
+**Escopo atual:** desde Android 0.8.0, a paleta de quatro cores no frontmatter é a atual. As chaves `teal/barley/mercury/firefly` são aliases legados compatíveis com `Theme.kt`, agora representando Red/Platinum/Black Olive/Rich Black. As descrições originais abaixo e seções 0.3/0.6 são históricas; as revisões web 07 e Android 0.8.0 prevalecem. Os tokens analíticos e marcas são exceções autorizadas à paleta da interface. Tipografia nativa segue Material 3 com Satoshi; `Theme.kt` é a fonte para os papéis de cada plataforma.
+
 
 **Creative North Star: "Seguir estritamente a paleta do usuário."**
 
@@ -172,3 +175,11 @@ Vermelho indica a ação/seleção principal. Texto sobre vermelho usa Rich Blac
 A paleta de interface continua Rich Black/Platinum/Red/Black Olive. Cores de dados têm função própria: oito tokens `--chart-1` a `--chart-8`, com variantes claras/escuras, associadas a IDs estáveis. Moradia azul, Lazer violeta, Alimentação laranja, Saúde verde, Transporte rosa e Assinaturas ocre/amarelo. A legenda completa conserva nome/valor/percentual e índice de leitura; seleção por teclado atualiza o centro do gráfico e preserva o foco. Rótulos permitem comparar quando as cores se parecem; categorias personalizadas podem reutilizar tons. Isso não é certificação de distinção em todas as deficiências de visão cromática.
 
 Ícones funcionais: Keyline stroke/rounded, 24×24, traço 2 e `currentColor`, 41 slots semânticos. Seleção/foco continuam indicados por forma/cor/rótulo, sem biblioteca adicional por estado. Logotipos são uma família distinta para reconhecimento de comerciante e não precisam imitar traço dos controles. Os 21 vetores de marca são locais e os 13 serviços sem vetor usam ícone genérico explicitamente identificado. Nenhum ícone muda a contabilização de uma transação. Fontes/licenças acompanham a base.
+
+## Android 0.8.0 — adoção e revisão de segurança
+
+A identidade e o catálogo web foram adaptados em Compose nativo, com fundos neutros próprios de cada tema, cor vermelha para ações e texto escuro sobre vermelho. Não são transportados para o app o runtime React ou os dados fictícios da demonstração. Os nomes legados da paleta e cores existentes nos backups preservam compatibilidade; os IDs e registros financeiros não são regravados por uma decisão visual.
+
+Navegação e tema têm respostas nativas imediatas com alvos de pelo menos 48 dp. A legenda do gráfico mantém valor e percentual; os 47 desenhos Keyline usam traço comum. As 21 marcas usam cor de referência e placa de contraste local, com fallback genérico para outros serviços. Formulários e confirmação de restauração mantêm erro/progresso visíveis e não fecham antes da confirmação de escrita. Não sugerir repetir uma escrita já concluída quando apenas sua atualização de tela falhou.
+
+Decisões detalhadas e evidência em `docs/design/android-v8.md`, `docs/security-review-v8.md` e `docs/validation-v8.md`. Renderização física, TalkBack e consentimento bancário real ainda dependem de validação; o preview não substitui essa evidência.

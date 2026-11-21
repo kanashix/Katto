@@ -144,6 +144,10 @@ class MainActivity : ComponentActivity() {
     var selectedInvestment by remember { mutableStateOf<Investment?>(null) }
     var categoryEdit by remember { mutableStateOf<Category?>(null) }
     var restoring by remember { mutableStateOf<String?>(null) }
+    var restoreError by remember { mutableStateOf<String?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(dialog) { formError=null }
+    LaunchedEffect(restoring) { restoreError=null }
     var busy by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
@@ -167,35 +171,52 @@ class MainActivity : ComponentActivity() {
         }
     }
     DisposableEffect(Unit) { onDispose { bankPlugin.close();bankStore.close() } }
-    fun mutate(action: () -> Unit) {
+    fun mutate(afterSuccess: () -> Unit = {}, onFailure: ((String) -> Unit)? = null, action: () -> Unit) {
+        if(busy) return
+        busy=true
         scope.launch {
-            busy = true
-            try { snapshot = withContext(Dispatchers.IO) { action(); store.read().also { bankStore.pruneInvalidLinks(it) } } }
-            catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Não foi possível salvar. Tente novamente.") }
-            finally { busy=false }
+            try {
+                val committed = withContext(Dispatchers.IO) { commitThenRefresh(action) { store.read() } }
+                // The write succeeded. A later cache/read failure must never invite retrying that write.
+                afterSuccess()
+                committed.value?.let { snapshot=it }
+                if(committed.refreshError!=null) {
+                    snackbar.showSnackbar("Alteração salva. Não foi possível atualizar a tela; reabra o aplicativo para recarregar os dados.")
+                } else committed.value?.let { current ->
+                    try { withContext(Dispatchers.IO) { bankStore.pruneInvalidLinks(current) } }
+                    catch(cancelled: CancellationException) { throw cancelled }
+                    catch(_: Exception) { bankNotice="Alteração salva. Não foi possível atualizar os vínculos bancários; tente atualizar o extrato." }
+                }
+            } catch(cancelled: CancellationException) { throw cancelled }
+            catch(e: Exception) {
+                val failure=e.message ?: "Não foi possível salvar. Tente novamente."
+                if(onFailure!=null) onFailure(failure) else snackbar.showSnackbar(failure)
+            } finally { busy=false }
         }
+    }
+    fun saveForm(action: () -> Unit) {
+        val currentDialog=dialog
+        formError=null
+        mutate(afterSuccess={if(dialog==currentDialog)dialog=""},onFailure={formError=it},action=action)
     }
     LaunchedEffect(month) {
         try { snapshot = withContext(Dispatchers.IO) { store.generateMonth(month); store.read() } }
+        catch(cancelled: CancellationException) { throw cancelled }
         catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Não foi possível abrir seus dados.") }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if(uri != null) scope.launch {
             try { withContext(Dispatchers.IO) { val content=store.exportBackup(); context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) } ?: error("Não foi possível abrir o arquivo.") }; snackbar.showSnackbar("Backup salvo. Guarde o arquivo em um local privado.") }
+            catch(cancelled: CancellationException) { throw cancelled }
             catch(e:Exception) { snackbar.showSnackbar(e.message ?: "Falha ao salvar backup.") }
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri != null) scope.launch {
             try { restoring = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { input ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                var total = 0
-                while(true) { val count=input.read(buffer); if(count<0)break; total+=count; require(total<=FinanceStore.MAX_BACKUP_BYTES){"Backup maior que 10 MB."}; output.write(buffer,0,count) }
-                val bytes = output.toByteArray()
-                require(bytes.size <= FinanceStore.MAX_BACKUP_BYTES) { "Backup maior que 10 MB. Selecione outro arquivo." }
-                bytes.toString(Charsets.UTF_8)
+                readBackupInput(input)
             } ?: error("Não foi possível abrir o arquivo.") } }
+            catch(cancelled: CancellationException) { throw cancelled }
             catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Falha ao ler backup.") }
         }
     }
@@ -208,14 +229,14 @@ class MainActivity : ComponentActivity() {
         if(allowed) { Reminders.configure(context,true); notificationsEnabled=true; message("Avisos diários ativados.") } else message("Notificações desativadas. Você pode ativá-las nas configurações do Android.")
     }
     val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
-    val navIcons = listOf(Icons.Outlined.SpaceDashboard, Icons.AutoMirrored.Outlined.ReceiptLong, Icons.Outlined.CalendarMonth, Icons.Outlined.Savings)
     BackHandler(page !in tabs) { page="Planejar" }
     Scaffold(
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Voltar para Planejar") } }, actions={
-            IconButton(onClick={page="Dados e privacidade"}) { Icon(Icons.Outlined.Settings,"Dados e privacidade") }
+        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(keylineVector("back"),"Voltar para Planejar") } }, actions={
+            KattoThemeToggle()
+            IconButton(onClick={page="Dados e privacidade"}) { Icon(keylineVector("settings"),"Dados e privacidade") }
         }) },
-        bottomBar={ NavigationBar { tabs.forEachIndexed { i,t -> NavigationBarItem(selected=page==t, onClick={page=t}, icon={Icon(navIcons[i], null)}, label={Text(t)}, colors=NavigationBarItemDefaults.colors(indicatorColor=MaterialTheme.colorScheme.primary,selectedIconColor=MaterialTheme.colorScheme.onPrimary,selectedTextColor=MaterialTheme.colorScheme.onSurface,unselectedIconColor=MaterialTheme.colorScheme.onSurface,unselectedTextColor=MaterialTheme.colorScheme.onSurface)) } } },
-        floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(Icons.Outlined.Add,"Novo lançamento") } },
+        bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else if(page=="Gráficos")"Resumo" else "Planejar") {page=it} },
+        floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(keylineVector("plus"),"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
         val s = snapshot
@@ -239,6 +260,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    CompositionLocalProvider(LocalFormOperation provides FormOperation(busy,formError)) {
     snapshot?.let { s ->
         when(dialog) {
             "dashboard" -> DashboardEditor(
@@ -249,16 +271,16 @@ class MainActivity : ComponentActivity() {
                 onClose={dialog=""}
             )
             "entry", "purchase" -> EntryForm(s,if(dialog=="purchase") selectedCard else null,{dialog=""}) {title,amount,kind,date,category,paid,card,count ->
-                mutate { if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) };dialog=""
+                saveForm{ if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) }
             }
-            "card" -> CardForm({dialog=""}) { name,limit,closing,due,color -> mutate {store.saveCard(Card(name=name,limit=limit,closingDay=closing,dueDay=due,color=color))};dialog="" }
+            "card" -> CardForm({dialog=""}) { name,limit,closing,due,color -> saveForm{store.saveCard(Card(name=name,limit=limit,closingDay=closing,dueDay=due,color=color))} }
             "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day ->
-                val subscription=dialog=="subscription"; mutate{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription));store.generateMonth(month)};dialog=""
+                val subscription=dialog=="subscription"; saveForm{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription), generateThrough = month)}
             }
-            "goal" -> GoalForm({dialog=""}) {name,target->mutate{store.saveGoal(Goal(name=name,target=target,saved=0))};dialog=""}
-            "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> mutate{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)};dialog="" } }
-            "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> mutate{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))};dialog=""}
-            "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->mutate{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))};dialog=""}
+            "goal" -> GoalForm({dialog=""}) {name,target->saveForm{store.saveGoal(Goal(name=name,target=target,saved=0))}}
+            "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> saveForm{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)} } }
+            "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> saveForm{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))}}
+            "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->saveForm{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))}}
             "bank-detail" -> selectedEntry?.let { entry ->
                 BankEntryDetail(entry,ledgerSnapshot ?: s,s,bankLinks.values.toSet(),{dialog=""}) { category,similar,manualId ->
                     scope.launch {
@@ -269,20 +291,33 @@ class MainActivity : ComponentActivity() {
                                 bankStore.classify(key,category,similar,manualId)
                             }
                             dialog="";message("Classificação salva.")
-                        } catch(e: Exception) { message(e.message ?: "Não foi possível classificar.") }
+                        } catch(cancelled: CancellationException) { throw cancelled }
+                        catch(e: Exception) { message(e.message ?: "Não foi possível classificar.") }
                     }
                 }
             }
-            "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={mutate{store.saveEntry(entry.copy(paid=!entry.paid))};dialog=""},onDelete={mutate{store.deleteEntry(entry.id)};dialog=""},onUpdate={updated->mutate{store.saveEntry(updated)};dialog=""}) }
+            "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={saveForm{store.saveEntry(entry.copy(paid=!entry.paid))}},onDelete={saveForm{store.deleteEntry(entry.id)}},onUpdate={updated->saveForm{store.saveEntry(updated)}}) }
         }
     }
-    restoring?.let { backup -> AlertDialog(onDismissRequest={restoring=null},title={Text("Restaurar este backup?")},text={Text("Os dados atuais serão substituídos pelos dados do arquivo. Salve um backup atual antes de continuar. O arquivo será validado antes da alteração.")},confirmButton={TextButton(onClick={mutate{store.importBackup(backup)};restoring=null}){Text("Substituir dados")}},dismissButton={TextButton(onClick={restoring=null}){Text("Cancelar")}}) }
+    }
+    restoring?.let { backup -> AlertDialog(
+        onDismissRequest={if(!busy)restoring=null},title={Text("Restaurar este backup?")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
+            Text("Os dados atuais serão substituídos pelos dados do arquivo. Salve um backup atual antes de continuar. O arquivo será validado antes da alteração.")
+            restoreError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }},
+        confirmButton={TextButton(enabled=!busy,onClick={
+            mutate(afterSuccess={restoring=null;restoreError=null},onFailure={restoreError=it}){store.importBackup(backup)}
+        }){Text("Substituir dados")}},dismissButton={TextButton(enabled=!busy,onClick={restoring=null}){Text("Cancelar")}}
+    ) }
+
 }
 
 @Composable fun MonthSelector(month: YearMonth,prev:()->Unit,next:()->Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal=Space.md),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        IconButton(onClick=prev) {Icon(Icons.Outlined.ChevronLeft,"Mês anterior")}
+        IconButton(onClick=prev) {Icon(keylineVector("left"),"Mês anterior")}
         Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.titleMedium)
-        IconButton(onClick=next) {Icon(Icons.Outlined.ChevronRight,"Próximo mês")}
+        IconButton(onClick=next) {Icon(keylineVector("right"),"Próximo mês")}
     }
 }

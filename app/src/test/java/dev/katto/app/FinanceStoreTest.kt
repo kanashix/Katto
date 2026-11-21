@@ -70,6 +70,49 @@ class FinanceStoreTest {
         expectInvalid { store.importBackup(json.toString()) }
         assertEquals(expected, store.read())
     }
+    @Test fun rejectsExcessiveBackupDepthBeforeReplacingRecords() {
+        store.saveEntry(expense())
+        val expected = store.read()
+        val backup = store.exportBackup().trimEnd().dropLast(1)
+        val nested = "[".repeat(32) + "0" + "]".repeat(32)
+        expectInvalid { store.importBackup("$backup,\"metadata\":$nested}") }
+        assertEquals(expected, store.read())
+    }
+    @Test fun acceptsBracketsAndEscapesInsideBackupStrings() {
+        store.saveEntry(expense().copy(title = "Mercado [caixa] {feira} \"local\" / #"))
+        val expected = store.read()
+        val backup = store.exportBackup()
+        expectInvalid { store.importBackup("$backup {}") }
+        assertEquals(expected, store.read())
+        store.importBackup(backup)
+        assertEquals(expected, store.read())
+    }
+    @Test fun twoStoreInstancesKeepGoalBalanceEqualToRecordedTransfers() {
+        store.saveGoal(Goal("reserve", "Reserva", 50_000))
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val ready = java.util.concurrent.CountDownLatch(2)
+        val start = java.util.concurrent.CountDownLatch(1)
+        try {
+            FinanceStore(context).use { second ->
+                val tasks = listOf(store, second).map { writer ->
+                    executor.submit {
+                        ready.countDown()
+                        check(start.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                        repeat(10) { writer.addGoalFunds("reserve", 100) }
+                    }
+                }
+                assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                start.countDown()
+                tasks.forEach { it.get(15, java.util.concurrent.TimeUnit.SECONDS) }
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+        val actual = store.read()
+        assertEquals(20, actual.entries.size)
+        assertEquals(2000L, actual.goals.single().saved)
+        assertEquals(-2000L, Finance.balance(actual.entries))
+    }
     @Test fun rejectsFractionalCentsWithoutChangingData() {
         store.saveEntry(expense())
         val expected = store.read()
@@ -107,6 +150,13 @@ class FinanceStoreTest {
         assertTrue(store.read().entries.isEmpty())
         store.generateMonth(month.plusMonths(1))
         assertEquals(1, store.read().entries.size)
+    }
+    @Test fun rollsBackNewRecurrenceIfItsOccurrencesCannotBeGenerated() {
+        val earlierMonth = YearMonth.now().minusYears(20)
+        val rule = Recurring("old-rule", "Aluguel", 2190, "expense", "home", 1, startMonth = earlierMonth.toString())
+        val before = store.read()
+        expectInvalid { store.saveRecurring(rule, generateThrough = YearMonth.now()) }
+        assertEquals(before, store.read())
     }
     @Test fun goalDepositAndWithdrawalKeepCashAndPositionConsistent() {
         store.saveGoal(Goal("reserve", "Reserva", 50_000))
