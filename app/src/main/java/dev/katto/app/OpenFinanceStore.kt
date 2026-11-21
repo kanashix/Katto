@@ -5,17 +5,36 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.security.MessageDigest
+import java.util.Locale
 
 /** Separate private bank cache; snapshots are committed only after every page. */
-class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext,"katto-open-finance.db",null,1) {
+class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext,"katto-open-finance.db",null,2) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
+    companion object {
+        private val revisions = MutableStateFlow(0L)
+        val changes = revisions.asStateFlow()
+        private fun changed() { revisions.update { it + 1 } }
+    }
+    private fun createClassifications(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE classifications (account_id TEXT NOT NULL, transaction_id TEXT NOT NULL, category_id TEXT NOT NULL, manual_id TEXT, PRIMARY KEY(account_id,transaction_id))")
+        db.execSQL("CREATE UNIQUE INDEX one_manual_link ON classifications(manual_id) WHERE manual_id IS NOT NULL")
+        db.execSQL("CREATE TABLE category_rules (id TEXT PRIMARY KEY NOT NULL, category_id TEXT NOT NULL)")
+    }
     override fun onCreate(db: SQLiteDatabase) {
+        createClassifications(db)
         db.execSQL("CREATE TABLE connections (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE accounts (id TEXT PRIMARY KEY NOT NULL, connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE transactions (id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, body TEXT NOT NULL, PRIMARY KEY(account_id,id))")
         db.execSQL("CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { error("Migração bancária não disponível.") }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        require(oldVersion == 1 && newVersion == 2)
+        createClassifications(db)
+    }
     @Synchronized fun read(): BankSnapshot {
         val db = readableDatabase
         db.beginTransaction()
@@ -34,12 +53,92 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             snapshot.connections.forEach { item -> db.insertOrThrow("connections",null,ContentValues().apply { put("id",item.id);put("body",BankJson.connectionJson(item).toString()) }) }
             snapshot.accounts.forEach { item -> db.insertOrThrow("accounts",null,ContentValues().apply { put("id",item.id);put("connection_id",item.connectionId);put("body",BankJson.accountJson(item).toString()) }) }
             snapshot.transactions.forEach { item -> db.insertOrThrow("transactions",null,ContentValues().apply { put("id",item.id);put("account_id",item.accountId);put("body",BankJson.transactionJson(item).toString()) }) }
+            db.execSQL("DELETE FROM classifications WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=classifications.account_id AND t.id=classifications.transaction_id)")
             snapshot.syncedAt?.let { value -> db.insertOrThrow("metadata",null,ContentValues().apply { put("id","syncedAt");put("value",value) }) }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        changed()
     }
     @Synchronized fun removeConnection(id: String) {
-        writableDatabase.delete("connections","id = ?",arrayOf(id))
+        val db=writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM classifications WHERE account_id IN (SELECT id FROM accounts WHERE connection_id=?)",arrayOf(id))
+            db.delete("connections","id = ?",arrayOf(id))
+            if(db.rawQuery("SELECT 1 FROM accounts LIMIT 1",null).use { !it.moveToFirst() }) db.delete("category_rules",null,null)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
     }
-    @Synchronized fun clear() = replace(BankSnapshot())
+    @Synchronized fun clear() {
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("classifications",null,null)
+            writableDatabase.delete("category_rules",null,null)
+            replace(BankSnapshot())
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+        changed()
+    }
+    private fun ruleKey(transaction: BankTransaction, account: BankAccount): String {
+        val description = transaction.description.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        val text = "${account.type}|${transaction.direction}|$description"
+        val digest=MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        val hex="0123456789abcdef"
+        return buildString(64) { digest.forEach { byte -> val value=byte.toInt() and 255;append(hex[value ushr 4]);append(hex[value and 15]) } }
+    }
+    @Synchronized fun classifications(snapshot: BankSnapshot): Map<BankTransactionKey,String> {
+        val rules = readableDatabase.rawQuery("SELECT id,category_id FROM category_rules",null).use { c -> buildMap { while(c.moveToNext())put(c.getString(0),c.getString(1)) } }
+        val accounts = snapshot.accounts.associateBy { it.id }
+        val result = (if(rules.isEmpty()) emptyList() else snapshot.transactions.mapNotNull { t -> accounts[t.accountId]?.let { a -> rules[ruleKey(t,a)]?.let { BankTransactionKey(t.accountId,t.id) to it } } }).toMap().toMutableMap()
+        readableDatabase.rawQuery("SELECT account_id,transaction_id,category_id FROM classifications",null).use { c -> while(c.moveToNext())result[BankTransactionKey(c.getString(0),c.getString(1))]=c.getString(2) }
+        return result
+    }
+    @Synchronized fun manualLinks(): Map<BankTransactionKey,String> = readableDatabase.rawQuery("SELECT account_id,transaction_id,manual_id FROM classifications WHERE manual_id IS NOT NULL",null).use { c -> buildMap { while(c.moveToNext())put(BankTransactionKey(c.getString(0),c.getString(1)),c.getString(2)) } }
+    @Synchronized fun ledgerState(): Triple<BankSnapshot,Map<BankTransactionKey,String>,Map<BankTransactionKey,String>> {
+        val db=readableDatabase
+        db.beginTransaction()
+        try {
+            val snapshot=read()
+            return Triple(snapshot,classifications(snapshot),manualLinks()).also { db.setTransactionSuccessful() }
+        } finally { db.endTransaction() }
+    }
+    @Synchronized fun pruneInvalidLinks(manual: Snapshot) {
+        val db=writableDatabase
+        var altered=false
+        db.beginTransaction()
+        try {
+            val links=manualLinks()
+            if(links.isNotEmpty()) {
+                val bank=read()
+                val entries=BankLedger.project(bank,manual.categories+BankLedger.categories,classifications(bank)).associateBy { BankLedger.transactionKey(it) }
+                val manuals=manual.entries.associateBy { it.id }
+                val invalid=links.filter { (key,id) -> val b=entries[key];val m=manuals[id]; b==null || m==null || !BankLedgerIntegration.canLink(b,m) }.keys
+                invalid.forEach { key -> db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=?",arrayOf(key.accountId,key.transactionId)) }
+                altered=invalid.isNotEmpty()
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        if(altered) changed()
+    }
+    @Synchronized fun classify(key: BankTransactionKey, categoryId: String, applyToSimilar: Boolean = false, manualId: String? = null) {
+        require(categoryId.isNotBlank() && categoryId.length <= 160)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val snapshot = read()
+            val item = snapshot.transactions.firstOrNull { it.accountId == key.accountId && it.id == key.transactionId } ?: error("Movimentação não está mais disponível. Atualize o extrato.")
+            val account = snapshot.accounts.first { it.id == item.accountId }
+            if(manualId!=null) {
+                require(manualId.isNotBlank() && manualId.length<=160)
+                val linked=db.rawQuery("SELECT account_id,transaction_id FROM classifications WHERE manual_id=?",arrayOf(manualId)).use { c -> if(c.moveToFirst()) BankTransactionKey(c.getString(0),c.getString(1)) else null }
+                require(linked==null || linked==key) { "Este registro manual já está vinculado a outro movimento." }
+            }
+            db.delete("classifications","account_id=? AND transaction_id=?",arrayOf(key.accountId,key.transactionId))
+            db.insertOrThrow("classifications",null,ContentValues().apply { put("account_id",key.accountId);put("transaction_id",key.transactionId);put("category_id",categoryId);put("manual_id",manualId) })
+            if(applyToSimilar) db.insertWithOnConflict("category_rules",null,ContentValues().apply { put("id",ruleKey(item,account));put("category_id",categoryId) },SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+    }
 }

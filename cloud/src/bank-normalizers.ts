@@ -21,6 +21,11 @@ export interface BankTransaction {
   /** Provider's civil date, not converted to the device's timezone. */
   occurredOn: string;
   updatedAt: string;
+  /** Optional Pluggy enrichment. Availability depends on the provider plan. */
+  categoryId?: string;
+  category?: string;
+  /** Institution operation code. A payment rail alone does not imply ownership. */
+  operationType?: string;
 }
 
 export interface TransactionsPage { results: BankTransaction[]; nextAfter: string | null }
@@ -30,6 +35,14 @@ const MAX_MINOR = 9_000_000_000_000n;
 const MAX_ACCOUNTS = 100;
 const MAX_TRANSACTIONS_PER_PAGE = 500;
 const MAX_CURSOR = 4_096;
+const OPERATION_TYPES = new Set([
+  'TED', 'DOC', 'PIX', 'TRANSFERENCIA_MESMA_INSTITUICAO', 'BOLETO',
+  'CONVENIO_ARRECADACAO', 'PACOTE_TARIFA_SERVICOS', 'TARIFA_SERVICOS_AVULSOS',
+  'FOLHA_PAGAMENTO', 'DEPOSITO', 'SAQUE', 'CARTAO', 'ENCARGOS_JUROS_CHEQUE_ESPECIAL',
+  'RENDIMENTO_APLIC_FINANCEIRA', 'PORTABILIDADE_SALARIO', 'RESGATE_APLIC_FINANCEIRA',
+  'OPERACAO_CREDITO', 'PAGAMENTO', 'PAGAMENTO_FATURA', 'TARIFA',
+  'OPERACOES_CREDITO_CONTRATADAS_CARTAO', 'ESTORNO', 'CASHBACK', 'OUTROS',
+]);
 
 function invalid(): never { throw new Error('Invalid normalized bank response.'); }
 function record(value: unknown): Record<string, unknown> {
@@ -140,6 +153,14 @@ export function normalizeTransactionsPage(value: unknown, accountId: string, fal
     const transaction = record(value);
     if (id(transaction.accountId) !== accountId) return invalid();
     timestamp(transaction.date);
+    const categoryId = typeof transaction.categoryId === 'string'
+      && [8, 9].includes(transaction.categoryId.length)
+      && !/[^0-9]/.test(transaction.categoryId) ? transaction.categoryId : undefined;
+    const label = typeof transaction.category === 'string' && transaction.category.length <= 120
+      ? transaction.category.trim() : '';
+    const category = /^\p{L}[\p{L}\p{M}0-9 &'’.,/()–-]*$/u.test(label) ? label : undefined;
+    const operationType = typeof transaction.operationType === 'string' && OPERATION_TYPES.has(transaction.operationType)
+      ? transaction.operationType : undefined;
     return {
       id: id(transaction.id), accountId, description: text(transaction.description, 1_024),
       amountMinor: Math.abs(amountMinor(transaction.amount)),
@@ -148,6 +169,9 @@ export function normalizeTransactionsPage(value: unknown, accountId: string, fal
       currency: currency(transaction.currencyCode ?? fallbackCurrency),
       occurredOn: civilDate((transaction.date as string).slice(0, 10)),
       updatedAt: timestamp(transaction.updatedAt),
+      ...(categoryId ? { categoryId } : {}),
+      ...(category ? { category } : {}),
+      ...(operationType ? { operationType } : {}),
     };
   });
   if (new Set(results.map(transaction => transaction.id)).size !== results.length) return invalid();

@@ -35,7 +35,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 
-private fun bankMoney(value: Long, currency: String): String = runCatching {
+fun bankMoney(value: Long, currency: String): String = runCatching {
     NumberFormat.getCurrencyInstance(br).apply { this.currency = Currency.getInstance(currency); minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(BigDecimal.valueOf(value,2))
 }.getOrElse { "$currency ${BigDecimal.valueOf(value,2).toPlainString()}" }
 private fun lastBankSync(value: String): String = runCatching {
@@ -60,6 +60,7 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val plugin = remember(context) { PluggyPlugin(context) }
     val scope = rememberCoroutineScope()
+    var autoSync by remember { mutableStateOf(BankSync.enabled(context)) }
     var authorized by remember { mutableStateOf(plugin.configured) }
     var snapshot by remember { mutableStateOf(BankSnapshot()) }
     var connections by remember { mutableStateOf<List<BankConnection>>(emptyList()) }
@@ -152,8 +153,17 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
     }
     BackHandler(accountId != null) { accountId = null }
     val selected = snapshot.accounts.firstOrNull { it.id == accountId }
+    LaunchedEffect(authorized,autoSync) { if(authorized && autoSync) BankSync.schedule(context) }
     val padding = PaddingValues(start=Space.lg,end=Space.lg,top=Space.md,bottom=Space.lg)
     LazyColumn(contentPadding=padding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
+        item {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.md)) {
+                Text("Atualizar extrato automaticamente",modifier=Modifier.weight(1f))
+                Switch(checked=autoSync,onCheckedChange={ autoSync=it;BankSync.configure(context,it) })
+            }
+            Text("Atualiza ao abrir o app e tenta a cada hora em segundo plano, com internet e bateria. O Android pode adiar; a disponibilidade dos dados depende da instituição e do plano Pluggy.",style=MaterialTheme.typography.bodySmall)
+            Text("Os movimentos aparecem no Extrato. Toque neles para revisar a categoria ou vincular um registro manual já existente.",style=MaterialTheme.typography.bodySmall)
+        }
         item {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.md)) {
                 Icon(Icons.Outlined.AccountBalance,null)
@@ -243,6 +253,6 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
         }
     }
     disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice="Instituição desconectada." }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
-    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice="Cópia bancária removida deste aparelho." }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
+    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice="Cópia bancária removida deste aparelho." }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
     if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre com seu e-mail. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice="Autorização do aparelho removida." }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
 }

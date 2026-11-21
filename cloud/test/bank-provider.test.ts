@@ -122,6 +122,50 @@ test('currency falls back only to the explicitly supplied account currency', asy
   assert.equal(page.results[0].status, 'PENDING');
 });
 
+test('transactions preserve optional category and operation codes without forwarding payment participants', async () => {
+  const row = transaction({
+    categoryId: '05080000',
+    category: 'Transfer - TED',
+    operationType: 'TED',
+    paymentData: { payer: { documentNumber: 'synthetic-id' }, referenceNumber: 'synthetic-reference' },
+  });
+  const page = await fakeProvider({ results: [row], next: null }).reader.fetchTransactionsPage(ACCOUNT);
+  const [result] = page.results;
+  assert.equal(result.categoryId, '05080000');
+  assert.equal(result.category, 'Transfer - TED');
+  assert.equal(result.operationType, 'TED');
+  assert.equal(result.direction, 'DEBIT');
+  assert(!JSON.stringify(result).includes('synthetic-'));
+
+  const paymentPage = await fakeProvider({
+    results: [transaction({ category: null, categoryId: null, operationType: 'PAGAMENTO_FATURA', type: 'CREDIT' })],
+    next: null,
+  }).reader.fetchTransactionsPage(ACCOUNT);
+  assert.equal(paymentPage.results[0].operationType, 'PAGAMENTO_FATURA');
+  assert.equal(paymentPage.results[0].category, undefined);
+  assert.equal(paymentPage.results[0].categoryId, undefined);
+
+  const insurancePage = await fakeProvider({
+    results: [transaction({ categoryId: '200100000', category: 'Life insurance' })],
+    next: null,
+  }).reader.fetchTransactionsPage(ACCOUNT);
+  assert.equal(insurancePage.results[0].categoryId, '200100000');
+});
+
+test('malformed category metadata and new operation codes do not discard a valid transaction', async () => {
+  const source = transaction({
+    category: 'Mercado\nDados alheios',
+    categoryId: '05080000\n',
+    operationType: 'FUTURE_OPERATION',
+  });
+  const { results } = await fakeProvider({ results: [source], next: null }).reader.fetchTransactionsPage(ACCOUNT);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].amountMinor, 29);
+  assert(!Object.hasOwn(results[0], 'category'));
+  assert(!Object.hasOwn(results[0], 'categoryId'));
+  assert(!Object.hasOwn(results[0], 'operationType'));
+});
+
 test('input account IDs and opaque cursors cannot create another path or inject a query', async () => {
   const { reader, calls } = fakeProvider({ results: [], next: null });
   for (const id of ['../auth', ACCOUNT + '?other=1', 'https://untrusted.invalid', ACCOUNT + '\n']) {

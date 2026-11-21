@@ -1,0 +1,51 @@
+package dev.katto.app
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+
+@Composable
+fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManualIds: Set<String>, onClose: () -> Unit,
+    onSave: (String,Boolean,String?) -> Unit) {
+    var category by remember(entry.id) { mutableStateOf(entry.category) }
+    var similar by remember(entry.id) { mutableStateOf(false) }
+    var linking by remember(entry.id) { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val candidates = manual.entries.filter { BankLedgerIntegration.canLink(entry,it) && it.id !in usedManualIds }
+    AlertDialog(onDismissRequest=onClose,title={Text(if(linking) "Vincular registro manual" else "Categoria do movimento")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
+            Text("${entry.title}\n${bankMoney(entry.amount,entry.bankCurrency)} · ${entry.date}")
+            Text("Open Finance · ${if(entry.paid) "Confirmado pelo banco" else "Pendente no banco"}",style=MaterialTheme.typography.bodySmall)
+            if(entry.bankManualEntryId.isNotEmpty()) {
+                Text("Vinculado ao registro manual. Este movimento não é somado novamente nos gráficos; a categoria segue o registro manual.")
+                TextButton(onClick={onSave(entry.category,false,null)}) { Text("Desvincular registro manual") }
+            } else if(linking) {
+                Text("Escolha o registro que já representa esta movimentação. Ele será mantido e a cópia bancária não será somada novamente nos gráficos.")
+                LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
+                    items(candidates,key={it.id}) { candidate -> TextButton(onClick={onSave(candidate.category,false,candidate.id)}) { Text("${candidate.title} · ${candidate.date} · ${money(candidate.amount)}") } }
+                }
+            } else {
+                if(entry.bankNeedsReview) Text("A categoria precisa de revisão. Escolha a classificação correta abaixo.")
+                OutlinedTextField(query,{query=it},label={Text("Buscar categoria")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
+                    items(BankLedger.categoryChoices(entry,snapshot.categories).filter { it.name.contains(query,true) },key={it.id}) { choice ->
+                        Row(Modifier.fillMaxWidth().clickable { category=choice.id }.padding(vertical=Space.xs)) {
+                            RadioButton(selected=category==choice.id,onClick={category=choice.id})
+                            Text(choice.name,modifier=Modifier.padding(top=Space.md))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clickable { similar=!similar }) {
+                    Checkbox(checked=similar,onCheckedChange={similar=it})
+                    Text("Usar em movimentos com a mesma descrição e direção",modifier=Modifier.weight(1f).padding(top=Space.sm))
+                }
+                if(candidates.isNotEmpty()) TextButton(onClick={linking=true}) { Text("Já registrei este movimento manualmente") }
+                Text("O valor e a data são fornecidos pelo banco. Alterar a categoria não modifica sua conta bancária.",style=MaterialTheme.typography.bodySmall)
+            }
+        }
+    },confirmButton={if(!linking && entry.bankManualEntryId.isEmpty())TextButton(onClick={onSave(category,similar,null)}){Text("Salvar categoria")}},dismissButton={TextButton(onClick={if(linking)linking=false else onClose()}){Text(if(linking)"Voltar" else "Cancelar")}})
+}

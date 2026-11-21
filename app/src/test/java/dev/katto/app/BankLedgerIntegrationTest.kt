@@ -1,0 +1,90 @@
+package dev.katto.app
+
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
+class BankLedgerIntegrationTest {
+    private val connection=BankConnection("11111111-1111-4111-8111-111111111111","Banco","UPDATED","SUCCESS",null,null)
+    private val account=BankAccount("22222222-2222-4222-8222-222222222222",connection.id,"Conta","BANK",null,"BRL",50000)
+    private fun tx(id: String="33333333-3333-4333-8333-333333333333", amount: Long=1000, description: String="Mercado")=BankTransaction(id,account.id,description,amount,"DEBIT","POSTED","BRL","2026-11-20",Instant.now().toString(),category="Groceries")
+    private fun snapshot(vararg transactions: BankTransaction)=BankSnapshot(listOf(connection),listOf(account),transactions.toList(),Instant.now().toString())
+    private fun store()=OpenFinanceStore(RuntimeEnvironment.getApplication()).also { it.clear() }
+    @Test fun `categories and rules persist across snapshots but clear on logout`() {
+        store().use { store ->
+            val first=tx();store.replace(snapshot(first))
+            store.classify(BankTransactionKey(account.id,first.id),"food",true)
+            val second=tx("44444444-4444-4444-8444-444444444444",2000," mercado ")
+            store.replace(snapshot(first.copy(amountMinor=1500),second))
+            val choices=store.classifications(store.read())
+            assertEquals("food",choices[BankTransactionKey(account.id,first.id)])
+            assertEquals("food",choices[BankTransactionKey(account.id,second.id)])
+            store.clear();store.replace(snapshot(second));assertTrue(store.classifications(store.read()).isEmpty())
+        }
+    }
+    @Test fun `reconciliation is one to one visible and removable`() {
+        store().use { store ->
+            val one=tx();val two=tx("44444444-4444-4444-8444-444444444444",2000)
+            val bank=snapshot(one,two);store.replace(bank)
+            store.classify(BankTransactionKey(account.id,one.id),"food",manualId="manual")
+            assertThrows(IllegalArgumentException::class.java) { store.classify(BankTransactionKey(account.id,two.id),"food",manualId="manual") }
+            val manual=Entry(id="manual",title="Mercado",amount=1000,kind="expense",date="2026-11-20",category="food",paid=true)
+            val view=BankLedgerIntegration.combine(Snapshot(entries=listOf(manual),categories=FinanceStore.defaultCategories()),bank,store.classifications(bank),store.manualLinks())
+            assertEquals(3,view.entries.size)
+            assertEquals(1,view.entries.count { it.bankManualEntryId=="manual" })
+            assertEquals(3000L,Finance.spendingByCategory(view.entries,java.time.YearMonth.of(2026,11)).values.sum())
+            assertEquals(-1000L,Finance.balance(view.entries,java.time.LocalDate.of(2026,11,21)))
+            assertEquals(50000L,view.bankBalance)
+            store.pruneInvalidLinks(Snapshot(entries=listOf(manual.copy(amount=2000)),categories=FinanceStore.defaultCategories()))
+            assertTrue(store.manualLinks().isEmpty())
+            assertTrue(BankLedgerIntegration.canLink(BankLedger.project(bank,FinanceStore.defaultCategories()).first { it.amount==2000L },manual.copy(amount=2000)))
+            store.classify(BankTransactionKey(account.id,two.id),"food",manualId="manual")
+            store.classify(BankTransactionKey(account.id,two.id),"food")
+            assertTrue(store.manualLinks().isEmpty())
+        }
+    }
+    @Test fun `disconnect removes classifications and rules for last account`() {
+        store().use { store ->
+            val movement=tx();store.replace(snapshot(movement));store.classify(BankTransactionKey(account.id,movement.id),"food",true,"manual")
+            store.removeConnection(connection.id)
+            assertTrue(store.manualLinks().isEmpty());assertTrue(store.read().transactions.isEmpty())
+            store.replace(snapshot(movement));assertTrue(store.classifications(store.read()).isEmpty())
+        }
+    }
+    @Test fun `pending and foreign currency never alter reais or cash metrics`() {
+        val bank=snapshot(tx().copy(status="PENDING"),tx("44444444-4444-4444-8444-444444444444").copy(currency="USD"))
+        val view=BankLedgerIntegration.combine(Snapshot(categories=FinanceStore.defaultCategories()),bank,emptyMap(),emptyMap())
+        assertEquals(2,view.entries.size)
+        assertTrue(Finance.spendingByCategory(view.entries,java.time.YearMonth.of(2026,11)).isEmpty())
+        assertEquals(0L,Finance.balance(view.entries))
+        assertEquals(0L,Finance.projected(view.entries))
+    }
+    @Test fun `cache version one migrates without deleting bank records`() {
+        val context: android.content.Context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("katto-open-finance.db")
+        context.openOrCreateDatabase("katto-open-finance.db",android.content.Context.MODE_PRIVATE,null).use { db ->
+            db.execSQL("CREATE TABLE connections(id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE accounts(id TEXT PRIMARY KEY NOT NULL,connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,body TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE transactions(id TEXT NOT NULL,account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,body TEXT NOT NULL,PRIMARY KEY(account_id,id))")
+            db.execSQL("CREATE TABLE metadata(id TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)")
+            db.execSQL("INSERT INTO connections VALUES(?,?)",arrayOf(connection.id,BankJson.connectionJson(connection).toString()))
+            db.execSQL("INSERT INTO accounts VALUES(?,?,?)",arrayOf(account.id,connection.id,BankJson.accountJson(account).toString()))
+            val movement=tx()
+            db.execSQL("INSERT INTO transactions VALUES(?,?,?)",arrayOf(movement.id,account.id,BankJson.transactionJson(movement).toString()))
+            db.version=1
+        }
+        OpenFinanceStore(context).use { store ->
+            assertEquals(1,store.read().transactions.size)
+            assertEquals(2,store.readableDatabase.version)
+            store.classify(BankTransactionKey(account.id,tx().id),"food")
+            assertEquals("food",store.classifications(store.read())[BankTransactionKey(account.id,tx().id)])
+        }
+    }
+
+}

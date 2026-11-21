@@ -22,6 +22,12 @@ data class Entry(
     val transferIn: Boolean = false,
     val invoiceMonth: String = "",
     val settledOn: String = "",
+    val bankAccountId: String = "",
+    val bankCurrency: String = "BRL",
+    val bankStatus: String = "",
+    val bankNeedsReview: Boolean = false,
+    val bankManualEntryId: String = "",
+    val bankCategoryDirection: BankCategoryDirection? = null,
 )
 
 data class Category(
@@ -91,12 +97,15 @@ data class Snapshot(
     val cards: List<Card> = emptyList(), val recurring: List<Recurring> = emptyList(),
     val goals: List<Goal> = emptyList(), val investments: List<Investment> = emptyList(),
     val dashboard: DashboardLayout = DashboardLayout(),
+    val bankBalance: Long? = null,
+    val bankSyncedAt: String? = null,
 )
 
 /** Valores em centavos de BRL. Nenhuma função depende de saldo ou cotação remotos. */
 object Finance {
     const val MAX_AMOUNT = 9_000_000_000_000L
     fun validate(e: Entry) {
+        require(e.bankAccountId.isEmpty()) { "Movimentações bancárias são atualizadas pela sincronização." }
         text(e.id); text(e.title); text(e.category)
         require(e.amount in 1..MAX_AMOUNT) { "Informe um valor positivo em centavos." }
         require(e.kind in setOf("income", "expense", "transfer")) { "Tipo de lançamento inválido." }
@@ -148,7 +157,7 @@ object Finance {
 
     /** Caixa realizado até a data: cartão só afeta caixa no pagamento da fatura. */
     fun balance(entries: List<Entry>, asOf: LocalDate = LocalDate.now()): Long = entries
-        .filter { it.paid && !cashDate(it).isAfter(asOf) }
+        .filter { it.bankAccountId.isEmpty() && it.paid && !cashDate(it).isAfter(asOf) }
         .sumOf { when {
             it.kind == "income" -> it.amount
             it.kind == "expense" && it.cardId.isEmpty() -> -it.amount
@@ -158,7 +167,7 @@ object Finance {
 
     /** Caixa projetado até o horizonte, incluindo atrasados e faturas sem contar a compra duas vezes. */
     fun projected(entries: List<Entry>, through: LocalDate = YearMonth.now().atEndOfMonth()): Long {
-        val due = entries.filter { !LocalDate.parse(it.date).isAfter(through) }
+        val due = entries.filter { it.bankAccountId.isEmpty() && !LocalDate.parse(it.date).isAfter(through) }
         val pendingCash = due.filter { it.cardId.isEmpty() && (!it.paid || cashDate(it).isAfter(through)) }.sumOf {
             when (it.kind) { "income" -> it.amount; "expense" -> -it.amount; "transfer" -> if (it.transferIn) it.amount else -it.amount; else -> 0L }
         }
@@ -173,7 +182,7 @@ object Finance {
 
     /** Gastos por competência do lançamento/parcela; pagamentos de fatura são transferências. */
     fun spendingByCategory(entries: List<Entry>, month: YearMonth): Map<String, Long> = entries
-        .filter { it.kind == "expense" && YearMonth.from(LocalDate.parse(it.date)) == month }
+        .filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankStatus == "POSTED" && it.bankCurrency == "BRL" && it.bankManualEntryId.isEmpty()) && YearMonth.from(LocalDate.parse(it.date)) == month }
         .groupBy { it.category }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
         .toList().sortedByDescending { it.second }.toMap()
 

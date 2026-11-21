@@ -102,7 +102,7 @@ fun CardVisual(name: String, color: String, amount: Long?, detail: String, modif
 
 @Composable
 fun CumulativeSpending(s: Snapshot, month: YearMonth) {
-    val expenses = s.entries.filter { it.kind == "expense" && inMonth(it, month) }
+    val expenses = s.entries.filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankCurrency=="BRL" && it.bankStatus=="POSTED" && it.bankManualEntryId.isEmpty()) && inMonth(it, month) }
     val daily = (1..month.lengthOfMonth()).map { day -> expenses.filter { LocalDate.parse(it.date).dayOfMonth <= day }.sumOf { it.amount } }
     val total = daily.lastOrNull() ?: 0L
     val primary = KattoPalette.teal
@@ -144,9 +144,9 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
 
 @Composable
 fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
-    val rows = s.entries.filter { inMonth(it, month) }
+    val rows = s.entries.filter { inMonth(it, month) && (it.bankAccountId.isEmpty() || it.bankCurrency=="BRL" && it.bankStatus=="POSTED" && it.bankManualEntryId.isEmpty()) }
     val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount }, Finance.projected(s.entries, month.atEndOfMonth()))
-    val labels = listOf("Receitas", "Despesas", "Previsto")
+    val labels = listOf("Receitas", "Despesas", "Previsto manual")
     val colors = listOf(KattoPalette.teal, KattoPalette.firefly, KattoPalette.mercury)
     val contour = MaterialTheme.colorScheme.onSurface
     val max = values.maxOf { abs(it) }.coerceAtLeast(1L)

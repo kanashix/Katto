@@ -1,4 +1,4 @@
-# Open Finance — contrato 0.4.0
+# Open Finance — contrato 0.5.0
 
 Implementação Android Kotlin + serviço TypeScript Cloudflare Workers. O protótipo Next.js em `server/` é histórico e permanece fechado. A existência de código e testes simulados não comprova acesso a um banco real; consulte o relatório de validação antes de ativar.
 
@@ -55,7 +55,7 @@ O backend reconsulta o Item na Pluggy antes de confirmar vínculo. Webhooks são
 
 A API usa `/v2/transactions`, preserva moeda, direção DEBIT/CREDIT e valores inteiros em centavos. Não converte câmbio: uma compra em USD pode pertencer a cartão em BRL. Saldo pode ser negativo. Paginação externa é validada e convertida em cursor interno com expiração; não se aceita URL arbitrária do cliente.
 
-Contas e transações ficam em cache separado dos lançamentos manuais. A sincronização só troca a cópia após terminar as páginas e confirmar que o Item não mudou; atualização em andamento, mudança de versão ou falha mantém a cópia anterior. Não se soma saldo bancário a receitas importadas: isso duplicaria caixa. Não se classifica pagamento de cartão como novo consumo sem conciliação. Exclusões externas aparecem na substituição integral de um snapshot bem-sucedido. Cache e credenciais não entram no backup manual.
+Contas e transações ficam em cache separado dos lançamentos manuais e são projetadas no mesmo extrato. Identificadores conta+transação permitem refletir alterações e remoções sem repetir lançamentos. Categoria, categoryId e operationType opcionais são normalizados no servidor; classificação usa a taxonomia oficial e regras locais, com marcação de revisão quando faltam dados confiáveis. A sincronização só troca a cópia após terminar as páginas e confirmar que o Item não mudou; atualização em andamento, mudança de versão ou falha mantém a cópia anterior. Não se soma saldo bancário a receitas importadas: isso duplicaria caixa. Pagamento de cartão, transferência própria identificada, principal de investimentos/empréstimos e créditos de cartão são neutros no consumo. Estornos ficam separados da compra original até conciliação apropriada. Categorias de entradas e saídas são validadas por direção, e correções persistem em tabela local; regras opcionais usam descrição exata normalizada, direção e tipo de conta. Vínculos manuais explícitos são 1:1, reversíveis e deixam ambos os registros visíveis sem dobrar gráficos. Exclusões externas aparecem na substituição integral de um snapshot bem-sucedido. Cache, credenciais, regras e correções bancárias não entram no backup manual.
 
 O plano Meu Pluggy pode impor limites de conexões e atualização diária. O app consulta os dados disponíveis e não promete atualização forçada. Cobertura da instituição, MFA, consentimento e disponibilidade continuam sujeitos ao provedor.
 
@@ -66,3 +66,8 @@ D1 guarda hashes de sessões, propriedade e metadados mínimos; dados financeiro
 Aceite exige testes de isolamento, repetição, expiração, revogação, PKCE, paginação, concorrência e snapshot parcial; build/lint Android e Worker; e teste real de login, retorno ao aparelho e consentimento bancário pelo titular. Fluxos ainda não executados devem constar como pendentes, sem dados fictícios apresentados como reais.
 
 Fontes: [Pluggy Connect](https://docs.pluggy.ai/docs/pluggy-connect), [webhooks](https://docs.pluggy.ai/docs/webhooks), [Meu Pluggy pessoal](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use), [Firebase: verificar tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [planos Firebase](https://firebase.google.com/pricing), [limites Authentication](https://firebase.google.com/docs/auth/limits).
+
+
+## Atualização do extrato no Android
+
+Leitura ao retomar o app com intervalo mínimo de cinco minutos, botão Atualizar bancos e WorkManager horário sob rede/bateria. O usuário pode desligar a atualização automática. Um mutex serializa sync/desconexão; geração de identidade impede retorno antigo de repor cache removido ou de outro usuário. Views observam revisões do cache e projetam fora da UI thread. Saldo bancário reportado é exibido separado do caixa manual; transações bancárias não são somadas novamente a esse saldo. Despesas confirmadas BRL entram nos gráficos, exceto cópias reconciliadas; pendentes e outras moedas permanecem visíveis no extrato.

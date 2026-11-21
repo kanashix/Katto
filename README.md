@@ -7,7 +7,7 @@ Aplicativo Android de finanças pessoais em reais. Funciona com banco local e se
 | Módulo | Comportamento implementado |
 | --- | --- |
 | Resumo | Saldo realizado hoje, saldo projetado, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
-| Extrato | Cadastro, busca, filtros, edição e exclusão de receitas/despesas de caixa; confirmação de pagamento/recebimento. |
+| Extrato | Movimentos manuais e Open Finance em uma lista; filtros por origem e categoria a revisar, atualização bancária e correção de categoria com regras locais. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
 | Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
@@ -40,7 +40,11 @@ A implementação 0.4.0 usa o serviço TypeScript em [cloud/](cloud/README.md). 
 
 Depois de entrar, o app solicita uma sessão Connect e abre a experiência oficial Pluggy em HTTPS. Apenas o servidor emite o Connect Token, deriva a identidade do usuário e confirma a propriedade do Item na API da Pluggy. O widget usa instituições de produção, com sandbox desativado. Credenciais bancárias são tratadas pelo fluxo da instituição e da Pluggy.
 
-Contas e transações são consultadas pelo servidor e sincronizadas em um cache privado separado do banco manual. A troca do snapshot é atômica após todas as páginas e a confirmação de uma versão estável do Item. Valores e moedas são preservados; não existe conversão cambial inventada. Dados bancários não entram no saldo manual nem nos gráficos de consumo, evitando contar novamente transferências e pagamentos de cartão. O cache não entra no backup JSON; sair remove sessão e cache locais. Remover uma conexão é uma operação distinta, que também solicita exclusão no provedor.
+Contas e transações são consultadas pelo servidor e sincronizadas em um cache privado separado do banco manual. A troca do snapshot é atômica após todas as páginas e a confirmação de uma versão estável do Item. Valores e moedas são preservados; não existe conversão cambial inventada. Na versão 0.5.0, os movimentos bancários aparecem no extrato e despesas confirmadas em BRL participam dos gráficos. Saldo bancário e caixa manual permanecem separados. Transferências próprias identificadas, pagamentos de fatura, principal de investimentos/empréstimos e créditos de cartão não viram consumo ou salário automaticamente. Estornos ficam identificados no extrato; não há conciliação automática de estorno com a compra original. Toque num movimento para corrigir sua categoria e, opcionalmente, usar uma regra na mesma descrição e direção. Casos sem categoria confiável ficam em **A classificar**. Um registro manual equivalente pode ser vinculado explicitamente, um a um: ambos continuam visíveis, mas o bancário vinculado não é somado novamente aos gráficos. O vínculo pode ser desfeito. Não se deduplica só por valor/data.
+
+O app tenta atualizar ao abrir/retomar (intervalo mínimo de cinco minutos) e a cada hora em segundo plano, com internet e bateria suficiente. O Android pode adiar tarefas; a Pluggy pode disponibilizar os dados apenas diariamente conforme o plano. Há botão **Atualizar bancos** no extrato e opção para desativar a atualização automática em Open Finance.
+
+O cache e as correções/regras bancárias não entram no backup JSON; sair remove sessão e cache locais. Remover uma conexão é uma operação distinta, que também solicita exclusão no provedor.
 
 Configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_WEBHOOK_SECRET` apenas no servidor. Para o login, configure `AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` e `AUTH_ALLOWED_EMAIL_SHA256`. O último campo é o SHA-256 do e-mail permitido, normalizado em minúsculas; não registre o endereço em Git. A chave pública Firebase identifica o projeto no navegador; os segredos Pluggy nunca saem do servidor. Veja [contrato e configuração](docs/specs/openfinance.md).
 
@@ -89,6 +93,7 @@ Avisos dependem da permissão, canal de notificações, bateria e agendador do s
 - [Intenção e especificação de produto](docs/specs/product.md)
 - [Auditoria e propostas priorizadas](docs/audit.md)
 - [Contrato de Open Finance](docs/specs/openfinance.md)
+- [Validação do extrato 0.5.0](docs/validation-bank-ledger-v5.md)
 - [Validação integrada 0.4.0 e pendências](docs/validation-openfinance-v4.md)
 - [ADRs](docs/adr/)
 - [Padrões de implementação](docs/standards.md)

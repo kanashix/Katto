@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — extrato bancário categorizado — 2026-11-20
+
+- Entradas e saídas Open Finance aparecem automaticamente no extrato após sincronização, com origem, moeda, pendência e indicação de categoria a revisar.
+- Usa categoria/ID de categoria e tipo de operação fornecidos pela Pluggy; catálogo de 130 categorias verificado sem contratar enriquecimento pago. Ausência de metadados não bloqueia leitura.
+- Correção local de categoria persiste após nova sincronização; regra opcional por mesma descrição, direção e tipo de conta. Categorias incompatíveis com a direção são rejeitadas.
+- Vínculo explícito e reversível 1:1 com registro manual equivalente evita somar o mesmo gasto duas vezes nos gráficos. Sem conciliação silenciosa.
+- Atualização em primeiro plano e tentativa horária em segundo plano, com opção de desativar. Não há promessa de tempo real; cadência depende de Android, instituição e plano Pluggy.
+- Snapshot atualizado substitui valores/status/remoções com identificadores estáveis. Moedas estrangeiras e pendentes não entram nos totais BRL; caixa manual não soma histórico bancário novamente.
+- Migração local do cache preserva os dados existentes; credenciais, cache e regras continuam fora do backup manual.
+
+
 ## Correção do login web — 2026-11-20
 
 - Preserva a URL da tentativa PKCE para permitir atualizar a página de login enquanto a tentativa estiver válida.

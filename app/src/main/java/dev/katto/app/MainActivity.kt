@@ -102,8 +102,34 @@ class MainActivity : ComponentActivity() {
 @Composable fun KattoApp(financeReturn: Int = 0, loginStatus: FinanceLoginStatus? = null, onLoginStatusConsumed: (FinanceLoginStatus) -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { FinanceStore(context) }
+    val bankStore = remember { OpenFinanceStore(context) }
+    val bankPlugin = remember { PluggyPlugin(context) }
+    val bankRevision by OpenFinanceStore.changes.collectAsState()
+    var bankSnapshot by remember { mutableStateOf(BankSnapshot()) }
+    var bankOverrides by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
+    var bankLinks by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
+    var bankSyncing by remember { mutableStateOf(false) }
+    var bankNotice by remember { mutableStateOf<String?>(null) }
+    var bankResume by remember { mutableIntStateOf(0) }
+    var loadedBankRevision by remember { mutableLongStateOf(-1L) }
+    var ledgerRevision by remember { mutableLongStateOf(-1L) }
+    var ledgerSnapshot by remember { mutableStateOf<Snapshot?>(null) }
+    LaunchedEffect(bankRevision) {
+        try {
+            val loaded = withContext(Dispatchers.IO) { bankStore.pruneInvalidLinks(store.read());bankStore.ledgerState() }
+            bankSnapshot=loaded.first;bankOverrides=loaded.second;bankLinks=loaded.third;loadedBankRevision=bankRevision
+        } catch(cancelled: CancellationException) { throw cancelled }
+        catch(_: Exception) { bankNotice="Não foi possível abrir o extrato bancário. Tente atualizar novamente." }
+    }
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<Snapshot?>(null) }
+    LaunchedEffect(snapshot,bankSnapshot,bankOverrides,bankLinks,loadedBankRevision) {
+        snapshot?.let { manual ->
+            val revision=loadedBankRevision
+            ledgerSnapshot=withContext(Dispatchers.IO) { BankLedgerIntegration.combine(manual,bankSnapshot,bankOverrides,bankLinks) }
+            ledgerRevision=revision
+        }
+    }
     var page by rememberSaveable { mutableStateOf("Resumo") }
     var handledFinanceReturn by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(financeReturn) {
@@ -121,10 +147,30 @@ class MainActivity : ComponentActivity() {
     var busy by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
+    fun refreshBanks() {
+        if(bankSyncing) return
+        if(!bankPlugin.configured) { page="Open Finance";return }
+        bankSyncing=true;bankNotice=null
+        scope.launch {
+            try { val result=bankPlugin.sync(); bankNotice="Extrato bancário atualizado · ${result.imported} movimentos." }
+            catch(cancelled: CancellationException) { throw cancelled }
+            catch(e: Exception) { bankNotice=bankFailure(e) }
+            finally { bankSyncing=false }
+        }
+    }
+    LaunchedEffect(bankResume,loginStatus) {
+        if(bankPlugin.configured && BankSync.enabled(context)) {
+            BankSync.schedule(context)
+            val synced=withContext(Dispatchers.IO) { bankPlugin.cached().syncedAt }
+            val stale=synced==null || runCatching { java.time.Instant.parse(synced).isBefore(java.time.Instant.now().minusSeconds(300)) }.getOrDefault(true)
+            if(stale) refreshBanks()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { bankPlugin.close();bankStore.close() } }
     fun mutate(action: () -> Unit) {
         scope.launch {
             busy = true
-            try { snapshot = withContext(Dispatchers.IO) { action(); store.read() } }
+            try { snapshot = withContext(Dispatchers.IO) { action(); store.read().also { bankStore.pruneInvalidLinks(it) } } }
             catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Não foi possível salvar. Tente novamente.") }
             finally { busy=false }
         }
@@ -156,7 +202,7 @@ class MainActivity : ComponentActivity() {
     var notificationsEnabled by remember { mutableStateOf(Reminders.enabled(context)) }
     var notificationsAllowed by remember { mutableStateOf(context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) { val observer=LifecycleEventObserver {_,event->if(event==Lifecycle.Event.ON_RESUME) {notificationsAllowed=context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()} }; lifecycle.addObserver(observer); onDispose{lifecycle.removeObserver(observer)} }
+    DisposableEffect(lifecycle) { val observer=LifecycleEventObserver {_,event->if(event==Lifecycle.Event.ON_RESUME) {notificationsAllowed=context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled();bankResume++} }; lifecycle.addObserver(observer); onDispose{lifecycle.removeObserver(observer)} }
     val notification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         notificationsAllowed=allowed
         if(allowed) { Reminders.configure(context,true); notificationsEnabled=true; message("Avisos diários ativados.") } else message("Notificações desativadas. Você pode ativá-las nas configurações do Android.")
@@ -175,11 +221,12 @@ class MainActivity : ComponentActivity() {
         val s = snapshot
         if(s==null) Box(Modifier.padding(padding).fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
         else Column(Modifier.padding(padding).fillMaxSize()) {
+            val combined=ledgerSnapshot?.takeIf { ledgerRevision==bankRevision } ?: s
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(page in listOf("Resumo","Extrato","Agenda","Cartões")) MonthSelector(month, { month=month.minusMonths(1) }, { month=month.plusMonths(1) })
             when(page) {
-                "Resumo" -> Overview(s,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
-                "Extrato" -> Ledger(s,month) { selectedEntry=it; dialog="detail" }
+                "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
+                "Extrato" -> Ledger(combined,month,bankSyncing,bankNotice,::refreshBanks) { selectedEntry=it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner(s) { page=it }
                 "Cartões" -> CardsScreen(s,month,onAdd={dialog="card"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } })
@@ -212,6 +259,20 @@ class MainActivity : ComponentActivity() {
             "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> mutate{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)};dialog="" } }
             "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> mutate{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))};dialog=""}
             "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->mutate{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))};dialog=""}
+            "bank-detail" -> selectedEntry?.let { entry ->
+                BankEntryDetail(entry,ledgerSnapshot ?: s,s,bankLinks.values.toSet(),{dialog=""}) { category,similar,manualId ->
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val key=BankLedger.transactionKey(entry) ?: error("Movimentação inválida.")
+                                if(manualId!=null) require(store.read().entries.any { it.id==manualId && BankLedgerIntegration.canLink(entry,it) }) { "O registro manual mudou. Abra o movimento novamente." }
+                                bankStore.classify(key,category,similar,manualId)
+                            }
+                            dialog="";message("Classificação salva.")
+                        } catch(e: Exception) { message(e.message ?: "Não foi possível classificar.") }
+                    }
+                }
+            }
             "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={mutate{store.saveEntry(entry.copy(paid=!entry.paid))};dialog=""},onDelete={mutate{store.deleteEntry(entry.id)};dialog=""},onUpdate={updated->mutate{store.saveEntry(updated)};dialog=""}) }
         }
     }

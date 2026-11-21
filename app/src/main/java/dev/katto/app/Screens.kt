@@ -28,7 +28,7 @@ import java.time.format.DateTimeFormatter
 private val contentPadding = PaddingValues(start=Space.lg,end=Space.lg,top=Space.md,bottom=Space.huge+Space.xl+Space.sm)
 fun categoryName(s:Snapshot,id:String) = s.categories.firstOrNull{it.id==id}?.name ?: if(id=="card-payment") "Pagamento de fatura" else "Movimentação de patrimônio"
 fun inMonth(e:Entry,m:YearMonth) = YearMonth.from(LocalDate.parse(e.date))==m
-fun pending(e:Entry,s:Snapshot):Boolean = when { e.kind=="transfer"->false; e.cardId.isNotEmpty()->Finance.billDue(s.entries,e.cardId,YearMonth.from(LocalDate.parse(e.date)))>0; else->!e.paid }
+fun pending(e:Entry,s:Snapshot):Boolean = when { e.bankAccountId.isNotEmpty()->e.bankStatus=="PENDING";e.kind=="transfer"->false; e.cardId.isNotEmpty()->Finance.billDue(s.entries,e.cardId,YearMonth.from(LocalDate.parse(e.date)))>0; else->!e.paid }
 
 @Composable fun Heading(text:String,action:String?=null,onAction:()->Unit={}) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -69,7 +69,7 @@ fun Overview(
             Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Saldo realizado hoje", style = MaterialTheme.typography.bodyMedium)
+                        Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
                         Icon(Icons.Outlined.AccountBalanceWallet, null)
                     }
                     Text(money(balance), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
@@ -96,7 +96,7 @@ fun Overview(
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
                             KattoPanel {
-                                AccountSummaryRow("Caixa realizado", money(balance), Icons.Outlined.AccountBalanceWallet) { navigate("Extrato") }
+                                AccountSummaryRow("Caixa manual", money(balance), Icons.Outlined.AccountBalanceWallet) { navigate("Extrato") }
                                 HorizontalDivider()
                                 AccountSummaryRow("Faturas em aberto", money(s.cards.sumOf { Finance.cardOutstanding(s.entries, it.id) }), Icons.Outlined.CreditCard) { navigate("Cartões") }
                                 HorizontalDivider()
@@ -104,7 +104,8 @@ fun Overview(
                                 HorizontalDivider()
                                 AccountSummaryRow("Investimentos", money(s.investments.sumOf { it.current }), Icons.AutoMirrored.Outlined.TrendingUp) { navigate("Investimentos") }
                             }
-                            Text("Atualização manual. Nenhuma conta bancária está conectada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            s.bankBalance?.let { value -> AccountSummaryRow("Saldos bancários · BRL",money(value),Icons.Outlined.AccountBalance) { navigate("Open Finance") } }
+                            Text(if(s.bankSyncedAt!=null) "Os saldos bancários são exibidos separadamente do caixa manual para evitar duplicação. Consulte a data da sincronização no extrato." else "Conecte uma instituição em Open Finance para atualizar o extrato automaticamente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     "upcoming" -> Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -185,7 +186,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
                 }
             }
         }
-        Text("Despesas previstas e realizadas. O pagamento da fatura não repete o gasto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Despesas manuais e bancárias confirmadas em BRL. Transferências e faturas não repetem o gasto; estornos ficam separados no extrato.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -194,16 +195,21 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     val card=s.cards.firstOrNull{it.id==e.cardId}
     ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
         val date=LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))
-        Text("$date · ${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(pending(e,s)) "Fatura pendente" else "Fatura paga"}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}")
-    },leadingContent={Icon(when{e.kind=="transfer"->Icons.Outlined.SwapHoriz;isIncome->Icons.Outlined.ArrowDownward;else->Icons.Outlined.ArrowUpward},null,tint=if(isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)},trailingContent={Text((if(isIncome) "+" else "−")+money(e.amount),style=MaterialTheme.typography.labelLarge)})
+        Text("$date · ${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(pending(e,s)) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}")
+    },leadingContent={Icon(when{e.kind=="transfer"->Icons.Outlined.SwapHoriz;isIncome->Icons.Outlined.ArrowDownward;else->Icons.Outlined.ArrowUpward},null,tint=if(isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)},trailingContent={Text((if(isIncome) "+" else "−")+(if(e.bankAccountId.isNotEmpty())bankMoney(e.amount,e.bankCurrency) else money(e.amount)),style=MaterialTheme.typography.labelLarge)})
 }
-@Composable fun Ledger(s:Snapshot,m:YearMonth,onEntry:(Entry)->Unit) {
+@Composable fun Ledger(s:Snapshot,m:YearMonth,bankSyncing:Boolean=false,bankNotice:String?=null,onRefreshBanks:()->Unit={},onEntry:(Entry)->Unit) {
     var search by remember {mutableStateOf("")}
     var filter by remember {mutableStateOf("Todos")}
-    val rows=s.entries.filter{inMonth(it,m) && it.title.contains(search,true) && when(filter){"Receitas"->it.kind=="income";"Despesas"->it.kind=="expense";"Pendentes"->pending(it,s);else->true}}
+    val rows=s.entries.filter{inMonth(it,m) && it.title.contains(search,true) && when(filter){"Receitas"->it.kind=="income";"Despesas"->it.kind=="expense";"Pendentes"->pending(it,s);"Revisar categoria"->it.bankNeedsReview;"Bancários"->it.bankAccountId.isNotEmpty();"Manuais"->it.bankAccountId.isEmpty();else->true}}
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.sm)) {
+        item {
+            OutlinedButton(onClick=onRefreshBanks,enabled=!bankSyncing,modifier=Modifier.fillMaxWidth()) { Text(if(bankSyncing) "Atualizando bancos…" else "Atualizar bancos") }
+            bankNotice?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
+            s.bankSyncedAt?.let { Text("Cópia bancária: ${it.take(10)} · atualização sujeita ao banco e ao Android",style=MaterialTheme.typography.bodySmall) }
+        }
         item {OutlinedTextField(search,{search=it},label={Text("Buscar lançamento")},leadingIcon={Icon(Icons.Outlined.Search,null)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
-        item {Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(Space.sm)){listOf("Todos","Receitas","Despesas","Pendentes").forEach{choice->FilterChip(selected=filter==choice,onClick={filter=choice},label={Text(choice)})}}}
+        item {Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(Space.sm)){listOf("Todos","Receitas","Despesas","Pendentes","Revisar categoria","Bancários","Manuais").forEach{choice->FilterChip(selected=filter==choice,onClick={filter=choice},label={Text(choice)})}}}
         item {Text("${rows.size} lançamentos · toque para ver ou atualizar",style=MaterialTheme.typography.bodySmall)}
         if(rows.isEmpty()) item {EmptyState("Nenhum lançamento encontrado","Use o botão + para registrar uma receita ou despesa, ou ajuste os filtros.")}
         items(rows,key={it.id}){EntryRow(it,s){onEntry(it)};HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)}
