@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-14T02:46:22.772390Z",
+  "generatedAt": "2026-11-21T02:16:53.083798+00:00",
   "title": "Design System: Katto",
   "extensions": {
     "colorMeta": {
@@ -49,26 +49,46 @@
     },
     "shadows": [
       {
-        "name": "flat",
-        "value": "none",
-        "purpose": "Superfícies, dispositivo, diálogo e estado arrastado na composição final."
+        "name": "web-overlay",
+        "value": "0 24px 64px var(--color-alpha-11)",
+        "purpose": "Moldura web e diálogo; a cor é derivada de Rich Black."
+      },
+      {
+        "name": "web-drag",
+        "value": "0 16px 32px var(--color-alpha-10)",
+        "purpose": "Bloco sendo reordenado na prévia."
       }
     ],
     "motion": [
       {
-        "name": "button-background",
-        "value": "background 180ms cubic-bezier(.16,1,.3,1)",
-        "purpose": "Mudança de superfície dos botões."
+        "name": "control-feedback",
+        "value": "120ms cubic-bezier(.2,0,0,1)",
+        "purpose": "Cor, fundo e feedback dos controles web."
       },
       {
-        "name": "button-transform",
-        "value": "transform 180ms cubic-bezier(.16,1,.3,1)",
-        "purpose": "Pressão do botão até scale(.97)."
+        "name": "surface-enter",
+        "value": "220ms cubic-bezier(.2,0,0,1); translateY(8px)",
+        "purpose": "Entrada de tela/diálogo."
       },
       {
-        "name": "button-color",
-        "value": "color 180ms ease",
-        "purpose": "Mudança da cor do texto dos botões."
+        "name": "easeui-tabs",
+        "value": "200ms cubic-bezier(.23,1,.32,1)",
+        "purpose": "Indicador de filtros."
+      },
+      {
+        "name": "easeui-expandable",
+        "value": "spring; duration 220ms; bounce 0",
+        "purpose": "Navegação expansível."
+      },
+      {
+        "name": "theme-reveal",
+        "value": "400ms cubic-bezier(.23,1,.32,1)",
+        "purpose": "Revelação circular quando View Transitions é suportada."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none / 0ms",
+        "purpose": "Sem deslocamento/revelação com movimento reduzido."
       }
     ],
     "breakpoints": [
@@ -92,6 +112,20 @@
         "name": "large-layout-min",
         "value": "1180px"
       }
+    ],
+    "sources": {
+      "designDocument": "DESIGN.md",
+      "designSha256": "f2e53fc5d8d13502a352112addee4edfbeef4194e311d86a8f0e8c9760707f00",
+      "activeWebPreview": "preview/v7/index.html",
+      "webTokens": "preview/v7/tokens.json",
+      "webStyles": "preview/v7/styles.css",
+      "reactComponents": "preview/easeui/src/index.tsx",
+      "scope": "Component specimens below describe preview/v7. Root frontmatter colorMeta still describes the historical/native palette. DESIGN.md preserved byte for byte."
+    },
+    "scopeNotes": [
+      "DESIGN.md frontmatter remains the original/native palette. Its later revision sections define web v7 exceptions.",
+      "Current preview uses Rich Black/Platinum/Red/Black Olive, a separate analytical palette and local brand logos. Read preview/v7/tokens.json for those primitives.",
+      "Native and Figma designs are not synchronized by this refresh. Narrative is copied verbatim from DESIGN.md, including historical sections."
     ]
   },
   "components": [
@@ -99,67 +133,67 @@
       "name": "Botão principal",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Ação principal no tema claro.",
+      "description": "Preview web v7: Ação principal no tema atual.",
       "html": "<button class=\"ds-button ds-primary\">Salvar categoria</button>",
-      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:52px;padding:var(--space-3) var(--space-4);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 180ms cubic-bezier(.16,1,.3,1),transform 180ms cubic-bezier(.16,1,.3,1),color 180ms ease}.ds-button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.ds-button:active{transform:scale(.97)}.ds-button:disabled{color:var(--muted);background:transparent;cursor:default}.ds-primary,.ds-primary:hover{background:var(--teal);color:var(--barley)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2,8px);min-height:52px;padding:var(--space-3,16px) var(--space-4,24px);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),color 120ms ease}.ds-button:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{color:var(--color-muted,#3F3F3F);background:transparent;cursor:default}.ds-primary,.ds-primary:hover{background:var(--color-action,#F22F16);color:var(--color-on-action,#0A0A11)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Botão secundário",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Ação de apoio sobre superfície do tema.",
+      "description": "Preview web v7: Ação de apoio sobre superfície do tema.",
       "html": "<button class=\"ds-button ds-secondary\">Editar cartão</button>",
-      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:52px;padding:var(--space-3) var(--space-4);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 180ms cubic-bezier(.16,1,.3,1),transform 180ms cubic-bezier(.16,1,.3,1),color 180ms ease}.ds-button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.ds-button:active{transform:scale(.97)}.ds-button:disabled{color:var(--muted);background:transparent;cursor:default}.ds-secondary,.ds-secondary:hover{background:var(--surface);color:var(--text)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2,8px);min-height:52px;padding:var(--space-3,16px) var(--space-4,24px);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),color 120ms ease}.ds-button:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{color:var(--color-muted,#3F3F3F);background:transparent;cursor:default}.ds-secondary,.ds-secondary:hover{background:var(--color-surface,color-mix(in srgb,#E2E7EA 94%,#0A0A11));color:var(--color-ink,#0A0A11)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Botão com contorno",
       "kind": "button",
-      "description": "Ação de apoio sem preenchimento.",
+      "description": "Preview web v7: Ação de apoio sem preenchimento.",
       "html": "<button class=\"ds-button ds-outlined\">Ver parcelas</button>",
-      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:52px;padding:var(--space-3) var(--space-4);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 180ms cubic-bezier(.16,1,.3,1),transform 180ms cubic-bezier(.16,1,.3,1),color 180ms ease}.ds-button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.ds-button:active{transform:scale(.97)}.ds-button:disabled{color:var(--muted);background:transparent;cursor:default}.ds-outlined,.ds-outlined:hover{background:transparent;color:var(--text);border:1px solid var(--green)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-button{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:center;gap:var(--space-2,8px);min-height:52px;padding:var(--space-3,16px) var(--space-4,24px);border:0;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;transition:background 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),color 120ms ease}.ds-button:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{color:var(--color-muted,#3F3F3F);background:transparent;cursor:default}.ds-outlined,.ds-outlined:hover{background:transparent;color:var(--color-ink,#0A0A11);border:1px solid var(--color-outline,color-mix(in srgb,#3F3F3F 32%,#E2E7EA))}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Campo de texto",
       "kind": "input",
       "refersTo": "field",
-      "description": "Campo de nome com superfície secundária e foco explícito.",
+      "description": "Preview web v7: Campo de nome com superfície secundária e foco explícito.",
       "html": "<label class=\"ds-field\">Nome da categoria<input value=\"Alimentação\" aria-label=\"Nome da categoria\"></label>",
-      "css": ".ds-field{font-family:Satoshi,\"Segoe UI\",sans-serif;display:grid;gap:var(--space-2);color:var(--text);font-size:12px;font-weight:500}.ds-field input{font:inherit;font-size:15px;min-height:52px;width:100%;padding:var(--space-3);background:var(--surface);color:var(--text);border:1px solid var(--teal);border-radius:12px;caret-color:var(--green)}.ds-field input:hover{border-color:var(--teal)}.ds-field input:focus-visible{outline:3px solid var(--focus);outline-offset:4px}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-field{font-family:Satoshi,\"Segoe UI\",sans-serif;display:grid;gap:var(--space-2,8px);color:var(--color-ink,#0A0A11);font-size:12px;font-weight:500}.ds-field input{font:inherit;font-size:15px;min-height:52px;width:100%;padding:var(--space-3,16px);background:var(--color-surface,color-mix(in srgb,#E2E7EA 94%,#0A0A11));color:var(--color-ink,#0A0A11);border:1px solid var(--color-action,#F22F16);border-radius:16px;caret-color:var(--color-outline,color-mix(in srgb,#3F3F3F 32%,#E2E7EA))}.ds-field input:hover{border-color:var(--color-action,#F22F16)}.ds-field input:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Navegação inferior",
       "kind": "nav",
-      "description": "Quatro destinos, com rótulos e seleção por contraste.",
-      "html": "<nav class=\"ds-nav\" aria-label=\"Navegação principal\"><button class=\"ds-active\" aria-current=\"page\">Resumo</button><button>Extrato</button><button>Agenda</button><button>Planejar</button></nav>",
-      "css": ".ds-nav{font-family:Satoshi,\"Segoe UI\",sans-serif;height:80px;display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-1);padding:var(--space-2);background:var(--bg);border-top:1px solid var(--teal)}.ds-nav button{font:inherit;font-size:11px;font-weight:500;border:0;border-radius:12px;background:none;color:var(--text);cursor:pointer;transition:transform 180ms cubic-bezier(.16,1,.3,1)}.ds-nav button.ds-active{color:var(--teal);font-weight:700}.ds-nav button:hover{background:none}.ds-nav button:active{transform:scale(.97)}.ds-nav button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "description": "Preview web v7: somente o destino selecionado revela o rótulo. Espécime estático; comportamento no componente React original.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Navegação principal\"><button aria-label=\"Resumo\" class=\"ds-active\" aria-current=\"page\"><svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M4 3H9C9.55228 3 10 3.44772 10 4V11C10 11.55228 9.55228 12 9 12H4C3.44772 12 3 11.55228 3 11V4C3 3.44772 3.44772 3 4 3ZM4 16H9C9.55228 16 10 16.44772 10 17V20C10 20.55228 9.55228 21 9 21H4C3.44772 21 3 20.55228 3 20V17C3 16.44772 3.44772 16 4 16ZM15 3H20C20.55228 3 21 3.44772 21 4V7C21 7.55228 20.55228 8 20 8H15C14.44772 8 14 7.55228 14 7V4C14 3.44772 14.44772 3 15 3ZM15 12H20C20.55228 12 21 12.44772 21 13V20C21 20.55228 20.55228 21 20 21H15C14.44772 21 14 20.55228 14 20V13C14 12.44772 14.44772 12 15 12Z\"/>\n</svg>\n<span>Resumo</span></button><button aria-label=\"Extrato\"><svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M8 9H12M8 13H16M4 5C4 3.34315 5.34315 2 7 2H17C18.6569 2 20 3.34315 20 5V20L16 22L12 20L8 22L4 20V5Z\"/>\n</svg>\n</button><button aria-label=\"Agenda\"><svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M6 5L18 5C19.6569 5 21 6.34315 21 8L21 18C21 19.6569 19.6569 21 18 21L6 21C4.34315 21 3 19.6569 3 18L3 8C3 6.34315 4.34315 5 6 5ZM8 3L8 7M16 3L16 7\" fill=\"none\"/>\n  <path d=\"M9 12C9 12.5523 8.5523 13 8 13C7.4477 13 7 12.5523 7 12C7 11.4477 7.4477 11 8 11C8.5523 11 9 11.4477 9 12ZM13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11C12.5523 11 13 11.4477 13 12ZM17 12C17 12.5523 16.5523 13 16 13C15.4477 13 15 12.5523 15 12C15 11.4477 15.4477 11 16 11C16.5523 11 17 11.4477 17 12ZM9 16C9 16.5523 8.5523 17 8 17C7.4477 17 7 16.5523 7 16C7 15.4477 7.4477 15 8 15C8.5523 15 9 15.4477 9 16ZM13 16C13 16.5523 12.5523 17 12 17C11.4477 17 11 16.5523 11 16C11 15.4477 11.4477 15 12 15C12.5523 15 13 15.4477 13 16ZM17 16C17 16.5523 16.5523 17 16 17C15.4477 17 15 16.5523 15 16C15 15.4477 15.4477 15 16 15C16.5523 15 17 15.4477 17 16Z\" fill=\"currentColor\" fill-rule=\"evenodd\" clip-rule=\"evenodd\" stroke=\"none\"/>\n</svg>\n</button><button aria-label=\"Planejar\"><svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M13.074 6C13.4604 5.3259 14.6805 4.1477 17.2892 4.0127C17.5649 3.9984 17.7895 4.2239 17.7895 4.5L17.7895 7.4175C17.7895 7.6383 17.9368 7.8288 18.1392 7.9171C19.311 8.4281 19.7857 9.5613 19.7979 11.0491C19.8002 11.3367 20.0264 11.579 20.314 11.579L21.5 11.579C21.7761 11.579 22 11.8028 22 12.079L22 13.9211C22 14.1972 21.7761 14.4211 21.5 14.4211L20.2839 14.4211C20.0078 14.4211 19.7927 14.6441 19.8085 14.9198C19.8692 15.978 19.8425 17.6743 16.8811 18.2913C16.6406 18.3414 16.4598 18.5493 16.4598 18.795L16.4598 21.5C16.4598 21.7761 16.236 22 15.9598 22L13.8308 22C13.6724 22 13.5233 21.9249 13.429 21.7976L11.6236 19.3603C11.5293 19.233 11.3802 19.1579 11.2218 19.1579L10.6729 19.1579C10.5145 19.1579 10.3654 19.233 10.2711 19.3603L8.4657 21.7976C8.3714 21.9249 8.2224 22 8.0639 22L5.8795 22C5.6034 22 5.3795 21.7761 5.3795 21.5L5.3795 19.4879C5.3795 19.2877 5.2589 19.1084 5.0791 19.0205C3.0584 18.0324 2 16.1626 2 13C2 12.0836 2.1851 11.2551 2.5263 10.5197C2.7763 9.9809 3.072 9.4716 3.4139 9M9 4C9 5.1046 8.1046 6 7 6C5.8954 6 5 5.1046 5 4C5 2.8954 5.8954 2 7 2C8.1046 2 9 2.8954 9 4Z\" fill=\"none\"/>\n  <path d=\"M17 10.5C17 11.0523 16.5523 11.5 16 11.5C15.4477 11.5 15 11.0523 15 10.5C15 9.9477 15.4477 9.5 16 9.5C16.5523 9.5 17 9.9477 17 10.5Z\" fill=\"currentColor\" stroke=\"none\"/>\n</svg>\n</button></nav>",
+      "css": ".ds-nav{font-family:Satoshi,\"Segoe UI\",sans-serif;display:flex;align-items:center;justify-content:space-between;gap:var(--space-1,4px);padding:var(--space-1,4px);border-radius:999px;background:var(--color-surface,color-mix(in srgb,#E2E7EA 94%,#0A0A11))}.ds-nav button{display:flex;align-items:center;justify-content:center;gap:var(--space-1,4px);min-width:48px;min-height:48px;padding:0 var(--space-2,8px);background:transparent;color:var(--color-ink,#0A0A11);border:0;border-radius:999px;cursor:pointer}.ds-nav .ds-active{background:var(--color-action,#F22F16);color:var(--color-on-action,#0A0A11)}.ds-nav button:hover{background:var(--color-canvas,#E2E7EA)}.ds-nav .ds-active:hover{background:var(--color-action,#F22F16)}.ds-nav button:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-nav button:active{transform:translateY(1px)}"
     },
     {
       "name": "Filtro",
       "kind": "chip",
-      "description": "Filtro selecionado com texto legível e forma compacta.",
+      "description": "Preview web v7: Filtro selecionado com texto legível e forma compacta.",
       "html": "<button class=\"ds-filter\" aria-pressed=\"true\">Despesas</button>",
-      "css": ".ds-filter{font-family:Satoshi,\"Segoe UI\",sans-serif;font-size:12px;min-height:44px;padding:var(--space-2) var(--space-3);border:0;border-radius:12px;background:var(--teal);color:var(--barley);cursor:pointer;transition:transform 180ms cubic-bezier(.16,1,.3,1)}.ds-filter:hover{background:var(--teal)}.ds-filter:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.ds-filter:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-filter{font-family:Satoshi,\"Segoe UI\",sans-serif;font-size:12px;min-height:44px;padding:var(--space-2,8px) var(--space-3,16px);border:0;border-radius:16px;background:var(--color-action,#F22F16);color:var(--color-on-action,#0A0A11);cursor:pointer;transition:transform 120ms cubic-bezier(.2,0,0,1)}.ds-filter:hover{background:var(--color-action,#F22F16)}.ds-filter:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-filter:active{transform:translateY(1px)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Superfície de conteúdo",
       "kind": "card",
       "refersTo": "surface",
-      "description": "Agrupamento plano de conteúdo relacionado.",
+      "description": "Preview web v7: Agrupamento plano de conteúdo relacionado.",
       "html": "<section class=\"ds-surface\"><h2>Seu dinheiro</h2><p>Saldo e compromissos do mês.</p></section>",
-      "css": ".ds-surface{font-family:Satoshi,\"Segoe UI\",sans-serif;background:var(--surface);color:var(--text);border-radius:16px;padding:var(--space-4);overflow:hidden;box-shadow:none}.ds-surface h2{font-size:19px;font-weight:700;letter-spacing:-.025em;margin:0 0 var(--space-3)}.ds-surface p{font-size:14px;line-height:1.6;margin:0;color:var(--muted)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-surface{font-family:Satoshi,\"Segoe UI\",sans-serif;background:var(--color-surface,color-mix(in srgb,#E2E7EA 94%,#0A0A11));color:var(--color-ink,#0A0A11);border-radius:16px;padding:var(--space-4,24px);overflow:hidden;box-shadow:none}.ds-surface h2{font-size:19px;font-weight:700;letter-spacing:-.025em;margin:0 0 var(--space-3,16px)}.ds-surface p{font-size:14px;line-height:1.6;margin:0;color:var(--color-muted,#3F3F3F)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     },
     {
       "name": "Modelo de cartão",
       "kind": "card",
       "refersTo": "wallet",
-      "description": "Prévia de cartão no modelo Teal/Barley; valores fictícios.",
+      "description": "Preview web v7: Prévia de cartão no modelo Teal/Barley; valores fictícios.",
       "html": "<button class=\"ds-wallet\" aria-label=\"Personalizar cartão de demonstração\"><span>Meu cartão</span><strong>R$ 845,60</strong></button>",
-      "css": ".ds-wallet{font-family:Satoshi,\"Segoe UI\",sans-serif;width:100%;aspect-ratio:1.68;background:var(--teal);color:var(--barley);border:0;outline:1px solid var(--firefly);outline-offset:-1px;border-radius:24px;padding:var(--space-4);display:flex;flex-direction:column;justify-content:space-between;text-align:left;cursor:pointer;transition:transform 180ms cubic-bezier(.16,1,.3,1)}.ds-wallet span{font-size:18px;font-weight:700;letter-spacing:-.02em}.ds-wallet strong{font-size:32px;font-weight:700;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.ds-wallet:hover{background:var(--teal)}.ds-wallet:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.ds-wallet:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
+      "css": ".ds-wallet{font-family:Satoshi,\"Segoe UI\",sans-serif;width:100%;aspect-ratio:1.68;background:var(--color-action,#F22F16);color:var(--color-on-action,#0A0A11);border:0;outline:1px solid var(--color-ink,#0A0A11);outline-offset:-1px;border-radius:24px;padding:var(--space-4,24px);display:flex;flex-direction:column;justify-content:space-between;text-align:left;cursor:pointer;transition:transform 120ms cubic-bezier(.2,0,0,1)}.ds-wallet span{font-size:18px;font-weight:700;letter-spacing:-.02em}.ds-wallet strong{font-size:32px;font-weight:700;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.ds-wallet:hover{background:var(--color-action,#F22F16)}.ds-wallet:focus-visible{outline:3px solid var(--color-ink,#0A0A11);outline-offset:4px}.ds-wallet:active{transform:translateY(1px)}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"
     }
   ],
   "narrative": {
     "northStar": "Seguir estritamente a paleta do usuário.",
-    "overview": "Interface de operação financeira pessoal em português. A direção confirmada pelo usuário reúne a prancha de quatro cores e suas referências de dashboard, categorias, reordenação, cartões, gráficos, calendário e movimento. O [mapa de referências](docs/design/references-v3.md) registra a contribuição e as limitações de acesso de cada fonte. O preview substitui o fluxo Figma.",
+    "overview": "Interface de operação financeira pessoal em português. A direção confirmada pelo usuário reúne a prancha de quatro cores e suas referências de dashboard, categorias, reordenação, cartões, gráficos, calendário e movimento. O [mapa de referências](docs/design/references-v3.md) registra a contribuição e as limitações de acesso de cada fonte. O preview substitui o fluxo Figma.\n\n## Revisão web 07 — nova paleta e EaseUI\n\nA nova paleta enviada pelo usuário substitui a anterior **somente no preview web atual**: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16` e Black Olive `#3F3F3F`. [tokens.json](preview/v7/tokens.json) registra a intenção; o CSS define misturas das cores para superfícies e divisórias, com nomes semânticos. O histórico v6, Figma e Android preservam suas cores até outro pedido.\n\nVermelho indica a ação/seleção principal. Texto sobre vermelho usa Rich Black, evitando rótulo claro de contraste insuficiente. Feedback e valores financeiros não dependem de cor: sinais, ícones e palavras continuam presentes. Tipografia Satoshi, tokens de espaço e formas existentes permanecem.\n\n[Componentes EaseUI](docs/design/easeui-integration.md): navegação expansível, abas de filtro e tema usam React/Motion com classes CSS e tokens do Katto. Inputs, modal e funções financeiras da demonstração permanecem reutilizados. [animated.md](animated.md) registra os tempos e fallback de movimento reduzido.\n\n## Categorias e marcas — revisão incremental web 07\n\nA paleta de interface continua Rich Black/Platinum/Red/Black Olive. Cores de dados têm função própria: oito tokens `--chart-1` a `--chart-8`, com variantes claras/escuras, associadas a IDs estáveis. Moradia azul, Lazer violeta, Alimentação laranja, Saúde verde, Transporte rosa e Assinaturas ocre/amarelo. A legenda completa conserva nome/valor/percentual e índice de leitura; seleção por teclado atualiza o centro do gráfico e preserva o foco. Rótulos permitem comparar quando as cores se parecem; categorias personalizadas podem reutilizar tons. Isso não é certificação de distinção em todas as deficiências de visão cromática.\n\nÍcones funcionais: Keyline stroke/rounded, 24×24, traço 2 e `currentColor`, 41 slots semânticos. Seleção/foco continuam indicados por forma/cor/rótulo, sem biblioteca adicional por estado. Logotipos são uma família distinta para reconhecimento de comerciante e não precisam imitar traço dos controles. Os 21 vetores de marca são locais e os 13 serviços sem vetor usam ícone genérico explicitamente identificado. Nenhum ícone muda a contabilização de uma transação. Fontes/licenças acompanham a base.\n",
     "keyCharacteristics": [
       "Quatro cores normativas nos temas claro e escuro.",
       "Satoshi original local e escala de espaçamento compartilhada.",
