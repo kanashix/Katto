@@ -3,8 +3,6 @@ package dev.katto.app
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -271,9 +269,12 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     val operation=LocalFormOperation.current
     val isAsset=e.assetId.isNotEmpty()
     val isCard=e.cardId.isNotEmpty()
+    val status = if (isCard && e.kind == "expense") {
+        if (pending(e, s)) "Fatura pendente" else "Fatura paga"
+    } else if (e.paid) "Realizado" else "Previsto"
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
     AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
-        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${e.date} · ${if(e.paid)"Realizado" else "Previsto"}")
+        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${e.date} · $status")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")

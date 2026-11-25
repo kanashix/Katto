@@ -159,9 +159,8 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     private fun recordGoalTransfer(db: SQLiteDatabase, goal: Goal, amount: Long, withdrawal: Boolean) {
-        val prefix = if (withdrawal) "Resgate • " else "Guardar • "
         val entry = Entry(
-            title = prefix + goal.name.take(160 - prefix.length).trimEnd { it.isHighSurrogate() },
+            title = transferTitle(if (withdrawal) "Resgate" else "Guardar", goal.name),
             amount = amount,
             kind = "transfer",
             date = java.time.LocalDate.now().toString(),
@@ -173,6 +172,9 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         Finance.validate(entry)
         insert(db, "entries", entry.id, Json.entry(entry))
     }
+    private fun transferTitle(action: String, name: String): String =
+        "$action • $name".take(160).trimEnd { it.isHighSurrogate() }
+
     @Synchronized fun saveInvestment(investment: Investment) {
         Finance.validate(investment); insert(writableDatabase, "investments", investment.id, Json.investment(investment))
     }
@@ -200,7 +202,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         if (outstanding == 0L) return@transaction
         val payment = amount ?: outstanding
         require(payment in 1..outstanding) { "Pagamento deve ser positivo e não exceder a fatura." }
-        saveEntry(Entry(title = "Pagamento • ${card.name}", amount = payment, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true, cardId = cardId, invoiceMonth = month.toString()))
+        saveEntry(Entry(title = transferTitle("Pagamento", card.name), amount = payment, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true, cardId = cardId, invoiceMonth = month.toString()))
     }
 
     @Synchronized fun exportBackup(): String = transaction {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 — auditoria e simplificações — 2026-11-25
+
+- Corrige carregamento inicial, quitação de cartão com nome longo, detalhe das parcelas quitadas e gráfico mensal sem despesas.
+- Retira ícones sem uso e reduz o APK em 36,7%.
+- Simplifica Resumo, Extrato, Assinaturas, Editar resumo e Cofrinhos no preview, com teste de teclado e foco.
+- Mantém confirmação do portal quando o fechamento do widget falha após o sucesso no servidor. Consolida validação de datas no processador.
+- 124 testes Android, 136 Cloud, 74 Next e regressões web aprovadas. [Auditoria](docs/auditoria-2026-11-25.md).
+
 ## 0.10.0 — calendário e exclusão de objetivos — 2026-11-21
 
 - Prazo de metas escolhido em calendário Material3, exibido como dia/mês/ano, com cancelamento e conversão UTC sem deslocamento de dia.

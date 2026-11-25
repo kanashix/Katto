@@ -613,3 +613,16 @@ section+.goal-card{margin-top:var(--space-3)}
 .goal-tabs button{min-height:var(--control-min-size)}
 
 .goal-delete-copy{margin-bottom:var(--space-3)}
+
+.disclosure { margin-block: var(--space-2); }
+.disclosure > summary {
+  min-height: var(--space-6);
+  padding: var(--space-3);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.disclosure[open] > summary { margin-bottom: var(--space-2); }
+.reorder-tools[hidden] { display: none; }
+[data-action="toggle-feed-order"] { margin-bottom: var(--space-3); }

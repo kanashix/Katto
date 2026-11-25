@@ -92,6 +92,7 @@ function contrast(foreground, background) {
     await mobile.keyboard.press('Home');
     await selected(ledgerTab('Todos'));
     await ledgerTab('Despesas').click();
+    await mobile.locator('#ledger-more summary').click();
     await mobile.selectOption('#origin-filter', 'Bancários');
     assert.deepEqual(await ids(), ['market', 'transport']);
     await mobile.selectOption('#category-filter', 'food');

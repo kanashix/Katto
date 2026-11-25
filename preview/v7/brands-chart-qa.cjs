@@ -111,6 +111,7 @@ const issues = [];
         await brand.evaluate(element => element.decode());
         assert(await brand.evaluate(element => element.naturalWidth > 0));
         assert.equal(await page.locator('[data-service]').count(), 34);
+        await page.getByText('Catálogo de assinaturas', {exact:false}).first().click();
         const search = page.getByRole('textbox', { name: 'Buscar assinatura no catálogo' });
         await search.fill('Netflix');
         assert.equal(await page.locator('[data-service]').count(), 1);
@@ -162,7 +163,8 @@ const issues = [];
           icon.getAttribute('stroke-width'), !!icon.children.length];
       });
     });
-    assert.equal(icons.length, 41);
+    const manifest = await (await page.request.get(new URL('assets/keyline/manifest.json', page.url()).href)).json();
+    assert.deepEqual(icons.map(([name]) => name).sort(), Object.keys(manifest.mapping).sort());
     for (const [name, grid, stroke, weight, draws] of icons) {
       assert.deepEqual([grid, stroke, weight, draws], ['0 0 24 24', 'currentColor', '2', true], name);
     }
@@ -174,7 +176,7 @@ const issues = [];
     }));
     assert.deepEqual(network, []);
     assert.deepEqual(issues, []);
-    console.log('PASS: seis categorias, legenda, teclado, catálogo, Netflix, 41 ícones e rede local.');
+    console.log('PASS: seis categorias, legenda, teclado, catálogo, Netflix, ícones do manifesto e rede local.');
   } finally {
     await browser.close();
   }

@@ -17,16 +17,17 @@ import java.time.format.DateTimeFormatter
 
 fun goalProgressPercent(goal:Goal):Int = if(goal.target>0) ((goal.saved.coerceIn(0,goal.target)*100)/goal.target).toInt() else 0
 fun goalProgress(goal:Goal):Float = if(goal.target>0) (goal.saved.toDouble()/goal.target).coerceIn(0.0,1.0).toFloat() else 0f
-fun goalPlanDescription(goal:Goal, today:LocalDate=LocalDate.now()):String {
-    val plan=GoalFundingPlan.calculate(goal,today)
-    return when(plan.status) {
+fun goalPlanDescription(goal: Goal, today: LocalDate = LocalDate.now()): String =
+    describeGoalPlan(GoalFundingPlan.calculate(goal, today))
+
+private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
         GoalPlanStatus.NO_DEADLINE -> "Sem prazo definido"
         GoalPlanStatus.COMPLETED -> "Objetivo alcançado"
         GoalPlanStatus.OVERDUE -> "Prazo encerrado · faltam ${money(plan.remaining)}"
         GoalPlanStatus.ACTIVE -> "Faltam ${money(plan.remaining)} · ${money(requireNotNull(plan.monthly))} por mês durante ${plan.months} ${if(plan.months==1) "mês" else "meses"}"
-    }
 }
 @Composable fun GoalProgressCard(goal:Goal,onDeposit:()->Unit,onEdit:()->Unit) {
+    val plan = GoalFundingPlan.calculate(goal)
     val ratio=goalProgress(goal)
     // Compose's MotionDurationScale follows Android's animator scale, including zero.
     val animated by animateFloatAsState(targetValue=ratio,animationSpec=tween(durationMillis=MotionTokens.enter),label="Progresso da meta")
@@ -45,12 +46,15 @@ fun goalPlanDescription(goal:Goal, today:LocalDate=LocalDate.now()):String {
             contentDescription="Progresso de ${goal.name}: $percent por cento, ${money(goal.saved)} de ${money(goal.target)}"
             progressBarRangeInfo=ProgressBarRangeInfo(ratio,0f..1f)
         })
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(Space.xs)) {
-            Text("$percent% guardado",style=MaterialTheme.typography.labelLarge)
-            Text("Faltam ${money((goal.target-goal.saved).coerceAtLeast(0))}",style=MaterialTheme.typography.labelLarge)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text("$percent% guardado", style = MaterialTheme.typography.labelLarge)
+            Text(
+                if (plan.status == GoalPlanStatus.NO_DEADLINE) "Faltam ${money(plan.remaining)}" else describeGoalPlan(plan),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (plan.status == GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(goalPlanDescription(goal),style=MaterialTheme.typography.bodyMedium)
-        if(GoalFundingPlan.calculate(goal).status==GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick=onDeposit,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Guardar ou resgatar") }
     }
 }

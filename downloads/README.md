@@ -1,3 +1,13 @@
+# APK Android — versão atual 0.11.0
+
+[APK](Katto-0.11.0.apk) · [Google Drive](https://drive.google.com/file/d/10LLG0Bubx6oqQZJ5e9_Q9zDPF5pCRusb/view) · [Auditoria](../docs/auditoria-2026-11-25.md).
+
+- `dev.katto.app`, código 11, minSdk 26 e targetSdk 35.
+- 7.558.351 bytes. SHA-256 `49c96d8bf552ee14417e6e1dea3c2f418441c865afd398a629c45fb47b90d5cc`.
+- Release não depurável, alinhamento conferido e assinatura v2 com o mesmo certificado anterior. Instale como atualização para preservar o banco.
+
+## Distribuições anteriores
+
 # APK Android — versão atual 0.10.0
 
 - [Katto-0.10.0.apk](Katto-0.10.0.apk) · [Google Drive](https://drive.google.com/file/d/1FA00SdFGlgbQMxDXTs-XRcWPRG1OGvzo/view?usp=drivesdk).

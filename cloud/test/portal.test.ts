@@ -16,7 +16,7 @@ function inlineScript(html: string) {
 }
 
 /** Execute only our gateway script, with no SDK, storage or external network. */
-async function gateway(options: { ticket?: string; completeFailures?: number; sdkFailure?: boolean; oauthReturn?: boolean } = {}) {
+async function gateway(options: { ticket?: string; completeFailures?: number; sdkFailure?: boolean; destroyFailure?: boolean; oauthReturn?: boolean } = {}) {
   const response = connectPortal(options.oauthReturn);
   const html = await response.text(), script = inlineScript(html);
   const operations: string[] = [];
@@ -32,7 +32,12 @@ async function gateway(options: { ticket?: string; completeFailures?: number; sd
   class SyntheticConnect {
     constructor(config: Record<string, any>) { widgetOptions = config; }
     async init() { operations.push('widget:init'); }
-    async destroy() { destroyed = true; operations.push('widget:destroy'); await widgetOptions?.onClose(); }
+    async destroy() {
+      destroyed = true;
+      operations.push('widget:destroy');
+      if (options.destroyFailure) throw new Error('Widget teardown failed.');
+      await widgetOptions?.onClose();
+    }
   }
   const environment = {
     URLSearchParams,
@@ -164,6 +169,16 @@ test('a failed final confirmation exposes a usable retry action without minting 
   assert.equal(page.calls.filter(call => call.path.endsWith('/bootstrap')).length, 1);
   assert.equal(page.calls.filter(call => call.path.endsWith('/complete')).length, 2);
   assert.match(page.status.textContent, /Autorização confirmada/);
+});
+
+test('a widget teardown failure preserves the confirmed authorization', async () => {
+  const page = await gateway({ destroyFailure: true });
+  await page.click();
+  await page.widget().onSuccess({ item: { id: ITEM } });
+  assert(page.destroyed());
+  assert.match(page.status.textContent, /Autorização confirmada/);
+  assert.equal(page.start.hidden, true);
+  assert.deepEqual(page.calls.map(call => call.path.split('/').at(-1)), ['bootstrap', 'complete']);
 });
 
 test('a blocked or invalid SDK never opens the widget or forwards a capability elsewhere', async () => {

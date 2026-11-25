@@ -9,9 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,8 +95,6 @@ fun Overview(
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
                             KattoPanel {
-                                AccountSummaryRow("Caixa manual", money(balance), keylineVector("wallet")) { navigate("Extrato") }
-                                HorizontalDivider()
                                 AccountSummaryRow("Faturas em aberto", money(s.cards.sumOf { Finance.cardOutstanding(s.entries, it.id) }), keylineVector("card")) { navigate("Cartões") }
                                 HorizontalDivider()
                                 AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), keylineVector("pig")) { navigate("Cofrinhos") }
@@ -144,16 +139,16 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     val spending = Finance.spendingByCategory(s.entries, m)
     val total = spending.values.sum()
     var selectedId by remember(m, spending) { mutableStateOf(spending.keys.firstOrNull()) }
-    if (total == 0L) {
-        Text("As despesas cadastradas aparecerão aqui, com valores e categorias.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
-    }
     val selectedAmount = spending[selectedId] ?: total
     val selectedName = selectedId?.let { categoryName(s, it) } ?: "Total do mês"
     val chartContour = MaterialTheme.colorScheme.surfaceContainerLow
     val isDarkChart = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         MonthlyFlowChart(s, m)
+        if (total == 0L) {
+            Text("As despesas cadastradas aparecerão aqui, com valores e categorias.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
         HorizontalDivider()
         Box(Modifier.fillMaxWidth().height(232.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(216.dp).semantics { contentDescription = "Despesas por categoria: " + spending.entries.joinToString { "${categoryName(s, it.key)} ${money(it.value)}" } }) {

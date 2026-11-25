@@ -24,12 +24,13 @@ const connectScript = String.raw`
     message('Confirmando a autorização com segurança…');
     try {
       await post('complete', {itemId}, true);
-      message('Autorização confirmada. Volte ao Katto para sincronizar suas contas.');
-      if (widget) await widget.destroy();
     } catch (_) {
       message('A confirmação ainda não terminou. Volte ao Katto para verificar ou tente novamente.');
       start.textContent = 'Verificar novamente'; start.hidden = false; start.disabled = false;
+      return;
     }
+    message('Autorização confirmada. Volte ao Katto para sincronizar suas contas.');
+    try { if (widget) await widget.destroy(); } catch (_) { /* The confirmation was already saved. */ }
   }
   function loadSdk() {
     return new Promise((resolve,reject) => {

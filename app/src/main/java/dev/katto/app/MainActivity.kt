@@ -13,10 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -201,10 +197,30 @@ class MainActivity : ComponentActivity() {
         formError=null
         mutate(afterSuccess={afterSuccess();if(dialog==currentDialog)dialog=""},onFailure={formError=it},action=action)
     }
-    LaunchedEffect(month) {
-        try { snapshot = withContext(Dispatchers.IO) { store.generateMonth(month); store.read() } }
-        catch(cancelled: CancellationException) { throw cancelled }
-        catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Não foi possível abrir seus dados.") }
+    var loadAttempt by remember { mutableIntStateOf(0) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(month, loadAttempt) {
+        loadError = null
+        try {
+            val (loaded, recurrenceWarning) = withContext(Dispatchers.IO) {
+                val warning = try {
+                    store.generateMonth(month)
+                    null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    error.message ?: "Não foi possível gerar as recorrências do mês."
+                }
+                store.read() to warning
+            }
+            snapshot = loaded
+            recurrenceWarning?.let { snackbar.showSnackbar(it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val message = error.message ?: "Não foi possível abrir seus dados."
+            if (snapshot == null) loadError = message else snackbar.showSnackbar(message)
+        }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if(uri != null) scope.launch {
@@ -237,13 +253,22 @@ class MainActivity : ComponentActivity() {
             KattoThemeToggle()
             IconButton(onClick={page="Dados e privacidade"}) { Icon(keylineVector("settings"),"Dados e privacidade") }
         }) },
-        bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else if(page=="Gráficos")"Resumo" else "Planejar") {page=it} },
+        bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") {page=it} },
         floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(keylineVector("plus"),"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
         val s = snapshot
-        if(s==null) Box(Modifier.padding(padding).fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
-        else Column(Modifier.padding(padding).fillMaxSize()) {
+        if (s == null) {
+            val error = loadError
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                if (error == null) CircularProgressIndicator()
+                else Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                    Text("Não foi possível abrir seus dados", style = MaterialTheme.typography.titleLarge)
+                    Text(error, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { loadAttempt++ }) { Text("Tentar novamente") }
+                }
+            }
+        } else Column(Modifier.padding(padding).fillMaxSize()) {
             val combined=ledgerSnapshot?.takeIf { ledgerRevision==bankRevision } ?: s
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(page in listOf("Resumo","Extrato","Agenda","Cartões")) MonthSelector(month, { month=month.minusMonths(1) }, { month=month.plusMonths(1) })

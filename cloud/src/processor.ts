@@ -1,4 +1,5 @@
 import type { ClaimedItemEvent, FailureCode, ItemObservation } from '../../server/lib/webhook-types';
+import { timestamp as normalizeTimestamp } from './bank-normalizers';
 import { ProviderError } from './provider';
 
 export interface WebhookSignal { clientId: string; eventId: string }
@@ -29,20 +30,8 @@ function timestamp(value: unknown): string | null {
     if (!Number.isFinite(value.getTime())) return invalid();
     return value.toISOString();
   }
-  if (typeof value !== 'string') return invalid();
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
-  if (!match || match[0] !== value) return invalid();
-  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , offsetHour, offsetMinute] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const days = [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (month < 1 || month > 12 || day < 1 || day > days[month - 1]
-    || Number(hourText) > 23 || Number(minuteText) > 59 || Number(secondText) > 59
-    || offsetHour !== undefined && (Number(offsetHour) > 23 || Number(offsetMinute) > 59)) return invalid();
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return invalid();
-  return date.toISOString();
+  try { return normalizeTimestamp(value); }
+  catch { return invalid(); }
 }
 
 function observation(value: unknown, job: ClaimedItemEvent, observedAt: number): ItemObservation {

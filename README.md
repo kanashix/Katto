@@ -2,17 +2,13 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.10.0
+## APK Android atual — 0.11.0
 
-[Baixar APK](downloads/Katto-0.10.0.apk) · [Google Drive](https://drive.google.com/file/d/1FA00SdFGlgbQMxDXTs-XRcWPRG1OGvzo/view?usp=drivesdk). O prazo agora é escolhido em um calendário Material3. A edição também permite excluir metas/cofrinhos com confirmação: o saldo retorna ao caixa como transferência e o histórico permanece. [Decisão](docs/adr/0012-goal-calendar-and-deletion.md) · [Validação 0.10.0](docs/validation-v10.md). A versão 0.9.0 adiciona **Metas** dentro de Cofrinhos: objetivo, prazo, barra animada e reserva mensal sugerida, com edição que preserva o saldo. A identidade Android inclui a nova paleta claro/escuro, gráficos com cores por categoria, navegação expansível, Keyline e catálogo de 34 assinaturas/21 marcas coloridas. Os padrões EaseUI foram adaptados em Compose, sem incorporar React no Android.
+[Baixar APK](downloads/Katto-0.11.0.apk) · [Google Drive](https://drive.google.com/file/d/10LLG0Bubx6oqQZJ5e9_Q9zDPF5pCRusb/view). A versão corrige o carregamento quando a geração de recorrências falha, a quitação de cartões com nomes longos e o estado de parcelas quitadas. A remoção da biblioteca de ícones sem uso reduziu o APK de 11,9 MB para 7,6 MB.
 
-Metas divide o valor restante pelos meses até o prazo, incluindo este mês e o mês final, com arredondamento para cima no centavo. Sem rendimento estimado ou aporte automático. [Decisão](docs/adr/0011-goals-and-monthly-funding.md) · [UI e movimento](docs/design/goals-v9.md) · [Revisão de ícones](docs/design/icons-v9.md) · [Validação 0.9.0](docs/validation-v9.md).
+O APK não é depurável e usa o certificado da distribuição anterior para permitir atualização sem desinstalar. Os 124 testes Android, lint debug/release e build release passaram. A validação visual em aparelho, TalkBack, notificações e consentimento bancário real continua pendente. [SHA-256 e instruções](downloads/README.md).
 
-O APK não é depurável e usa o mesmo certificado da distribuição anterior para permitir atualização sem desinstalar. A chave é de desenvolvimento para sideload pessoal, sem configuração de publicação em loja. [SHA-256 e instruções](downloads/README.md).
-
-Em 0.10.0 passaram 123 testes Android, lint debug/release e build release. Na versão 0.8.0 foram corrigidos problemas de backup, concorrência, recorrências e gravação/retorno de formulários. [Revisão de segurança](docs/security-review-v8.md) · [Validação independente](docs/validation-v8.md). Passaram 103 testes Android, lint debug/release, build, 135 testes cloud e smokes simulados. Consulta OSV de 69 coordenadas Maven e audit npm sem avisos registrados nessa consulta. Não equivale a garantia de ausência de vulnerabilidades.
-
-A tentativa em emulador sem KVM não produziu execução/captura estável. Android físico, TalkBack, fontes ampliadas, lembretes em aparelho e consentimento bancário real continuam pendentes. O app inicia sem dados financeiros de demonstração.
+A [auditoria de 25/11/2026](docs/auditoria-2026-11-25.md) registra cinco problemas de hierarquia, as correções confirmadas e as decisões pendentes.
 
 ## O que esta versão faz
 

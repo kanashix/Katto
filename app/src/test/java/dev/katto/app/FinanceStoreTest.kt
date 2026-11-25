@@ -323,6 +323,22 @@ class FinanceStoreTest {
         assertEquals(0L, Finance.billDue(snapshot.entries, "card", month))
         assertEquals(2, snapshot.entries.size)
     }
+    @Test fun payingCardWithMaximumLengthNameKeepsTransferTitleValid() {
+        val month = YearMonth.now()
+        val name = "a".repeat(147) + "💳" + "b".repeat(11)
+        store.saveCard(Card("card", name, 500_000, 20, 5))
+        store.saveEntry(expense().copy(cardId = "card", date = month.atDay(5).toString()))
+
+        store.saveCardPayment("card", month)
+
+        val snapshot = store.read()
+        val payment = snapshot.entries.single { it.kind == "transfer" }
+        assertEquals("Pagamento • " + "a".repeat(147), payment.title)
+        assertEquals(name, snapshot.cards.single().name)
+        assertEquals(0L, Finance.billDue(snapshot.entries, "card", month))
+        assertEquals(-1000L, Finance.balance(snapshot.entries))
+    }
+
     @Test fun settlingAnExistingBillUsesTodayAndKeepsOriginalDueDate() {
         val entry = expense().copy(date = "2020-01-01")
         store.saveEntry(entry)
