@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [no_rollback]
+        scenario: [restored]
     env:
       PAGES_PUBLIC_URL: https://katto-preview.pages.dev
       SCENARIO: ${{ matrix.scenario }}
@@ -27,13 +27,15 @@ jobs:
       - name: Simular publicação bem-sucedida
         id: publish
         run: echo 'Publicação simulada, sem alteração externa.'
-      - name: Simular verificação pós-deploy bem-sucedida
+      - name: Simular verificação pós-deploy
         id: verify
         run: test "$SCENARIO" = no_rollback
-      - id: rollback
+      - name: Simular restauração
+        id: rollback
         if: ${{ failure() && steps.publish.outcome == 'success' && steps.verify.outcome == 'failure' }}
         run: test "$SCENARIO" != rollback_failed
-      - id: verify_restored
+      - name: Simular verificação da prévia restaurada
+        id: verify_restored
         if: ${{ failure() && steps.rollback.outcome == 'success' }}
         run: test "$SCENARIO" != check_failed
       - name: Alertar sobre o resultado do rollback
@@ -65,9 +67,19 @@ jobs:
       - name: Enviar resultado do rollback por e-mail
         if: ${{ !cancelled() && steps.rollback_alert.outcome == 'success' }}
         env:
-          ROLLBACK_EMAIL_ADDRESS: ${{ secrets.ROLLBACK_EMAIL_ADDRESS }}
-          ROLLBACK_EMAIL_APP_PASSWORD: ${{ secrets.ROLLBACK_EMAIL_APP_PASSWORD }}
+          ROLLBACK_EMAIL_ADDRESS: receiver@example.test
+          ROLLBACK_EMAIL_APP_PASSWORD: fake-test-password
           ROLLBACK_RESULT: ${{ format('[TESTE ISOLADO] {0}', steps.rollback_alert.outputs.result) }}
           ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
           ACTIONS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python3 preview/send-rollback-email.py
+        run: |
+          python3 - <<'PY'
+          import runpy
+          import smtplib
+          from unittest.mock import patch
+
+          with patch("smtplib.SMTP_SSL") as transport:
+              session = transport.return_value.__enter__.return_value
+              session.send_message.side_effect = smtplib.SMTPDataError(451, b"Simulated SMTP rejection")
+              runpy.run_path("preview/send-rollback-email.py", run_name="__main__")
+          PY
