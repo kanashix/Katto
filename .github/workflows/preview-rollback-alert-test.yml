@@ -1,0 +1,63 @@
+name: Testar alertas de rollback isoladamente
+
+on:
+  push:
+    branches: [test/preview-rollback-alerts]
+    paths: ['.github/workflows/preview-rollback-alert-test.yml']
+
+permissions: {}
+
+jobs:
+  simulate:
+    name: ${{ matrix.scenario }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [restored, rollback_failed, check_failed, no_rollback]
+    env:
+      PAGES_PUBLIC_URL: https://katto-preview.pages.dev
+      SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - name: Identificar destino simulado
+        id: previous
+        run: printf 'id=deploy-simulado\n' >> "$GITHUB_OUTPUT"
+      - name: Simular publicação
+        id: publish
+        run: echo 'Nenhuma publicação externa é feita por este teste.'
+      - name: Simular verificação pós-deploy
+        id: verify
+        run: test "$SCENARIO" = no_rollback
+      - name: Simular restauração
+        id: rollback
+        if: ${{ failure() && steps.publish.outcome == 'success' && steps.verify.outcome == 'failure' }}
+        run: test "$SCENARIO" != rollback_failed
+      - name: Simular verificação após restauração
+        id: verify_restored
+        if: ${{ failure() && steps.rollback.outcome == 'success' }}
+        run: test "$SCENARIO" != check_failed
+      - name: Alertar sobre o resultado do rollback
+        if: ${{ !cancelled() && (steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure') }}
+        env:
+          ROLLBACK_OUTCOME: ${{ steps.rollback.outcome }}
+          RESTORED_CHECK: ${{ steps.verify_restored.outcome }}
+          ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+        run: |
+          severity=error
+          if [[ "$ROLLBACK_OUTCOME" != success ]]; then
+            result='Falha na restauração. O Cloudflare Pages não confirmou o rollback.'
+          elif [[ "$RESTORED_CHECK" != success ]]; then
+            result='Restauração executada, mas a prévia restaurada não passou na verificação pública.'
+          else
+            severity=warning
+            result='Restauração concluída e prévia pública verificada.'
+          fi
+
+          printf '::%s title=Rollback da prévia acionado::%s\n' "$severity" "$result"
+          {
+            printf '### Rollback da prévia acionado\n\n'
+            printf '%s\n\n' "$result"
+            printf -- '- Deploy de destino `%s`\n' "$ROLLBACK_DEPLOYMENT"
+            printf -- '- [Prévia pública](%s)\n' "$PAGES_PUBLIC_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
