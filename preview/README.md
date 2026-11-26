@@ -1,5 +1,9 @@
 # Prévia interativa do Katto
 
+[Abra a prévia pública atual do Katto](https://katto-preview.pages.dev/). Ela usa dados fictícios e oferece os temas claro e escuro.
+
+## Executar localmente
+
 Prepare a fonte original uma vez na raiz do repositório:
 
 ```bash
