@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.16.0
+## APK Android atual — 0.17.0
 
-[Baixar APK](downloads/Katto-0.16.0.apk) · [Google Drive](https://drive.google.com/file/d/1QnlSnYdyT8TBswIXmAMXGC3NNrQYWElA/view?usp=drivesdk) · [Versões e integridade](downloads/README.md). O seletor de mês do Resumo usa a mesma margem lateral de 24 dp dos cartões de saldo e gastos.
+[Baixar APK](downloads/Katto-0.17.0.apk) · [Google Drive](https://drive.google.com/file/d/1_n3OvPHfA2vYrmRVpri54iXAjVW8k1f_/view?usp=drivesdk) · [Versões e integridade](downloads/README.md). O Android usa 49 ícones Solar Linear, com as cores originais das marcas no [catálogo de assinaturas](docs/design/subscription-catalog.md).
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 

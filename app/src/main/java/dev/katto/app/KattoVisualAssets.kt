@@ -12,11 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -25,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import java.util.Locale
 
-// Locally curated from preview/v7; Keyline MIT and Simple Icons CC0 notices are bundled. See docs/design/subscription-catalog.md for brand artwork.
+// See docs/design/subscription-catalog.md for brand artwork and the bundled notices.
 data class SubscriptionService(val id:String,val name:String,val category:String,val aliases:List<String>,val color:String,val plate:String,val paths:List<String>,val artwork:Int?=null) {
     val hasIcon: Boolean get() = artwork != null || paths.isNotEmpty()
 }
@@ -65,57 +62,6 @@ val subscriptionCatalog = listOf(
     SubscriptionService("headspace", "Headspace", "Saúde", listOf("HEADSPACE"), "#F47D31", "#0A0A11", listOf("M23.9711 11.8612c.279 3.8878-1.5272 6.0933-2.6155 7.6357-1.694 1.7856-3.8397 4.2203-9.291 4.3565-4.6237.1827-6.8957-1.8508-8.8034-3.617-2.487-2.7336-3.1366-4.3512-3.261-8.3752-.0118-2.467.9397-4.9292 2.6025-7.0954C4.934 1.4736 8.6408.3699 12.0646.1426c3.5923-.1392 6.4493 1.6723 8.3993 3.624 2.4963 2.632 3.2629 4.8923 3.5054 8.0946Z")),
     SubscriptionService("calm", "Calm", "Saúde", listOf("CALM PREMIUM", "CALM SUBSCRIPTION"), "#0A0A11", "#E2E7EA", listOf(), R.drawable.brand_calm),
 )
-private val keylinePaths: Map<String,List<String>> = mapOf(
-    "flag" to listOf("M4 13.3739C4 13.7715 4.2356 14.1313 4.6 14.2904C5.6724 14.7584 6.8299 15 8 15C9.3952 15 10.7689 14.6566 12 14C13.2311 13.3434 14.6048 13 16 13C16.9123 13 17.8186 13.1469 18.6842 13.435C18.786 13.4688 18.8927 13.4861 19 13.4861C19.5523 13.4861 20 13.0384 20 12.4861L20 3.6261C20 3.2285 19.7644 2.8687 19.4 2.7096C18.3276 2.2416 17.1701 2 16 2C14.6048 2 13.2311 2.3434 12 3C10.7689 3.6566 9.3952 4 8 4C6.6048 4 5.2311 3.6566 4 3L4 22"),
-    "target" to listOf("M22 12C22 17.5228 17.5228 22 12 22C6.4772 22 2 17.5228 2 12C2 6.4772 6.4772 2 12 2C17.5228 2 22 6.4772 22 12ZM18 12C18 15.3137 15.3137 18 12 18C8.6863 18 6 15.3137 6 12C6 8.6863 8.6863 6 12 6C15.3137 6 18 8.6863 18 12Z", "M13.5 12C13.5 12.8284 12.8284 13.5 12 13.5C11.1716 13.5 10.5 12.8284 10.5 12C10.5 11.1716 11.1716 10.5 12 10.5C12.8284 10.5 13.5 11.1716 13.5 12Z"),
-    "dashboard" to listOf("M4 3H9C9.55228 3 10 3.44772 10 4V11C10 11.55228 9.55228 12 9 12H4C3.44772 12 3 11.55228 3 11V4C3 3.44772 3.44772 3 4 3ZM4 16H9C9.55228 16 10 16.44772 10 17V20C10 20.55228 9.55228 21 9 21H4C3.44772 21 3 20.55228 3 20V17C3 16.44772 3.44772 16 4 16ZM15 3H20C20.55228 3 21 3.44772 21 4V7C21 7.55228 20.55228 8 20 8H15C14.44772 8 14 7.55228 14 7V4C14 3.44772 14.44772 3 15 3ZM15 12H20C20.55228 12 21 12.44772 21 13V20C21 20.55228 20.55228 21 20 21H15C14.44772 21 14 20.55228 14 20V13C14 12.44772 14.44772 12 15 12Z"),
-    "receipt" to listOf("M8 9H12M8 13H16M4 5C4 3.34315 5.34315 2 7 2H17C18.6569 2 20 3.34315 20 5V20L16 22L12 20L8 22L4 20V5Z"),
-    "calendar" to listOf("M6 5L18 5C19.6569 5 21 6.34315 21 8L21 18C21 19.6569 19.6569 21 18 21L6 21C4.34315 21 3 19.6569 3 18L3 8C3 6.34315 4.34315 5 6 5ZM8 3L8 7M16 3L16 7", "M9 12C9 12.5523 8.5523 13 8 13C7.4477 13 7 12.5523 7 12C7 11.4477 7.4477 11 8 11C8.5523 11 9 11.4477 9 12ZM13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11C12.5523 11 13 11.4477 13 12ZM17 12C17 12.5523 16.5523 13 16 13C15.4477 13 15 12.5523 15 12C15 11.4477 15.4477 11 16 11C16.5523 11 17 11.4477 17 12ZM9 16C9 16.5523 8.5523 17 8 17C7.4477 17 7 16.5523 7 16C7 15.4477 7.4477 15 8 15C8.5523 15 9 15.4477 9 16ZM13 16C13 16.5523 12.5523 17 12 17C11.4477 17 11 16.5523 11 16C11 15.4477 11.4477 15 12 15C12.5523 15 13 15.4477 13 16ZM17 16C17 16.5523 16.5523 17 16 17C15.4477 17 15 16.5523 15 16C15 15.4477 15.4477 15 16 15C16.5523 15 17 15.4477 17 16Z"),
-    "wallet" to listOf("M5 3L15 3C16.6569 3 18 4.3431 18 6L18 7C19.6569 7 21 8.3431 21 10L21 18C21 19.6569 19.6569 21 18 21L6 21C4.3431 21 3 19.6569 3 18L3 5C3 3.8954 3.8954 3 5 3ZM3 5C3 6.1046 3.8954 7 5 7L18 7M21 12L18 12C16.8954 12 16 12.8954 16 14C16 15.1046 16.8954 16 18 16L21 16"),
-    "card" to listOf("M2 9H22M2 7C2 5.3431 3.3431 4 5 4H19C20.6569 4 22 5.3431 22 7V17C22 18.6569 20.6569 20 19 20H5C3.3431 20 2 18.6569 2 17V7Z"),
-    "grid" to listOf("M6 3H18C19.65685 3 21 4.34315 21 6V18C21 19.65685 19.65685 21 18 21H6C4.34315 21 3 19.65685 3 18V6C3 4.34315 4.34315 3 6 3ZM12 3V21M3 12H21"),
-    "grip" to listOf("M6 9C6 9.5523 5.5523 10 5 10C4.4477 10 4 9.5523 4 9C4 8.4477 4.4477 8 5 8C5.5523 8 6 8.4477 6 9ZM6 15C6 15.5523 5.5523 16 5 16C4.4477 16 4 15.5523 4 15C4 14.4477 4.4477 14 5 14C5.5523 14 6 14.4477 6 15ZM13 9C13 9.5523 12.5523 10 12 10C11.4477 10 11 9.5523 11 9C11 8.4477 11.4477 8 12 8C12.5523 8 13 8.4477 13 9ZM13 15C13 15.5523 12.5523 16 12 16C11.4477 16 11 15.5523 11 15C11 14.4477 11.4477 14 12 14C12.5523 14 13 14.4477 13 15ZM20 9C20 9.5523 19.5523 10 19 10C18.4477 10 18 9.5523 18 9C18 8.4477 18.4477 8 19 8C19.5523 8 20 8.4477 20 9ZM20 15C20 15.5523 19.5523 16 19 16C18.4477 16 18 15.5523 18 15C18 14.4477 18.4477 14 19 14C19.5523 14 20 14.4477 20 15Z"),
-    "home" to listOf("M2 10.8473L10.7072 3.4703C11.4532 2.8383 12.5468 2.8383 13.2928 3.4703L22 10.8473M4 9.1528L4 19C4 20.1046 4.8954 21 6 21L18 21C19.1046 21 20 20.1046 20 19L20 9.1528M9 21L9 18C9 16.3431 10.3431 15 12 15C13.6569 15 15 16.3431 15 18L15 21"),
-    "food" to listOf("M16 2C17.6568 2 19 3.7909 19 6C19 8.2091 17.6568 10 16 10C14.3431 10 13 8.2091 13 6C13 3.7909 14.3431 2 16 2ZM5 13L8.5 13C8.7761 13 9 12.7761 9 12.5L9 8.862C9 6.1485 7.6021 3.6263 5.301 2.1881C5.17 2.1062 5 2.2005 5 2.355ZM16 10L16 22M5 13L5 22"),
-    "cart" to listOf("M2 3H3.2192C3.6781 3 4.0781 3.3123 4.1894 3.7575L5 7M5 7H20.9978C21.7204 7 22.2044 7.74289 21.9126 8.40393L19.2632 14.4039C19.1032 14.7662 18.7445 15 18.3484 15H7.78078C7.32191 15 6.92193 14.6877 6.81063 14.2425L5 7Z", "M10.5 20.5C10.5 21.3284 9.8284 22 9 22C8.1716 22 7.5 21.3284 7.5 20.5C7.5 19.6716 8.1716 19 9 19C9.8284 19 10.5 19.6716 10.5 20.5ZM18.5 20.5C18.5 21.3284 17.8284 22 17 22C16.1716 22 15.5 21.3284 15.5 20.5C15.5 19.6716 16.1716 19 17 19C17.8284 19 18.5 19.6716 18.5 20.5Z"),
-    "car" to listOf("M4 17L3 17C2.4477 17 2 16.5523 2 16L2 13.6491C2 13.2192 2.0693 12.7921 2.2053 12.3842L4.2108 6.3675C4.483 5.5509 5.2473 5 6.1082 5L12.0975 5C12.6713 5 13.2175 5.2465 13.5971 5.6768L18 10.6667L20.6325 11.5442C21.4491 11.8164 22 12.5807 22 13.4415L22 16C22 16.5523 21.5523 17 21 17L19 17M8 17L15 17M3 10L15.3509 10C15.7808 10 16.2079 10.0693 16.6158 10.2053L18 10.6667M9 5L9 8C9 9.1046 9.8954 10 11 10M8 17C8 18.1046 7.1046 19 6 19C4.8954 19 4 18.1046 4 17C4 15.8954 4.8954 15 6 15C7.1046 15 8 15.8954 8 17ZM19 17C19 18.1046 18.1046 19 17 19C15.8954 19 15 18.1046 15 17C15 15.8954 15.8954 15 17 15C18.1046 15 19 15.8954 19 17Z"),
-    "heart" to listOf("M12 21C7.4376 17.1033 2 13.75 2 8.75C2 5.5743 4.6862 3 8 3C9.5 3 10.8426 3.5459 12 4.5C13.1574 3.5459 14.5 3 16 3C19.3138 3 22 5.5743 22 8.75C22 13.75 16.5624 17.1033 12 21Z"),
-    "play" to listOf("M6 6C6 5.2291 6.4431 4.5268 7.1389 4.1949C7.8347 3.8629 8.6593 3.9605 9.2585 4.4456L17.6292 11.2228C17.8638 11.4127 18 11.6983 18 12C18 12.3017 17.8638 12.5873 17.6292 12.7772L9.2585 19.5544C8.6593 20.0395 7.8347 20.1371 7.1389 19.8051C6.4431 19.4732 6 18.7709 6 18Z"),
-    "health" to listOf("M8.25 6.5L8.25 6C8.25 4.3431 9.5931 3 11.25 3L12.75 3C14.4069 3 15.75 4.3431 15.75 6L15.75 6.5M5 6.5L19 6.5C20.6569 6.5 22 7.8431 22 9.5L22 18C22 19.6569 20.6569 21 19 21L5 21C3.3431 21 2 19.6569 2 18L2 9.5C2 7.8431 3.3431 6.5 5 6.5Z", "M11 10L13 10C13.2761 10 13.5 10.2239 13.5 10.5L13.5 12C13.5 12.2761 13.7239 12.5 14 12.5L15.5 12.5C15.7761 12.5 16 12.7239 16 13L16 15C16 15.2761 15.7761 15.5 15.5 15.5L14 15.5C13.7239 15.5 13.5 15.7239 13.5 16L13.5 17.5C13.5 17.7761 13.2761 18 13 18L11 18C10.7239 18 10.5 17.7761 10.5 17.5L10.5 16C10.5 15.7239 10.2761 15.5 10 15.5L8.5 15.5C8.2239 15.5 8 15.2761 8 15L8 13C8 12.7239 8.2239 12.5 8.5 12.5L10 12.5C10.2761 12.5 10.5 12.2761 10.5 12L10.5 10.5C10.5 10.2239 10.7239 10 11 10Z"),
-    "plane" to listOf("M12.3777 6.8957L4.1224 5.1594C3.8221 5.1335 3.5254 5.2387 3.3122 5.4469L2.2985 6.4363C1.8666 6.8579 1.909 7.5532 2.3893 7.9218L8.4518 12.5M12.3777 6.8957L16.7849 3.6942C18.3008 2.5931 20.1263 2 22 2.0001C22 3.8248 21.3976 5.5985 20.2864 7.0458L16.9641 11.3727M12.3777 6.8957L6 16L3.1476 16.0832C2.4704 16.35 2.292 17.2051 2.8085 17.7091L6.3958 21.2108C6.9121 21.7149 7.7882 21.5408 8.0615 20.8798L8 18L16.9641 11.3727M11.5 15.5L16.4226 21.62C16.8002 22.0888 17.5125 22.1303 17.9445 21.7086L18.9581 20.7191C19.1713 20.511 19.2791 20.2214 19.2526 19.9282L16.9641 11.3727"),
-    "bag" to listOf("M4.0572 7H19.9428M15 11C15 12.6569 13.6569 14 12 14C10.3431 14 9 12.6569 9 11M6.1 4.2C6.66656 3.44458 7.55573 3 8.5 3H15.5C16.4443 3 17.3334 3.44458 17.9 4.2L19.8 6.73333C19.9298 6.90643 20 7.11696 20 7.33333V18C20 19.6569 18.6569 21 17 21H7C5.34315 21 4 19.6569 4 18V7.33333C4 7.11696 4.07018 6.90643 4.2 6.73333L6.1 4.2Z"),
-    "trend" to listOf("M2 17L8.5 10.5L13.5 15.5L21.4 7.6M16 7H21.5C21.7761 7 22 7.22386 22 7.5V13"),
-    "pig" to listOf("M13.074 6C13.4604 5.3259 14.6805 4.1477 17.2892 4.0127C17.5649 3.9984 17.7895 4.2239 17.7895 4.5L17.7895 7.4175C17.7895 7.6383 17.9368 7.8288 18.1392 7.9171C19.311 8.4281 19.7857 9.5613 19.7979 11.0491C19.8002 11.3367 20.0264 11.579 20.314 11.579L21.5 11.579C21.7761 11.579 22 11.8028 22 12.079L22 13.9211C22 14.1972 21.7761 14.4211 21.5 14.4211L20.2839 14.4211C20.0078 14.4211 19.7927 14.6441 19.8085 14.9198C19.8692 15.978 19.8425 17.6743 16.8811 18.2913C16.6406 18.3414 16.4598 18.5493 16.4598 18.795L16.4598 21.5C16.4598 21.7761 16.236 22 15.9598 22L13.8308 22C13.6724 22 13.5233 21.9249 13.429 21.7976L11.6236 19.3603C11.5293 19.233 11.3802 19.1579 11.2218 19.1579L10.6729 19.1579C10.5145 19.1579 10.3654 19.233 10.2711 19.3603L8.4657 21.7976C8.3714 21.9249 8.2224 22 8.0639 22L5.8795 22C5.6034 22 5.3795 21.7761 5.3795 21.5L5.3795 19.4879C5.3795 19.2877 5.2589 19.1084 5.0791 19.0205C3.0584 18.0324 2 16.1626 2 13C2 12.0836 2.1851 11.2551 2.5263 10.5197C2.7763 9.9809 3.072 9.4716 3.4139 9M9 4C9 5.1046 8.1046 6 7 6C5.8954 6 5 5.1046 5 4C5 2.8954 5.8954 2 7 2C8.1046 2 9 2.8954 9 4Z", "M17 10.5C17 11.0523 16.5523 11.5 16 11.5C15.4477 11.5 15 11.0523 15 10.5C15 9.9477 15.4477 9.5 16 9.5C16.5523 9.5 17 9.9477 17 10.5Z"),
-    "repeat" to listOf("M3 12V9C3 7.34315 4.34315 6 6 6H21M18 3L21 6L18 9M21 12V15C21 16.65685 19.65685 18 18 18H3M6 21L3 18L6 15"),
-    "chart" to listOf("M3 3L3 19C3 20.1046 3.8954 21 5 21L21 21M8 17L8 8M13 17L13 11M18 17L18 5"),
-    "bank" to listOf("M3.2797 7.0511C3.1085 7.1351 2.9999 7.3093 2.9999 7.5C2.9999 7.7761 3.2238 8 3.5 8L20.5 8C20.7762 8 21 7.7761 21 7.5C21 7.3093 20.8915 7.1351 20.7203 7.0511L12.881 3.2045C12.6068 3.0699 12.3054 2.9999 12 2.9999C11.6946 2.9999 11.3932 3.0699 11.119 3.2045L3.2797 7.0511ZM6 12L6 17M12 12L12 17M18 12L18 17M3 21L21 21"),
-    "sun" to listOf("M16.5 12C16.5 14.4854 14.4854 16.5 12 16.5C9.5147 16.5 7.5 14.4854 7.5 12C7.5 9.5147 9.5147 7.5 12 7.5C14.4854 7.5 16.5 9.5147 16.5 12ZM20.5 12L22 12M18.0104 18.0104L19.0711 19.0711M12 20.5L12 22M5.9896 18.0104L4.9289 19.0711M3.5 12L2 12M5.9896 5.9896L4.9289 4.9289M12 3.5L12 2M18.0104 5.9896L19.0711 4.9289"),
-    "moon" to listOf("M21 12C21 16.9706 16.9706 21 12 21C7.0294 21 3 16.9706 3 12C3 7.0294 7.0294 3 12 3C9.9618 5.5477 10.1652 9.2206 12.4723 11.5277C14.7794 13.8348 18.4523 14.0382 21 12Z"),
-    "eye" to listOf("M2 12C3.0523 7.3229 7.206 4 12 4C16.794 4 20.9477 7.3229 22 12C20.9477 16.6771 16.794 20 12 20C7.206 20 3.0523 16.6771 2 12ZM15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z"),
-    "eyeoff" to listOf("M18.035 18.035C16.3283 19.2786 14.2337 20 12 20C7.206 20 3.0523 16.6771 2 12C2.562 9.5021 4.0086 7.3904 5.965 5.965M9.8779 4.2211C10.565 4.076 11.2752 4 12 4C16.794 4 20.9477 7.3229 22 12C21.7487 13.1169 21.3206 14.1566 20.7491 15.0922M14.1213 14.1213C13.5785 14.6642 12.8285 15 12 15C10.3431 15 9 13.6569 9 12C9 11.1716 9.3358 10.4216 9.8787 9.8787M2 2L22 22"),
-    "plus" to listOf("M5 12H19M11.995 19.005V5.005"),
-    "left" to listOf("M15 6L9 12L15 18"),
-    "right" to listOf("M9 6L15 12L9 18"),
-    "up" to listOf("M6 15L12 9L18 15"),
-    "down" to listOf("M6 9L12 15L18 9"),
-    "back" to listOf("M19 12H5.94129M11.8771 5L5.17385 11.5875C4.94205 11.8153 4.94205 12.1847 5.17385 12.4125L11.8771 19"),
-    "close" to listOf("M7 7L17 17M17 7L7 17"),
-    "check" to listOf("M5 12L9.66667 17L19 7"),
-    "edit" to listOf("M21.0237 7.6904L9.8567 18.8573L2 22L5.1427 14.1433L16.3096 2.9763C16.9348 2.3512 17.7826 2 18.6667 2C19.5507 2 20.3986 2.3512 21.0237 2.9763C21.6488 3.6014 22 4.4493 22 5.3333C22 6.2174 21.6488 7.0652 21.0237 7.6904ZM15.0638 4.2222L19.7778 8.9362M13.1111 22L22 22"),
-    "search" to listOf("M17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10C3 6.13401 6.13401 3 10 3C13.866 3 17 6.13401 17 10ZM15 15L21 21"),
-    "settings" to listOf("M9.8826 3.31L9.6447 5.26C9.5876 5.73 9.3203 6.14 8.9222 6.37L8.7712 6.46C8.3732 6.7 7.8905 6.73 7.467 6.55L5.6993 5.78C5.0174 5.49 4.228 5.76 3.8579 6.41L3.1967 7.59C2.8267 8.24 2.9918 9.07 3.5819 9.53L5.1117 10.71C5.4781 11 5.6935 11.44 5.6935 11.91V12.09C5.6935 12.56 5.4781 13 5.1117 13.29L3.5819 14.47C2.9918 14.93 2.8267 15.76 3.1967 16.41L3.8579 17.59C4.228 18.24 5.0174 18.51 5.6993 18.22L7.467 17.45C7.8905 17.27 8.3732 17.3 8.7712 17.54L8.9222 17.63C9.3203 17.86 9.5876 18.27 9.6447 18.74L9.8826 20.69C9.9744 21.44 10.5987 22 11.3388 22H12.6612C13.4013 22 14.0256 21.44 14.1173 20.69L14.3554 18.74C14.4124 18.27 14.6798 17.86 15.0778 17.63L15.2287 17.54C15.6268 17.3 16.1095 17.27 16.5329 17.45L18.3007 18.22C18.9826 18.51 19.772 18.24 20.1421 17.59L20.8033 16.41C21.1733 15.76 21.0082 14.93 20.4181 14.47L18.8883 13.29C18.5219 13 18.3066 12.56 18.3066 12.09V11.91C18.3066 11.44 18.5219 11 18.8883 10.71L20.4181 9.53C21.0082 9.07 21.1733 8.24 20.8033 7.59L20.1421 6.41C19.772 5.76 18.9826 5.49 18.3007 5.78L16.5329 6.55C16.1095 6.73 15.6268 6.7 15.2287 6.46L15.0778 6.37C14.6798 6.14 14.4124 5.73 14.3554 5.26L14.1173 3.31C14.0256 2.56 13.4013 2 12.6612 2H11.3388C10.5987 2 9.9744 2.56 9.8826 3.31ZM12 9.5C13.3807 9.5 14.5 10.6193 14.5 12C14.5 13.3807 13.3807 14.5 12 14.5C10.6193 14.5 9.5 13.3807 9.5 12C9.5 10.6193 10.6193 9.5 12 9.5Z"),
-    "shield" to listOf("M5.18251 5.16845C7.83034 4.85425 9.82952 3.53222 11.0242 2.37315C11.537 1.87562 12.463 1.87562 12.9758 2.37315C14.1705 3.53222 16.1697 4.85425 18.8175 5.16845C19.4672 5.24554 20 5.75056 20 6.38285V12.5708C20 14.3452 19.7111 16.1513 18.612 17.5729C17.4097 19.1277 15.5033 20.8703 12.8298 21.8525C12.2945 22.0492 11.7055 22.0492 11.1702 21.8525C8.49668 20.8703 6.59026 19.1277 5.38804 17.5729C4.28885 16.1513 4 14.3452 4 12.5708V6.38285C4 5.75056 4.53284 5.24554 5.18251 5.16845ZM8 12L10.6667 15L16 9"),
-    "info" to listOf("M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2Z", "M12 12V16", "M13 8C13 8.5523 12.5523 9 12 9C11.4477 9 11 8.5523 11 8C11 7.4477 11.4477 7 12 7C12.5523 7 13 7.4477 13 8Z"),
-    "download" to listOf("M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"),
-    "bell" to listOf("M12 3C14.7614 3 17 5.23858 17 8C17 13 19 14 19 15C19 15.5523 18.5523 16 18 16H6C5.44772 16 5 15.5523 5 15C5 14 7 13 7 8C7 5.23858 9.23858 3 12 3ZM10.2679 20C10.6252 20.6188 11.2855 21 12 21C12.7145 21 13.3748 20.6188 13.7321 20"),
-    "dots" to listOf("M7 12C7 13.1045 6.1045 14 5 14C3.8955 14 3 13.1045 3 12C3 10.8955 3.8955 10 5 10C6.1045 10 7 10.8955 7 12ZM14 12C14 13.1045 13.1045 14 12 14C10.8955 14 10 13.1045 10 12C10 10.8955 10.8955 10 12 10C13.1045 10 14 10.8955 14 12ZM21 12C21 13.1045 20.1045 14 19 14C17.8955 14 17 13.1045 17 12C17 10.8955 17.8955 10 19 10C20.1045 10 21 10.8955 21 12Z"),
-    "contactless" to listOf("M16.2729 2C18.6731 4.7501 20 8.3104 20 12C20 15.6896 18.6731 19.2499 16.2729 22M12 4C13.9319 6.2001 15 9.0483 15 12C15 14.9517 13.9319 17.7999 12 20M8 7C9.288 8.3751 10 10.1552 10 12C10 13.8448 9.288 15.6249 8 17M4 9C4.644 9.825 5 10.8931 5 12C5 13.1069 4.644 14.175 4 15"),
-    "delete" to listOf("M10 2H14M4 7H20M6 7H18V19C18 20.6569 16.6569 22 15 22H9C7.34315 22 6 20.6569 6 19V7Z"),
-    "upload" to listOf("M12 14V3M8 7L12 3L16 7M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"),
-    "tune" to listOf("M3 5L12 5M21 5L16 5M16 3L16 7M3 12L10 12M21 12L14 12M10 10L10 14M3 19L10 19M21 19L14 19M14 17L14 21"),
-    "arrow-up" to listOf("M5 11.8771L11.5875 5.17385C11.8153 4.94205 12.1847 4.94205 12.4125 5.17385L19 11.8771M12 19V5.94129"),
-    "arrow-down" to listOf("M5 12.1229L11.5875 18.8261C11.8153 19.058 12.1847 19.058 12.4125 18.8261L19 12.1229M12 5V18.0587"),
-)
 private fun norm(value:String):String = Normalizer.normalize(value,Normalizer.Form.NFKD).replace(Regex("[\\u0300-\\u036f]"),"").uppercase(Locale.ROOT).replace("+"," PLUS ").replace(Regex("[^A-Z0-9]+")," ").trim().replace(Regex("\\s+")," ")
 fun subscriptionFor(title:String, category:String, kind:String, knownSubscription:Boolean=false): SubscriptionService? {
     val t=norm(title)
@@ -129,14 +75,39 @@ fun searchSubscriptions(query:String):List<SubscriptionService> {
     return subscriptionCatalog.filter { service -> val haystack=norm(listOf(service.name,service.category).plus(service.aliases).joinToString(" ")); words.all { it in haystack } }
 }
 private fun assetColor(value:String):Color = Color(android.graphics.Color.parseColor(value))
-private fun vector(paths:List<String>, filled:Boolean):ImageVector = ImageVector.Builder(defaultWidth=24.dp, defaultHeight=24.dp, viewportWidth=24f,viewportHeight=24f).apply {
-    paths.forEach { d -> addPath(pathData=PathParser().parsePathString(d).toNodes(), fill=if(filled) SolidColor(Color.Black) else null, stroke=if(filled) null else SolidColor(Color.Black), strokeLineWidth=if(filled) 0f else 2f, strokeLineCap=StrokeCap.Round, strokeLineJoin=StrokeJoin.Round) }
-}.build()
-private val keylineCache = java.util.concurrent.ConcurrentHashMap<String,ImageVector>()
-fun keylineVector(name:String):ImageVector = keylineCache.computeIfAbsent(name) { vector(keylinePaths[it] ?: keylinePaths.getValue("grid"),false) }
-@Composable fun KeylineIcon(name:String,modifier:Modifier=Modifier,tint:Color=MaterialTheme.colorScheme.onSurface) {
-    val icon=remember(name){keylineVector(name)}
-    Icon(imageVector=icon,contentDescription=null,modifier=modifier,tint=tint)
+private fun brandVector(paths: List<String>): ImageVector =
+    ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        paths.forEach { data ->
+            addPath(pathData = PathParser().parsePathString(data).toNodes(), fill = SolidColor(Color.Black))
+        }
+    }.build()
+
+private val kattoIconCache = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
+
+internal fun kattoIconVector(name: String): ImageVector {
+    val icon = if (name in solarLinearPaths) name else "grid"
+    return kattoIconCache.computeIfAbsent(icon) {
+        ImageVector.Builder(name = icon, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+            // Match the direction of the contactless marks on the card.
+            if (icon == "contactless") addGroup(rotate = 90f, pivotX = 12f, pivotY = 12f)
+            solarLinearPaths.getValue(icon).forEach { path ->
+                addPath(
+                    pathData = PathParser().parsePathString(path.data).toNodes(),
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 1.5f,
+                    strokeLineCap = path.cap,
+                    strokeLineJoin = path.join,
+                )
+            }
+            if (icon == "contactless") clearGroup()
+        }.build()
+    }
+}
+
+@Composable
+internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
+    val icon = remember(name) { kattoIconVector(name) }
+    Icon(imageVector = icon, contentDescription = null, modifier = modifier, tint = tint)
 }
 @Composable fun SubscriptionBadge(service:SubscriptionService?, modifier:Modifier=Modifier) {
     val artwork = service?.artwork
@@ -149,10 +120,10 @@ fun keylineVector(name:String):ImageVector = keylineCache.computeIfAbsent(name) 
         when {
             artwork != null -> Image(painterResource(artwork), contentDescription = null, modifier = Modifier.size(Space.xl))
             service != null && service.hasIcon -> {
-                val image = remember(service.id) { vector(service.paths, true) }
+                val image = remember(service.id) { brandVector(service.paths) }
                 Icon(image, contentDescription = null, modifier = Modifier.size(Space.lg), tint = assetColor(service.color))
             }
-            else -> KeylineIcon("repeat",Modifier.size(Space.lg))
+            else -> KattoIcon("repeat",Modifier.size(Space.lg))
         }
     }
 }
@@ -163,7 +134,7 @@ fun keylineVector(name:String):ImageVector = keylineCache.computeIfAbsent(name) 
             tabs.forEach { tab ->
                 val active=selected==tab
                 Row(Modifier.heightIn(min=48.dp).widthIn(min=48.dp).background(if(active) MaterialTheme.colorScheme.primary else Color.Transparent,RoundedCornerShape(50)).selectable(selected=active,role=Role.Tab){onSelect(tab)}.semantics { contentDescription=tab }.padding(horizontal=Space.sm),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    KeylineIcon(names[tab] ?: "grid",Modifier.size(20.dp),if(active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    KattoIcon(names[tab] ?: "grid",Modifier.size(20.dp),if(active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                     if(active){Spacer(Modifier.width(Space.xs));Text(tab,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimary,maxLines=1)}
                 }
             }
@@ -176,7 +147,7 @@ fun keylineVector(name:String):ImageVector = keylineCache.computeIfAbsent(name) 
     val mode=currentThemeMode()
     val resolved=ThemeSettings.isDark(mode,dark)
     IconButton(onClick={ThemeSettings.save(context,if(resolved)ThemeMode.LIGHT else ThemeMode.DARK)},modifier=Modifier.size(Space.xxl)) {
-        Box(Modifier.semantics { contentDescription=if(resolved) "Ativar tema claro" else "Ativar tema escuro" }) { KeylineIcon(if(resolved) "sun" else "moon") }
+        Box(Modifier.semantics { contentDescription=if(resolved) "Ativar tema claro" else "Ativar tema escuro" }) { KattoIcon(if(resolved) "sun" else "moon") }
     }
 }
 

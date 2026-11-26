@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 — ícones Solar Linear
+
+- Atualiza 49 ícones de interface do Android para Solar Linear, preservando dimensões, cores, rótulos acessíveis e layout.
+- Mantém os logotipos coloridos das assinaturas e o ícone Reserva do launcher.
+
 ## 0.16.0 — margens alinhadas no Resumo
 
 - O seletor de mês do Resumo passa a usar a mesma margem lateral de 24 dp dos cartões de saldo e gastos.

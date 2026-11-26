@@ -48,7 +48,7 @@ val cardColorChoices = listOf(
     KattoPalette.mercuryHex to "Black Olive", KattoPalette.fireflyHex to "Rich Black",
 )
 
-fun categoryIcon(name: String): ImageVector = keylineVector(when(name) {
+fun categoryIcon(name: String): ImageVector = kattoIconVector(when(name) {
     "shopping-cart", "food" -> "cart"
     "home" -> "home"
     "bus", "transport" -> "car"
@@ -149,10 +149,10 @@ fun CardVisual(name: String, color: String, amount: Long?, detail: String, modif
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Icon(keylineVector("card"), null)
+                    Icon(kattoIconVector("card"), null)
                     Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, false))
                 }
-                Icon(keylineVector("contactless"), null)
+                Icon(kattoIconVector("contactless"), null)
             }
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text(if (amount == null) "Seu cartão no Katto" else "Fatura do mês", style = MaterialTheme.typography.bodyMedium, color = foreground)
@@ -263,7 +263,7 @@ fun DragHandle(label: String, onMove: (Int) -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(keylineVector("grip"), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    ) { Icon(kattoIconVector("grip"), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -281,8 +281,8 @@ fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, I
                     DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(keylineVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
-                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(keylineVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
                 }
             }
         }

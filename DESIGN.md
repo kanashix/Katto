@@ -183,3 +183,7 @@ A identidade e o catálogo web foram adaptados em Compose nativo, com fundos neu
 Navegação e tema têm respostas nativas imediatas com alvos de pelo menos 48 dp. A legenda do gráfico mantém valor e percentual; os 47 desenhos Keyline usam traço comum. As 21 marcas usam cor de referência e placa de contraste local, com fallback genérico para outros serviços. Formulários e confirmação de restauração mantêm erro/progresso visíveis e não fecham antes da confirmação de escrita. Não sugerir repetir uma escrita já concluída quando apenas sua atualização de tela falhou.
 
 Decisões detalhadas e evidência em `docs/design/android-v8.md`, `docs/security-review-v8.md` e `docs/validation-v8.md`. Renderização física, TalkBack e consentimento bancário real ainda dependem de validação; o preview não substitui essa evidência.
+
+## Android 0.17.0 — Solar Linear
+
+Os 49 ícones de interface usam os vetores Solar Linear em grade 24 × 24 e traço de 1,5 unidade. Diretamente em Compose, cada ícone conserva a dimensão, a cor do tema e o rótulo acessível do controle. O Resumo mantém a margem lateral de 24 dp. Logotipos de assinatura e ícone Reserva do launcher usam seus próprios recursos. [Atribuição e licença](app/src/main/assets/katto_notices/SOLAR-ICONS-CC-BY-4.0.txt).

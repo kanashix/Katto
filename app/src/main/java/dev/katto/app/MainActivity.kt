@@ -250,12 +250,12 @@ class MainActivity : ComponentActivity() {
     val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
     BackHandler(page !in tabs) { page="Planejar" }
     Scaffold(
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(keylineVector("back"),"Voltar para Planejar") } }, actions={
+        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(kattoIconVector("back"),"Voltar para Planejar") } }, actions={
             KattoThemeToggle()
-            IconButton(onClick={page="Dados e privacidade"}) { Icon(keylineVector("settings"),"Dados e privacidade") }
+            IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
         bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") {page=it} },
-        floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(keylineVector("plus"),"Novo lançamento") } },
+        floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(kattoIconVector("plus"),"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
         val s = snapshot
@@ -358,8 +358,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, horizontalPadding: Dp) {
     Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        IconButton(onClick=prev) {Icon(keylineVector("left"),"Mês anterior")}
+        IconButton(onClick=prev) {Icon(kattoIconVector("left"),"Mês anterior")}
         Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.titleMedium)
-        IconButton(onClick=next) {Icon(keylineVector("right"),"Próximo mês")}
+        IconButton(onClick=next) {Icon(kattoIconVector("right"),"Próximo mês")}
     }
 }

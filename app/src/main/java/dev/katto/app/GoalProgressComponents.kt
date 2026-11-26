@@ -39,7 +39,7 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
                 Text(goal.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 Text(date?.let { "Prazo: $it" } ?: "Reserva sem prazo",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl)) { Icon(keylineVector("edit"),contentDescription="Editar ${goal.name}") }
+            IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl)) { Icon(kattoIconVector("edit"),contentDescription="Editar ${goal.name}") }
         }
         Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge)
         LinearProgressIndicator(progress={animated},modifier=Modifier.fillMaxWidth().height(12.dp).semantics(mergeDescendants=true) {

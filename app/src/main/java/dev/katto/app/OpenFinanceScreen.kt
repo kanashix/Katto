@@ -89,7 +89,7 @@ private fun BankFeedbackPanel(feedback: BankFeedback) {
         contentColor = foreground,
     ) {
         Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Icon(keylineVector(icon), contentDescription = null)
+            Icon(kattoIconVector(icon), contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text(feedback.title, style = MaterialTheme.typography.titleSmall)
                 Text(feedback.description, style = MaterialTheme.typography.bodySmall)
@@ -234,7 +234,7 @@ fun OpenFinanceScreen(
         }
         item {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.md)) {
-                Icon(keylineVector("bank"),null)
+                Icon(kattoIconVector("bank"),null)
                 Text(if(selected == null) "Conexões bancárias" else selected.name,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f))
             }
         }
@@ -247,7 +247,7 @@ fun OpenFinanceScreen(
             }
             item {
                 Button(onClick={login()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) {
-                    Icon(keylineVector("right"),null)
+                    Icon(kattoIconVector("right"),null)
                     Spacer(Modifier.width(Space.sm))
                     Text(if (loginPending) "Reiniciar login" else "Entrar com e-mail")
                 }
@@ -258,9 +258,9 @@ fun OpenFinanceScreen(
                 }
             }
         } else {
-            item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(keylineVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
+            item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick={run { plugin.sync();loadCache();connections=snapshot.connections;notice = BankFeedback("Sincronizado", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(keylineVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
+                OutlinedButton(onClick={run { plugin.sync();loadCache();connections=snapshot.connections;notice = BankFeedback("Sincronizado", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
                 if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
             } }
         }
@@ -279,7 +279,7 @@ fun OpenFinanceScreen(
             }
         }
         if(selected != null) {
-            item { TextButton(onClick={accountId=null}) { Icon(keylineVector("back"),null);Spacer(Modifier.width(Space.sm));Text("Todas as contas") } }
+            item { TextButton(onClick={accountId=null}) { Icon(kattoIconVector("back"),null);Spacer(Modifier.width(Space.sm));Text("Todas as contas") } }
             item { KattoPanel {
                 Text(if(selected.type=="CREDIT") "Saldo do cartão informado pela instituição" else "Saldo informado pela instituição",style=MaterialTheme.typography.bodySmall)
                 Text(bankMoney(selected.balanceMinor,selected.currency),style=MaterialTheme.typography.headlineMedium)
@@ -300,9 +300,9 @@ fun OpenFinanceScreen(
             items(snapshot.accounts,key={it.id}) { value -> Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=ShapeTokens.surface,modifier=Modifier.clickable{accountId=value.id}) {
                 Column(Modifier.fillMaxWidth().padding(Space.md),verticalArrangement=Arrangement.spacedBy(Space.sm)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                        Icon(if(value.type=="CREDIT") keylineVector("card") else keylineVector("bank"),null)
+                        Icon(if(value.type=="CREDIT") kattoIconVector("card") else kattoIconVector("bank"),null)
                         Text(value.name,style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-                        Icon(keylineVector("right"),"Ver transações de ${value.name}")
+                        Icon(kattoIconVector("right"),"Ver transações de ${value.name}")
                     }
                     Text(bankMoney(value.balanceMinor,value.currency),style=MaterialTheme.typography.titleLarge)
                     Text(if(value.type=="CREDIT") "Cartão de crédito · ${value.currency}" else "Conta bancária · ${value.currency}",style=MaterialTheme.typography.bodySmall)

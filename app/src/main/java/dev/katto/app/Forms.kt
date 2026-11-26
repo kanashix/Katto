@@ -101,8 +101,8 @@ fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Un
                     ) {
                         Column(Modifier.padding(Space.md).semantics { contentDescription = "$label${if (color == hex) ", selecionado" else ""}" }, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Icon(keylineVector("card"), null)
-                                if (color == hex) Icon(keylineVector("check"), null)
+                                Icon(kattoIconVector("card"), null)
+                                if (color == hex) Icon(kattoIconVector("check"), null)
                             }
                             Text(label, style = MaterialTheme.typography.titleSmall)
                         }
@@ -132,7 +132,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
                         border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, paletteForeground(hexColor(hex))),
                     ) {
                         Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
-                            if (hex == selected) Icon(keylineVector("check"), null, tint = paletteForeground(hexColor(hex)))
+                            if (hex == selected) Icon(kattoIconVector("check"), null, tint = paletteForeground(hexColor(hex)))
                         }
                     }
                 }
@@ -180,7 +180,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         if(wantsDate) {
             Text("Data do objetivo",style=MaterialTheme.typography.labelLarge)
             OutlinedButton(onClick={keyboard?.hide();showDatePicker=true},enabled=!operation.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                Icon(keylineVector("calendar"),contentDescription=null)
+                Icon(kattoIconVector("calendar"),contentDescription=null)
                 Spacer(Modifier.width(Space.sm))
                 Text(parsedDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "Selecionar data")
             }

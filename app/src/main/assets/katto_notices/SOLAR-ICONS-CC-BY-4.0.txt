@@ -1,0 +1,12 @@
+Solar Icons by 480 Design
+https://solar-icons.dev/icons
+
+Source: @solar-icons/static 2.7.0, Linear style
+https://github.com/saoudi-h/solar-icons
+
+Artwork licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted from SVG to Android Compose vectors. Circles were converted to paths,
+the Wi-Fi symbol was rotated for contactless card decoration, and display
+colors follow the Katto theme.

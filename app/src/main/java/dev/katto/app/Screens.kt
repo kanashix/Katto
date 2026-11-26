@@ -72,7 +72,7 @@ fun Overview(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Seu resumo", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = onCustomize) { Icon(keylineVector("tune"), null); Spacer(Modifier.width(Space.sm)); Text("Personalizar") }
+                TextButton(onClick = onCustomize) { Icon(kattoIconVector("tune"), null); Spacer(Modifier.width(Space.sm)); Text("Personalizar") }
             }
         }
         item {
@@ -80,7 +80,7 @@ fun Overview(
                 Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
-                        Icon(keylineVector("wallet"), null)
+                        Icon(kattoIconVector("wallet"), null)
                     }
                     Text(money(balance), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary)
@@ -89,7 +89,7 @@ fun Overview(
                             Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
                             Text(money(projection), style = MaterialTheme.typography.titleLarge)
                         }
-                        Icon(keylineVector("trend"), null)
+                        Icon(kattoIconVector("trend"), null)
                     }
                     Text("Inclui receitas, compromissos e faturas cadastrados até o fim do mês.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -101,18 +101,18 @@ fun Overview(
         widgets.forEach { widget ->
             item(key = widget) {
                 when (widget) {
-                    "evolution" -> KattoPanel { CumulativeSpending(s, m); TextButton(onClick = { navigate("Extrato") }) { Text("Ver lançamentos"); Icon(keylineVector("right"), null) } }
+                    "evolution" -> KattoPanel { CumulativeSpending(s, m); TextButton(onClick = { navigate("Extrato") }) { Text("Ver lançamentos"); Icon(kattoIconVector("right"), null) } }
                     "accounts" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
                             KattoPanel {
-                                AccountSummaryRow("Faturas em aberto", money(bills.values.sum()), keylineVector("card")) { navigate("Cartões") }
+                                AccountSummaryRow("Faturas em aberto", money(bills.values.sum()), kattoIconVector("card")) { navigate("Cartões") }
                                 HorizontalDivider()
-                                AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), keylineVector("pig")) { navigate("Cofrinhos") }
+                                AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), kattoIconVector("pig")) { navigate("Cofrinhos") }
                                 HorizontalDivider()
-                                AccountSummaryRow("Investimentos", money(s.investments.sumOf { it.current }), keylineVector("trend")) { navigate("Investimentos") }
+                                AccountSummaryRow("Investimentos", money(s.investments.sumOf { it.current }), kattoIconVector("trend")) { navigate("Investimentos") }
                             }
-                            s.bankBalance?.let { value -> AccountSummaryRow("Saldos bancários · BRL",money(value),keylineVector("bank")) { navigate("Open Finance") } }
+                            s.bankBalance?.let { value -> AccountSummaryRow("Saldos bancários · BRL",money(value),kattoIconVector("bank")) { navigate("Open Finance") } }
                             Text(if(s.bankSyncedAt!=null) "Os saldos bancários são exibidos separadamente do caixa manual para evitar duplicação. Consulte a data da sincronização no extrato." else "Conecte uma instituição em Open Finance para atualizar o extrato automaticamente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -122,7 +122,7 @@ fun Overview(
                             if (upcoming.isEmpty()) Text("Nenhuma conta de caixa pendente neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             upcoming.forEach { entry -> EntryRow(entry, s) { navigate("Extrato") } }
                             s.cards.forEach { card ->
-                                bills[card.id to m]?.let { value -> AccountSummaryRow(card.name, money(value), keylineVector("card")) { navigate("Cartões") } }
+                                bills[card.id to m]?.let { value -> AccountSummaryRow(card.name, money(value), kattoIconVector("card")) { navigate("Cartões") } }
                             }
                         }
                     }
@@ -142,7 +142,7 @@ fun AccountSummaryRow(title: String, value: String, icon: ImageVector, onClick: 
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.titleSmall)
-        Icon(keylineVector("right"), null, modifier = Modifier.size(Space.md))
+        Icon(kattoIconVector("right"), null, modifier = Modifier.size(Space.md))
     }
 }
 
@@ -210,7 +210,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     },leadingContent={
         Box(if (showDate) Modifier else Modifier.width(Space.xxl), contentAlignment = Alignment.Center) {
             if(service!=null) SubscriptionBadge(service)
-            else KeylineIcon(when{e.kind=="transfer"->"repeat";isIncome->"down";else->"up"},
+            else KattoIcon(when{e.kind=="transfer"->"repeat";isIncome->"down";else->"up"},
                 tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     },trailingContent={Text((if(isIncome) "+" else "−")+(if(e.bankAccountId.isNotEmpty())bankMoney(e.amount,e.bankCurrency) else money(e.amount)),style=MaterialTheme.typography.labelLarge)})
@@ -292,7 +292,7 @@ fun Ledger(s: Snapshot, m: YearMonth, bankSyncing: Boolean = false, bankNotice: 
                     Text(if (bankSyncing) "Atualizando bancos…" else "Atualizar bancos")
                 }
                 OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
-                    leadingIcon = { Icon(keylineVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    leadingIcon = { Icon(kattoIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (count == 1) "1 lançamento" else "$count lançamentos", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -353,19 +353,19 @@ fun Ledger(s: Snapshot, m: YearMonth, bankSyncing: Boolean = false, bankNotice: 
     }
 }
 
-@Composable fun MenuRow(title:String,detail:String,icon:ImageVector,onClick:()->Unit) {ListItem(modifier=Modifier.clickable(onClick=onClick),headlineContent={Text(title)},supportingContent={Text(detail)},leadingContent={Icon(icon,null)},trailingContent={Icon(keylineVector("right"),null)})}
+@Composable fun MenuRow(title:String,detail:String,icon:ImageVector,onClick:()->Unit) {ListItem(modifier=Modifier.clickable(onClick=onClick),headlineContent={Text(title)},supportingContent={Text(detail)},leadingContent={Icon(icon,null)},trailingContent={Icon(kattoIconVector("right"),null)})}
 @Composable fun Planner(s:Snapshot,navigate:(String)->Unit) {
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item{Text("Dê um destino ao seu dinheiro.",style=MaterialTheme.typography.headlineSmall)}
-        item{MenuRow("Cartões","${s.cards.size} cadastrados · faturas e parcelas",keylineVector("card")){navigate("Cartões")}}
-        item{MenuRow("Recorrências","Recebimentos e despesas fixas",keylineVector("repeat")){navigate("Recorrências")}}
-        item{MenuRow("Assinaturas","Renovações e custo mensal",keylineVector("repeat")){navigate("Assinaturas")}}
+        item{MenuRow("Cartões","${s.cards.size} cadastrados · faturas e parcelas",kattoIconVector("card")){navigate("Cartões")}}
+        item{MenuRow("Recorrências","Recebimentos e despesas fixas",kattoIconVector("repeat")){navigate("Recorrências")}}
+        item{MenuRow("Assinaturas","Renovações e custo mensal",kattoIconVector("repeat")){navigate("Assinaturas")}}
         item{HorizontalDivider()}
-        item{MenuRow("Cofrinhos","${money(s.goals.sumOf{it.saved})} guardados",keylineVector("pig")){navigate("Cofrinhos")}}
-        item{MenuRow("Investimentos","${money(s.investments.sumOf{it.current})} em posições manuais",keylineVector("trend")){navigate("Investimentos")}}
+        item{MenuRow("Cofrinhos","${money(s.goals.sumOf{it.saved})} guardados",kattoIconVector("pig")){navigate("Cofrinhos")}}
+        item{MenuRow("Investimentos","${money(s.investments.sumOf{it.current})} em posições manuais",kattoIconVector("trend")){navigate("Investimentos")}}
         item{HorizontalDivider()}
-        item{MenuRow("Categorias","Editar nomes, cores e ordem",keylineVector("grid")){navigate("Categorias")}}
-        item{MenuRow("Dados e privacidade","Backup, avisos e Open Finance",keylineVector("shield")){navigate("Dados e privacidade")}}
+        item{MenuRow("Categorias","Editar nomes, cores e ordem",kattoIconVector("grid")){navigate("Categorias")}}
+        item{MenuRow("Dados e privacidade","Backup, avisos e Open Finance",kattoIconVector("shield")){navigate("Dados e privacidade")}}
     }
 }
 
@@ -381,7 +381,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
         s.entries.filter { it.cardId.isNotEmpty() && it.kind == "expense" && inMonth(it, m) }.groupBy { it.cardId }
     }
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { FilledTonalButton(onClick = onAdd) { Icon(keylineVector("plus"), null); Spacer(Modifier.width(Space.sm)); Text("Adicionar cartão") } } }
+        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { FilledTonalButton(onClick = onAdd) { Icon(kattoIconVector("plus"), null); Spacer(Modifier.width(Space.sm)); Text("Adicionar cartão") } } }
         if (s.cards.isEmpty()) item { EmptyState("Seu cartão, organizado", "Escolha uma cor, cadastre limite e datas e acompanhe as faturas e parcelas.") }
         items(s.cards, key = { it.id }) { card ->
             val due = (bills[card.id to m] ?: 0L)
@@ -431,12 +431,12 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
         if(subscriptions)item{Stat("Custo mensal cadastrado",rules.sumOf{it.amount})}
         item{Text("As ocorrências são geradas ao abrir o mês. Novos registros começam neste mês e permanecem pendentes até você confirmar.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(rules.isEmpty())item{EmptyState("Nenhuma ${if(subscriptions)"assinatura" else "recorrência"} cadastrada","Registre o valor e o dia do mês. Dias 29, 30 e 31 se ajustam ao último dia em meses curtos.")}
-        items(rules,key={it.id}){r->ListItem(leadingContent={if(subscriptions) SubscriptionBadge(subscriptionFor(r.title,r.category,r.kind,true)) else KeylineIcon("repeat")},headlineContent={Text(r.title)},supportingContent={Text("Dia ${r.day} · ${categoryName(s,r.category)}\n${if(r.kind=="income")"Receita" else "Despesa"} · ${money(r.amount)} por mês")},trailingContent={IconButton(onClick={remove=r}){Icon(keylineVector("delete"),"Encerrar ${r.title}")}})}
+        items(rules,key={it.id}){r->ListItem(leadingContent={if(subscriptions) SubscriptionBadge(subscriptionFor(r.title,r.category,r.kind,true)) else KattoIcon("repeat")},headlineContent={Text(r.title)},supportingContent={Text("Dia ${r.day} · ${categoryName(s,r.category)}\n${if(r.kind=="income")"Receita" else "Despesa"} · ${money(r.amount)} por mês")},trailingContent={IconButton(onClick={remove=r}){Icon(kattoIconVector("delete"),"Encerrar ${r.title}")}})}
         if(subscriptions) {
             item { HorizontalDivider() }
             item { Text("Catálogo de assinaturas",style=MaterialTheme.typography.titleLarge) }
             item { Text("Marcas ajudam a reconhecer cobranças. A identificação não confirma contratação ou cancelamento.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { OutlinedTextField(catalogSearch,{catalogSearch=it},label={Text("Buscar assinatura")},leadingIcon={KeylineIcon("search")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
+            item { OutlinedTextField(catalogSearch,{catalogSearch=it},label={Text("Buscar assinatura")},leadingIcon={KattoIcon("search")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
             item { TextButton(onClick={catalogExpanded=!catalogExpanded}){Text(if(catalogExpanded) "Ocultar catálogo" else "Ver ${subscriptionCatalog.size} serviços")} }
             if(catalogExpanded || catalogSearch.isNotBlank()) {
                 val matches=searchSubscriptions(catalogSearch)
@@ -487,7 +487,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
             if (reordering) Text("Segure a alça e arraste. Você também pode usar as setas; a ordem é salva automaticamente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                 Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(keylineVector("plus"), null) } }
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(kattoIconVector("plus"), null) } }
                     Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -502,8 +502,8 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                             DragHandle(category.name) { onMove(category, it) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            IconButton(onClick = { onMove(category, -1) }, enabled = category != s.categories.first()) { Icon(keylineVector("arrow-up"), "Mover ${category.name} para cima") }
-                            IconButton(onClick = { onMove(category, 1) }, enabled = category != s.categories.last()) { Icon(keylineVector("arrow-down"), "Mover ${category.name} para baixo") }
+                            IconButton(onClick = { onMove(category, -1) }, enabled = category != s.categories.first()) { Icon(kattoIconVector("arrow-up"), "Mover ${category.name} para cima") }
+                            IconButton(onClick = { onMove(category, 1) }, enabled = category != s.categories.last()) { Icon(kattoIconVector("arrow-down"), "Mover ${category.name} para baixo") }
                         }
                     }
                 }
@@ -518,7 +518,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                             Row(Modifier.fillMaxWidth().clickable { onEdit(category) }.padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                                 CategoryBadge(category)
                                 Text(category.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                Icon(keylineVector("right"), "Editar ${category.name}")
+                                Icon(kattoIconVector("right"), "Editar ${category.name}")
                             }
                         }
                     }
@@ -535,14 +535,14 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{HorizontalDivider()}
         item{Heading("Backup")}
         item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
-        item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(keylineVector("upload"),null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
-        item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(keylineVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
+        item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("upload"),null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
+        item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
         item{HorizontalDivider()}
         item{Heading("Lembretes de vencimento")}
         item{Text("Receba avisos sobre contas vencidas ou que vencem nos próximos três dias. Os avisos não mostram valores na tela bloqueada. A verificação é diária, com horário flexível.")}
         item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
         item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
-        item{MenuRow("Open Finance","Contas e transações com Pluggy",keylineVector("bank"),onOpenFinance)}
+        item{MenuRow("Open Finance","Contas e transações com Pluggy",kattoIconVector("bank"),onOpenFinance)}
         item{Text("Katto · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
     }
 }

@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.16.0
+# APK Android — versão atual 0.17.0
+
+[Baixar APK](Katto-0.17.0.apk) · [Google Drive](https://drive.google.com/file/d/1_n3OvPHfA2vYrmRVpri54iXAjVW8k1f_/view?usp=drivesdk).
+
+- `dev.katto.app`, código 17, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `18829104a0c7051dc099877bf216a8e510c23b39d2037c94ea3de94e80d8edea`.
+- Passaram 130 testes, lint debug e release e compilação release. O APK está alinhado e mantém o certificado da versão 0.16.0.
+- A atualização sobre a versão 0.16.0 foi verificada no emulador Android 15. O Resumo manteve as posições dos controles nos dois temas. A navegação por Extrato, Agenda e Planejar abriu o catálogo de assinaturas, onde foram conferidas as cores dos logos do Spotify e da Netflix.
+
+## 0.16.0
 
 [Baixar APK](Katto-0.16.0.apk) · [Google Drive](https://drive.google.com/file/d/1QnlSnYdyT8TBswIXmAMXGC3NNrQYWElA/view?usp=drivesdk).
 
