@@ -1,0 +1,79 @@
+name: Testar rollback da prévia em projeto isolado
+
+on:
+  push:
+    branches: [test/preview-rollback]
+    paths: ['.github/workflows/preview-rollback-test.yml']
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: katto-preview-rollback-test
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/test/preview-rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAGES_PROJECT: katto-preview-rollback-test
+      PAGES_PUBLIC_URL: https://katto-preview-rollback-test.pages.dev
+      PAGES_RUN_LABEL: github-actions:${{ github.run_id }}:${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar arquivos da prévia
+        run: |
+          python3 preview/assets/fonts/fetch-fonts.py
+          bash preview/build-pages.sh "$RUNNER_TEMP/katto-preview"
+          cp -a "$RUNNER_TEMP/katto-preview" "$RUNNER_TEMP/verified-reference"
+          printf '\n/* publicação de teste */\n' >> "$RUNNER_TEMP/katto-preview/v7/styles.css"
+      - name: Localizar último deploy validado
+        id: previous
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          INITIAL_VERIFIED_DEPLOYMENT: 4c48985d-aa62-41f9-9021-f0c460bcc1a8
+        run: python3 preview/pages-deployment.py prepare
+      - name: Publicar na Cloudflare Pages
+        id: publish
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Configure CLOUDFLARE_ACCOUNT_ID nos secrets do GitHub Actions}"
+          : "${CLOUDFLARE_API_TOKEN:?Configure CLOUDFLARE_PAGES_API_TOKEN nos secrets do GitHub Actions}"
+          npx --yes wrangler@4.162.0 pages deploy "$RUNNER_TEMP/katto-preview" \
+            --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA" \
+            --commit-message "$PAGES_RUN_LABEL"
+      - name: Forçar divergência no pacote isolado
+        run: printf '\n/* divergência simulada */\n' >> "$RUNNER_TEMP/katto-preview/v7/styles.css"
+      - name: Verificar prévia pública e arquivos do layout
+        id: verify
+        run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RUNNER_TEMP/katto-preview"
+      - name: Registrar deploy validado
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 preview/pages-deployment.py record
+      - name: Restaurar último deploy validado
+        id: rollback
+        if: ${{ failure() && steps.publish.outcome == 'success' && steps.verify.outcome == 'failure' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+        run: python3 preview/pages-deployment.py restore
+      - name: Verificar a prévia restaurada
+        if: ${{ failure() && steps.rollback.outcome == 'success' }}
+        env:
+          RESTORED_URL: ${{ steps.rollback.outputs.url }}
+        run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RUNNER_TEMP/verified-reference"
