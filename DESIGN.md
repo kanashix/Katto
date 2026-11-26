@@ -187,3 +187,17 @@ Decisões detalhadas e evidência em `docs/design/android-v8.md`, `docs/security
 ## Android 0.17.0 — Solar Linear
 
 Os 49 ícones de interface usam os vetores Solar Linear em grade 24 × 24 e traço de 1,5 unidade. Diretamente em Compose, cada ícone conserva a dimensão, a cor do tema e o rótulo acessível do controle. O Resumo mantém a margem lateral de 24 dp. Logotipos de assinatura e ícone Reserva do launcher usam seus próprios recursos. [Atribuição e licença](app/src/main/assets/katto_notices/SOLAR-ICONS-CC-BY-4.0.txt).
+
+## Android 0.18.0 — alinhamento óptico
+
+Os deslocamentos da prévia aprovada usam a grade de 24 × 24 do vetor. X positivo vai para a direita e Y positivo vai para baixo. A transformação é aplicada apenas aos caminhos desenhados dentro do controle, que conserva tamanho, área de toque e rótulo.
+
+| Ícone | X | Y |
+| --- | ---: | ---: |
+| Editar | 0 | −0,5 |
+| Excluir | 0 | +0,25 |
+| Tema escuro | +0,5 | −0,5 |
+| Baixar | 0 | −0,75 |
+| Gráficos | −0,5 | −0,5 |
+
+Voltar e Agenda permanecem centrados na grade original. A comparação do peso do traço orienta a revisão visual de cada desenho. [Vídeo de referência](https://x.com/Nil_phy_dreamer/status/2124194975571230845).

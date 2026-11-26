@@ -1,9 +1,29 @@
 package dev.katto.app
 
+import androidx.compose.ui.graphics.vector.VectorGroup
 import org.junit.Assert.*
 import org.junit.Test
 
 class KattoVisualAssetsTest {
+    @Test fun opticalOffsetsMatchTheApprovedPreview() {
+        val expected = mapOf(
+            "edit" to (0f to -0.5f),
+            "delete" to (0f to 0.25f),
+            "moon" to (0.5f to -0.5f),
+            "download" to (0f to -0.75f),
+            "chart" to (-0.5f to -0.5f),
+        )
+        val actual = solarLinearPaths.keys.mapNotNull { name ->
+            val icon = kattoIconVector(name)
+            assertEquals(24f, icon.viewportWidth, 0f)
+            assertEquals(24f, icon.viewportHeight, 0f)
+            val artwork = icon.root[0] as? VectorGroup
+            val translation = (artwork?.translationX ?: 0f) to (artwork?.translationY ?: 0f)
+            (name to translation).takeUnless { translation == (0f to 0f) }
+        }.toMap()
+        assertEquals(expected, actual)
+    }
+
     @Test fun identifiesSpecificSubscriptionButNotAmbiguousOrTransfers() {
         assertEquals("netflix", subscriptionFor("NETFLIX.COM", "subscriptions", "expense")?.id)
         assertEquals("spotify", subscriptionFor("SPOTIFY PREMIUM", "other", "expense", true)?.id)

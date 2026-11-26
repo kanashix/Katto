@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,12 +85,25 @@ private fun brandVector(paths: List<String>): ImageVector =
 
 private val kattoIconCache = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
+// Optical adjustments in the 24 × 24 viewport, independent of control layout.
+private val solarOpticalOffsets = mapOf(
+    "edit" to Offset(0f, -0.5f),
+    "delete" to Offset(0f, 0.25f),
+    "moon" to Offset(0.5f, -0.5f),
+    "download" to Offset(0f, -0.75f),
+    "chart" to Offset(-0.5f, -0.5f),
+)
+
 internal fun kattoIconVector(name: String): ImageVector {
     val icon = if (name in solarLinearPaths) name else "grid"
     return kattoIconCache.computeIfAbsent(icon) {
         ImageVector.Builder(name = icon, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
-            // Match the direction of the contactless marks on the card.
-            if (icon == "contactless") addGroup(rotate = 90f, pivotX = 12f, pivotY = 12f)
+            val offset = solarOpticalOffsets[icon]
+            val contactless = icon == "contactless"
+            when {
+                offset != null -> addGroup(translationX = offset.x, translationY = offset.y)
+                contactless -> addGroup(rotate = 90f, pivotX = 12f, pivotY = 12f)
+            }
             solarLinearPaths.getValue(icon).forEach { path ->
                 addPath(
                     pathData = PathParser().parsePathString(path.data).toNodes(),
@@ -99,7 +113,7 @@ internal fun kattoIconVector(name: String): ImageVector {
                     strokeLineJoin = path.join,
                 )
             }
-            if (icon == "contactless") clearGroup()
+            if (offset != null || contactless) clearGroup()
         }.build()
     }
 }

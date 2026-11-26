@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 — alinhamento óptico
+
+- Ajusta os vetores Solar Linear de Editar, Excluir, Tema escuro, Baixar e Gráficos dentro das áreas atuais dos controles.
+
 ## 0.17.0 — ícones Solar Linear
 
 - Atualiza 49 ícones de interface do Android para Solar Linear, preservando dimensões, cores, rótulos acessíveis e layout.

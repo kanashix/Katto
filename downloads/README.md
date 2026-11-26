@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.17.0
+# APK Android — versão atual 0.18.0
+
+[Baixar APK](Katto-0.18.0.apk) · [Google Drive](https://drive.google.com/file/d/1eqdhmCO9KJNOQmWb9E4MtlozozVr2Shx/view?usp=drivesdk).
+
+- `dev.katto.app`, código 18, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `239255f3cd67d963ead7580420175f3e3aed7592bb6b2e356d0d1fb908ab26ac`.
+- Passaram 131 testes, lint debug e release e compilação release. O APK está alinhado e mantém o certificado da versão 0.17.0.
+- A atualização sobre a versão 0.17.0 passou no emulador Android 15. Os controles do Resumo mantiveram suas posições nos dois temas. Na captura do tema claro, a diferença se limitou ao ícone de lua, com deslocamento medido de cerca de 0,77 px para a direita e para cima em uma tela de densidade 240 dpi. O logo da Netflix conservou a cor original no catálogo.
+
+## 0.17.0
 
 [Baixar APK](Katto-0.17.0.apk) · [Google Drive](https://drive.google.com/file/d/1_n3OvPHfA2vYrmRVpri54iXAjVW8k1f_/view?usp=drivesdk).
 
