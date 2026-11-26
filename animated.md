@@ -59,3 +59,7 @@ A barra mostra saldo/alvo com limite visual de 100%; texto percentual e valores 
 ## Calendário e exclusão — 0.10.0
 
 O calendário e a confirmação usam diálogos Material3, respeitando o movimento do sistema. Cancelar conserva o estado e o foco retorna ao contexto anterior. A exclusão não usa saída animada que esconda valores: só retira o objetivo depois de confirmar a gravação. O preview restaura foco ao abrir a confirmação e ao encerrar a operação.
+
+## Extrato, Cofrinhos e Open Finance — 0.15.0
+
+As abas têm larguras fixas e alvo mínimo de 48 dp. O indicador do Extrato e da revisão bancária desliza com o token padrão (180 ms) e respeita a escala de duração do Android. A pílula de Reservas e Metas troca de posição junto com o texto para preservar o contraste durante a seleção. A lista e os textos de status mudam imediatamente.

@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.14.0
+# APK Android — versão atual 0.15.0
+
+[Baixar APK](Katto-0.15.0.apk) · [Google Drive](https://drive.google.com/file/d/1W7-eIrUuflthOSZ5hRjvKFY-PCAWTcJJ/view?usp=drivesdk).
+
+- `dev.katto.app`, código 15, minSdk 26 e targetSdk 35.
+- 7.677.451 bytes. SHA-256 `d5761bfe5568d0cce867a81801eab123a5c53d9b0d06c4ba8a406b68a36fdb60`.
+- Passaram 130 testes, lint e compilação release. Alinhamento, pacote e certificado conferidos. Instale como atualização da versão 0.14.0 para preservar os dados.
+- As mudanças são de apresentação. O Open Finance reutiliza a classificação e os vínculos já disponíveis.
+
+## 0.14.0
 
 [Baixar APK](Katto-0.14.0.apk) · [Google Drive](https://drive.google.com/file/d/1bUAM5H1HCvQOaIKwnmR6qupIlLwIBgQh/view?usp=drivesdk).
 

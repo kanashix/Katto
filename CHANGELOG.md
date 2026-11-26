@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 — Extrato por dia, Cofrinhos e revisão bancária
+
+- Agrupa o Extrato por data, com separadores recuados, abas em linha e filtros avançados.
+- Unifica Reservas e Metas em um controle segmentado em pílulas.
+- No Open Finance, apresenta feedback de sucesso, atenção e erro e permite consultar Todos, Pendentes ou Revisar, com acesso à classificação existente.
+
 ## 0.14.0 — ícone Reserva
 
 - Aplica o ícone Reserva ao launcher Android, com fundo Platinum, cofrinho Rich Black e moeda vermelha.

@@ -1,10 +1,15 @@
 package dev.katto.app
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +79,65 @@ fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
 fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier = modifier.fillMaxWidth(), shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md), content = content)
+    }
+}
+
+internal enum class KattoTabStyle { LINE, PILL, SEGMENT }
+
+@Composable
+internal fun KattoTabs(
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    style: KattoTabStyle,
+) {
+    val colors = MaterialTheme.colorScheme
+    val framed = style != KattoTabStyle.LINE
+    val shape = if (style == KattoTabStyle.PILL) CircleShape else ShapeTokens.small
+    val track = if (framed) Modifier.background(colors.surfaceContainerLow, shape).padding(Space.xs) else Modifier
+    BoxWithConstraints(Modifier.fillMaxWidth().then(track)) {
+        val slotWidth = maxWidth / labels.size
+        val offset by animateDpAsState(
+            targetValue = slotWidth * selected,
+            animationSpec = if (style == KattoTabStyle.PILL) snap() else tween(MotionTokens.standard),
+            label = "indicador de aba",
+        )
+        if (framed) {
+            val fill = if (style == KattoTabStyle.PILL) colors.primary else colors.surfaceContainerHighest
+            Box(Modifier.matchParentSize()) {
+                Surface(
+                    modifier = Modifier.offset(x = offset).width(slotWidth).fillMaxHeight(),
+                    shape = shape,
+                    color = fill,
+                    border = if (style == KattoTabStyle.SEGMENT) androidx.compose.foundation.BorderStroke(1.dp, colors.outline) else null,
+                ) {}
+            }
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            labels.forEachIndexed { index, label ->
+                val active = index == selected
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = Space.xxl)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(horizontal = Space.xs, vertical = Space.sm),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val ink = when {
+                        active && style == KattoTabStyle.PILL -> colors.onPrimary
+                        active -> colors.onSurface
+                        else -> colors.onSurfaceVariant
+                    }
+                    Text(label, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
+        if (!framed) {
+            HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = colors.outlineVariant)
+            Box(Modifier.align(Alignment.BottomStart).offset(x = offset).width(slotWidth).height(2.dp).background(colors.primary))
+        }
+
     }
 }
 

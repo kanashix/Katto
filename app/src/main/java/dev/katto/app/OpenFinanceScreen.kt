@@ -9,8 +9,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -26,7 +29,6 @@ import java.io.IOException
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
@@ -51,8 +53,58 @@ internal fun bankFailure(error: Exception): String = when(error) {
     else -> "A atualização não foi concluída. Tente novamente; sua última cópia continua disponível."
 }
 
+internal enum class BankReviewFilter(val label: String) {
+    ALL("Todos"), PENDING("Pendentes"), REVIEW("Revisar");
+
+    fun includes(entry: Entry): Boolean = when (this) {
+        ALL -> true
+        PENDING -> entry.bankStatus == "PENDING"
+        REVIEW -> entry.bankNeedsReview
+    }
+}
+
+internal fun bankReviewEntries(entries: List<Entry>, accounts: Set<String>, selectedAccount: String?): List<Entry> =
+    entries.filter { it.bankAccountId in accounts && (selectedAccount == null || it.bankAccountId == selectedAccount) }
+
+private enum class BankFeedbackTone { INFO, SUCCESS, ATTENTION, ERROR }
+private data class BankFeedback(val title: String, val description: String, val tone: BankFeedbackTone)
+
 @Composable
-fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusConsumed: (FinanceLoginStatus) -> Unit = {}) {
+private fun BankFeedbackPanel(feedback: BankFeedback) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val (background, foreground, icon) = when (feedback.tone) {
+        BankFeedbackTone.INFO -> Triple(colors.surfaceContainerLow, colors.onSurface, "info")
+        BankFeedbackTone.SUCCESS -> if (dark) Triple(Color(0xFF163427), Color(0xFF91E2B0), "check")
+            else Triple(Color(0xFFD9EBDE), Color(0xFF155B36), "check")
+        BankFeedbackTone.ATTENTION -> if (dark) Triple(Color(0xFF382A17), Color(0xFFFFD187), "info")
+            else Triple(Color(0xFFF4E4C8), Color(0xFF6C4000), "info")
+        BankFeedbackTone.ERROR -> if (dark) Triple(Color(0xFF48252E), Color(0xFFFFB1BB), "info")
+            else Triple(Color(0xFFF1DCE3), Color(0xFF861934), "info")
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = ShapeTokens.surface,
+        color = background,
+        contentColor = foreground,
+    ) {
+        Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Icon(keylineVector(icon), contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(feedback.title, style = MaterialTheme.typography.titleSmall)
+                Text(feedback.description, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+fun OpenFinanceScreen(
+    ledger: Snapshot,
+    loginStatus: FinanceLoginStatus?,
+    onLoginStatusConsumed: (FinanceLoginStatus) -> Unit,
+    onEntry: (Entry) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val plugin = remember(context) { PluggyPlugin(context) }
@@ -64,7 +116,7 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
     var busy by remember { mutableStateOf(false) }
     val controlsDisabled = busy || loginStatus == FinanceLoginStatus.Verifying
     var error by remember { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<BankFeedback?>(null) }
     var pending by remember { mutableStateOf(plugin.pending() != null) }
     var loginPending by remember { mutableStateOf(plugin.hasPendingLogin()) }
     var resume by remember { mutableIntStateOf(0) }
@@ -92,16 +144,16 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
     suspend fun refreshConnection() {
         val result = plugin.connectionState()
         if(result?.state == "completed") {
-            plugin.sync();loadCache();notice = "Instituição conectada. Dados bancários atualizados."
-        } else if(result?.state == "cancelled") notice = "A conexão foi cancelada. Você pode tentar novamente."
-        else if(result?.state == "expired") notice = "A conexão temporária expirou. Toque em Conectar instituição para recomeçar."
+            plugin.sync();loadCache();notice = BankFeedback("Instituição conectada", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS)
+        } else if(result?.state == "cancelled") notice = BankFeedback("Conexão cancelada", "Você pode tentar novamente.", BankFeedbackTone.INFO)
+        else if(result?.state == "expired") notice = BankFeedback("Autorização expirada", "Toque em Conectar instituição para recomeçar.", BankFeedbackTone.ATTENTION)
         connections = plugin.connections()
     }
     fun connect(id: String? = null) = run {
         val launch = plugin.createConnection(id)
         try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(launch.url)).addCategory(Intent.CATEGORY_BROWSABLE)) }
         catch (_: android.content.ActivityNotFoundException) { throw OpenFinanceException(0,"Instale ou habilite um navegador para abrir a autorização bancária.") }
-        notice = "Conclua a autorização no navegador e volte ao Katto."
+        notice = BankFeedback("Autorização em andamento", "Conclua a autorização no navegador e volte ao Katto.", BankFeedbackTone.ATTENTION)
     }
     fun login() = run {
         val launch = plugin.beginLogin("Katto para Android")
@@ -119,7 +171,7 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                 try {
                     loadCache()
                     connections = snapshot.connections
-                    notice = "Login concluído. Você já pode conectar uma instituição."
+                    notice = BankFeedback("Login concluído", "Você já pode conectar uma instituição.", BankFeedbackTone.SUCCESS)
                     connections = plugin.connections()
                 } finally {
                     onLoginStatusConsumed(loginStatus)
@@ -150,9 +202,28 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
     }
     BackHandler(accountId != null) { accountId = null }
     val selected = snapshot.accounts.firstOrNull { it.id == accountId }
+    var reviewFilter by rememberSaveable(selected?.id) { mutableStateOf(BankReviewFilter.ALL) }
+    val scopedEntries = remember(ledger.entries, snapshot.accounts, selected?.id) {
+        val ids = snapshot.accounts.mapTo(hashSetOf()) { it.id }
+        bankReviewEntries(ledger.entries, ids, selected?.id)
+    }
+    val reviewCount = scopedEntries.count { it.bankNeedsReview }
+    val reviewEntries = remember(scopedEntries, reviewFilter) { scopedEntries.filter(reviewFilter::includes) }
+    val feedback = when {
+        error != null -> BankFeedback("Não foi possível concluir", error.orEmpty(), BankFeedbackTone.ERROR)
+        controlsDisabled -> BankFeedback(
+            if (authorized && loginStatus != FinanceLoginStatus.Verifying) "Atualizando sua conexão…" else "Processando login…",
+            "Aguarde a conclusão.", BankFeedbackTone.INFO,
+        )
+        notice != null -> notice
+        pending -> BankFeedback("Autorização pendente", "Conclua a autorização e toque em Verificar conexão.", BankFeedbackTone.ATTENTION)
+        reviewCount > 0 -> BankFeedback("Categoria a revisar", "Use a aba Revisar nas transações bancárias.", BankFeedbackTone.ATTENTION)
+        snapshot.syncedAt != null -> BankFeedback("Sincronizado", "Cópia no aparelho · ${lastBankSync(snapshot.syncedAt.orEmpty())}", BankFeedbackTone.SUCCESS)
+        else -> null
+    }
     LaunchedEffect(authorized,autoSync) { if(authorized && autoSync) BankSync.schedule(context) }
     val padding = PaddingValues(start=Space.lg,end=Space.lg,top=Space.md,bottom=Space.lg)
-    LazyColumn(contentPadding=padding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.md)) {
                 Text("Atualizar extrato automaticamente",modifier=Modifier.weight(1f))
@@ -167,11 +238,6 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                 Text(if(selected == null) "Conexões bancárias" else selected.name,style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f))
             }
         }
-        item { if(controlsDisabled) { LinearProgressIndicator(Modifier.fillMaxWidth());Spacer(Modifier.height(Space.sm));Text(if (authorized && loginStatus != FinanceLoginStatus.Verifying) "Atualizando sua conexão…" else "Processando login…",style=MaterialTheme.typography.bodySmall,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
-        error?.let { value -> item { Surface(color=MaterialTheme.colorScheme.errorContainer,contentColor=MaterialTheme.colorScheme.onErrorContainer,shape=ShapeTokens.surface) {
-            Row(Modifier.padding(Space.md),horizontalArrangement=Arrangement.spacedBy(Space.sm)) { Icon(keylineVector("info"),null);Text(value,modifier=Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) }
-        } } }
-        notice?.let { value -> item { Text(value,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
         if(!authorized) {
             item {
                 Text(
@@ -187,21 +253,31 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                 }
             }
             if (loginPending) item {
-                TextButton(onClick={run { plugin.cancelLogin(); notice = "Login cancelado." }},enabled=!controlsDisabled) {
+                TextButton(onClick={run { plugin.cancelLogin(); notice = BankFeedback("Login cancelado", "Você pode entrar com e-mail a qualquer momento.", BankFeedbackTone.INFO) }},enabled=!controlsDisabled) {
                     Text("Cancelar login")
                 }
             }
         } else {
             item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(keylineVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick={run { plugin.sync();loadCache();connections=snapshot.connections;notice="Dados bancários atualizados." }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(keylineVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
+                OutlinedButton(onClick={run { plugin.sync();loadCache();connections=snapshot.connections;notice = BankFeedback("Sincronizado", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(keylineVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
                 if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
             } }
         }
         if(!authorized && (snapshot.syncedAt != null || snapshot.accounts.isNotEmpty())) item {
             TextButton(onClick={forget=true},enabled=!controlsDisabled) { Text("Apagar cópia bancária deste aparelho") }
         }
-        snapshot.syncedAt?.let { value -> item { Text("Cópia no aparelho · ${lastBankSync(value)}",style=MaterialTheme.typography.bodySmall) } }
+        feedback?.let { value ->
+            item(key = "bank-feedback") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    if (controlsDisabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    BankFeedbackPanel(value)
+                    if (snapshot.syncedAt != null && value.title != "Sincronizado") {
+                        Text("Cópia no aparelho · ${lastBankSync(snapshot.syncedAt.orEmpty())}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         if(selected != null) {
             item { TextButton(onClick={accountId=null}) { Icon(keylineVector("back"),null);Spacer(Modifier.width(Space.sm));Text("Todas as contas") } }
             item { KattoPanel {
@@ -209,19 +285,6 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                 Text(bankMoney(selected.balanceMinor,selected.currency),style=MaterialTheme.typography.headlineMedium)
                 if(selected.currency!="BRL") Text("Moeda da conta: ${selected.currency}",style=MaterialTheme.typography.bodySmall)
             } }
-            item { Heading("Transações bancárias") }
-            val transactions = snapshot.transactions.filter { it.accountId == selected.id }.sortedWith(compareByDescending<BankTransaction>{it.occurredOn}.thenBy{it.id})
-            if(transactions.isEmpty()) item { Text("Nenhuma transação disponível nesta cópia. Atualize após a instituição concluir o processamento.") }
-            items(transactions,key={it.accountId+":"+it.id}) { value ->
-                Column(verticalArrangement=Arrangement.spacedBy(Space.xs)) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.md)) {
-                        Text(value.description,style=MaterialTheme.typography.bodyLarge,modifier=Modifier.weight(1f))
-                        Text((if(value.direction=="CREDIT") "+" else "−")+bankMoney(value.amountMinor,value.currency),style=MaterialTheme.typography.bodyMedium)
-                    }
-                    Text("${LocalDate.parse(value.occurredOn).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))} · ${if(value.status=="PENDING") "Pendente" else "Confirmada"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    HorizontalDivider()
-                }
-            }
         } else {
             if(connections.isNotEmpty()) item { Heading("Instituições") }
             items(connections,key={it.id}) { value -> KattoPanel {
@@ -245,11 +308,38 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                     Text(if(value.type=="CREDIT") "Cartão de crédito · ${value.currency}" else "Conta bancária · ${value.currency}",style=MaterialTheme.typography.bodySmall)
                 }
             } }
+        }
+        if (snapshot.accounts.isNotEmpty()) {
+            item(key = "bank-review-tabs") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Heading("Transações bancárias")
+                    KattoTabs(
+                        BankReviewFilter.entries.map { it.label }, reviewFilter.ordinal,
+                        { reviewFilter = BankReviewFilter.entries[it] }, KattoTabStyle.SEGMENT,
+                    )
+                    val count = reviewEntries.size
+                    Text(if (count == 1) "1 lançamento" else "$count lançamentos", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (reviewEntries.isEmpty()) item(key = "bank-review-empty") {
+                Text(when (reviewFilter) {
+                    BankReviewFilter.ALL -> "Nenhuma transação disponível nesta cópia."
+                    BankReviewFilter.PENDING -> "Nenhuma transação pendente no banco."
+                    BankReviewFilter.REVIEW -> "Nenhuma categoria para revisar."
+                })
+            }
+            items(reviewEntries, key = { it.id }) { entry ->
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
+                    EntryRow(entry, ledger, isPending = entry.bankStatus == "PENDING") { onEntry(entry) }
+                }
+            }
+        }
+        if (selected == null) {
             item { Text("Saldos informados pela instituição já incluem seu histórico bancário. Os registros manuais do Katto permanecem na sua organização financeira.",style=MaterialTheme.typography.bodySmall) }
-            if(authorized) item { TextButton(onClick={revoke=true},enabled=!controlsDisabled) { Text("Remover autorização deste aparelho") } }
+            if (authorized) item { TextButton(onClick={revoke=true},enabled=!controlsDisabled) { Text("Remover autorização deste aparelho") } }
         }
     }
-    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice="Instituição desconectada." }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
-    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice="Cópia bancária removida deste aparelho." }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
-    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre com seu e-mail. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice="Autorização do aparelho removida." }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
+    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
+    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
+    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre com seu e-mail. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre com e-mail para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
 }
