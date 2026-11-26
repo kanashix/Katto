@@ -39,6 +39,7 @@ class FinanceTest {
     @Test fun installmentsUseCardDayRatherThanDriftingAfterFebruary() {
         val rows = Finance.installmentEntries("Viagem", 1000, 3, LocalDate.of(2027, 1, 3), card.copy(closingDay = 10, dueDay = 31), "leisure")
         assertEquals(listOf("2027-01-31", "2027-02-28", "2027-03-31"), rows.map { it.date })
+        assertEquals(List(3) { "2027-01-03" }, rows.map { it.purchaseDate })
         assertEquals(1, rows.map { it.purchaseId }.distinct().size)
         assertEquals(listOf(1, 2, 3), rows.map { it.installment })
     }

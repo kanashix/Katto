@@ -54,7 +54,10 @@ class FinanceStoreTest {
     @Test fun backupRoundTripPreservesEveryCollectionAndTransfer() {
         val card = Card("card", "Cartão", 500_000, 20, 5)
         store.saveCard(card)
-        store.saveEntries(Finance.installmentEntries("Notebook", 10_001, 3, LocalDate.now(), card, "other"))
+        val purchase = Finance.installmentEntries("Notebook", 10_001, 3, LocalDate.of(2026, 11, 21), card, "other")
+        store.saveEntries(purchase)
+        val storedPurchase = store.read().entries.filter { it.purchaseId == purchase.first().purchaseId }
+        assertEquals(purchase, storedPurchase.sortedBy { it.installment })
         store.saveEntry(expense())
         store.saveRecurring(Recurring("rent", "Aluguel", 20_000, "expense", "home", 10))
         store.generateMonth(YearMonth.now())
@@ -67,6 +70,23 @@ class FinanceStoreTest {
         store.saveEntry(expense("temporary"))
         store.importBackup(backup)
         assertEquals(expected, store.read())
+    }
+    @Test fun restoresCardPurchaseWithoutAnOriginalDateFromOlderBackup() {
+        val card = Card("card", "Cartão", 500_000, 22, 25)
+        store.saveCard(card)
+        val purchase = Finance.installmentEntries("Notebook", 10_001, 1, LocalDate.of(2026, 11, 20), card, "other").single()
+        store.saveEntries(listOf(purchase))
+        val backup = JSONObject(store.exportBackup())
+        val row = backup.getJSONArray("entries").getJSONObject(0)
+
+        row.put("purchaseDate", "2026-02-30")
+        expectInvalid { store.importBackup(backup.toString()) }
+        assertEquals(purchase, store.read().entries.single())
+
+        row.remove("purchaseDate")
+        store.importBackup(backup.toString())
+        assertEquals(purchase.copy(purchaseDate = ""), store.read().entries.single())
+        assertEquals("2026-11-25", store.read().entries.single().date)
     }
     @Test fun invalidLastCollectionDoesNotEraseOrPartiallyReplaceData() {
         store.saveEntry(expense())

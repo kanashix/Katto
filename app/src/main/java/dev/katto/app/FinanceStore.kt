@@ -361,7 +361,10 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 /** Codificação explícita evita reflection, serialização de classes arbitrárias ou código executável. */
 private object Json {
     fun entry(e: Entry) = JSONObject().put("id", e.id).put("title", e.title).put("amount", e.amount).put("kind", e.kind).put("date", e.date).put("category", e.category).put("paid", e.paid).put("cardId", e.cardId).put("purchaseId", e.purchaseId).put("installment", e.installment).put("installmentCount", e.installmentCount).put("assetId", e.assetId).put("transferIn", e.transferIn).put("invoiceMonth", e.invoiceMonth).put("settledOn", e.settledOn)
-    fun entry(j: JSONObject) = Entry(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("date"), j.getString("category"), bool(j, "paid"), j.getString("cardId"), j.getString("purchaseId"), integer(j, "installment"), integer(j, "installmentCount"), j.getString("assetId"), bool(j, "transferIn"), j.getString("invoiceMonth"), j.getString("settledOn"))
+        .apply { if (e.purchaseDate.isNotEmpty()) put("purchaseDate", e.purchaseDate) }
+    fun entry(j: JSONObject) = Entry(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("date"), j.getString("category"), bool(j, "paid"), j.getString("cardId"), j.getString("purchaseId"), integer(j, "installment"), integer(j, "installmentCount"), j.getString("assetId"), bool(j, "transferIn"), j.getString("invoiceMonth"), j.getString("settledOn"),
+        purchaseDate = optionalString(j, "purchaseDate", ""),
+    )
     fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position).put("icon", c.icon).put("group", c.group)
     fun category(j: JSONObject): Category {
         val id = j.getString("id")

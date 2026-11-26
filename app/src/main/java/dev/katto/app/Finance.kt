@@ -28,6 +28,7 @@ data class Entry(
     val bankNeedsReview: Boolean = false,
     val bankManualEntryId: String = "",
     val bankCategoryDirection: BankCategoryDirection? = null,
+    val purchaseDate: String = "",
 )
 
 data class Category(
@@ -126,6 +127,10 @@ object Finance {
         LocalDate.parse(e.date)
         require(e.settledOn.isEmpty() || e.paid) { "Lançamento pendente não possui data de liquidação." }
         if (e.settledOn.isNotEmpty()) LocalDate.parse(e.settledOn)
+        if (e.purchaseDate.isNotEmpty()) {
+            require(e.kind == "expense" && e.cardId.isNotEmpty()) { "Data da compra exige uma despesa no cartão." }
+            require(runCatching { LocalDate.parse(e.purchaseDate) }.isSuccess) { "Data da compra inválida." }
+        }
         require(e.cardId.length <= 160 && e.purchaseId.length <= 160 && e.assetId.length <= 165) { "Identificador muito longo." }
         require(e.installmentCount in 0..360 && e.installment in 0..e.installmentCount) { "Parcelamento inválido." }
         require((e.installmentCount == 0) == (e.installment == 0)) { "Número da parcela inválido." }
@@ -258,7 +263,19 @@ object Finance {
         val firstDue = invoiceDueDate(purchaseDate, card)
         val purchaseId = identifier()
         return splitInstallments(total, count).mapIndexed { index, amount ->
-            Entry(title = title, amount = amount, kind = "expense", date = dayInMonth(YearMonth.from(firstDue).plusMonths(index.toLong()), card.dueDay).toString(), category = category, cardId = card.id, purchaseId = purchaseId, installment = index + 1, installmentCount = count).also(::validate)
+            val dueDate = dayInMonth(YearMonth.from(firstDue).plusMonths(index.toLong()), card.dueDay)
+            Entry(
+                title = title,
+                amount = amount,
+                kind = "expense",
+                date = dueDate.toString(),
+                category = category,
+                cardId = card.id,
+                purchaseId = purchaseId,
+                installment = index + 1,
+                installmentCount = count,
+                purchaseDate = purchaseDate.toString(),
+            ).also(::validate)
         }
     }
 

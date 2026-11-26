@@ -2,11 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.21.0
+## APK Android atual — 0.21.1
 
-[Baixar APK](downloads/Katto-0.21.0.apk) · [Google Drive](https://drive.google.com/file/d/1P6ZTSCTGoPBN2X_7MB9XcJUi6JvwWHGj/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.21.1.apk) · [Google Drive](https://drive.google.com/file/d/1PC07WGa2qXbCmnvTXLI-5bIreCElGKq0/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
-Selecione a data de lançamentos, compras no cartão e metas pelo calendário. Os formulários exibem a data em dia, mês e ano.
+O Katto salva a data escolhida no calendário para novas compras no cartão e a mostra junto ao vencimento da fatura. Compras antigas mantêm o vencimento, pois a data original ainda não era registrada.
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 
@@ -106,7 +106,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 - Kotlin, Compose e componentes Material 3 mantêm navegação, teclado, acessibilidade e tema coerentes com Android.
 - SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema SQLite permanece na versão 2; backup exporta versão 4 e aceita versões 1, 2, 3 e 4. A data opcional preserva os cofrinhos anteriores como reservas sem prazo.
 - Dinheiro é `Long` em centavos, BRL. A divisão de parcelas distribui o resto de forma determinística, sem ponto flutuante.
-- `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. Fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
+- `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. A data original da compra fica em `purchaseDate`, quando disponível. A fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.
 - Cofrinhos continuam no patrimônio, mas saem do caixa disponível. Posições de investimento representam patrimônio anterior informado; ajustá-las não cria entradas/saídas no caixa.
 - Recorrências mensais começam no mês de criação e ajustam dias 29–31 ao último dia válido. Excluir uma ocorrência não a recria ao reabrir o mês. Encerrar a regra preserva ocorrências já materializadas; remova previsões indesejadas pelo extrato.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1 — data original da compra no cartão
+
+- Salva a data escolhida no calendário e a exibe nos detalhes da compra e nos cartões. Cada parcela mantém o vencimento calculado pela fatura.
+- Backups guardam a data original quando disponível. Compras antigas continuam com o vencimento registrado.
+
 ## 0.21.0 — seleção de datas pelo calendário
 
 - Use o calendário para escolher datas em lançamentos, compras no cartão e prazos de metas. Os formulários mostram as datas no formato brasileiro.

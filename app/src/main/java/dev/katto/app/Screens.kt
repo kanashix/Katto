@@ -456,6 +456,13 @@ fun CardsScreen(
                         CategoryBadge(s.categories.firstOrNull { it.id == entry.category })
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                             Text(entry.title, style = MaterialTheme.typography.bodyLarge)
+                            if (entry.purchaseDate.isNotEmpty()) {
+                                Text(
+                                    "Compra em ${LocalDate.parse(entry.purchaseDate).displayDate()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text("Parcela ${entry.installment} de ${entry.installmentCount} · ${remaining[entry.purchaseId] ?: 0} em faturas pendentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(money(entry.amount), style = MaterialTheme.typography.titleSmall)

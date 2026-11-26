@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.21.0
+# APK Android — versão atual 0.21.1
+
+[Baixar APK](Katto-0.21.1.apk) · [Google Drive](https://drive.google.com/file/d/1PC07WGa2qXbCmnvTXLI-5bIreCElGKq0/view?usp=drivesdk).
+
+- `dev.katto.app`, código 22, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `e00a17980720252563d816aeaeaeb9a6295a2feeadc0cd041b82cc0f566b3499`.
+- Passaram 133 testes e o lint. O APK está alinhado e usa o mesmo certificado da versão 0.21.0.
+- Após atualizar e reabrir o app no emulador Android 15, uma compra selecionada em 23/11/2026 apareceu com a data original e o vencimento de 25/12/2026. O cartão de teste fecha no dia 22 e vence no dia 25.
+
+## 0.21.0
 
 [Baixar APK](Katto-0.21.0.apk) · [Google Drive](https://drive.google.com/file/d/1P6ZTSCTGoPBN2X_7MB9XcJUi6JvwWHGj/view?usp=drivesdk).
 

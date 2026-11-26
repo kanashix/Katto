@@ -266,7 +266,9 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     } else if (e.paid) "Realizado" else "Previsto"
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
     AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
-        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${LocalDate.parse(e.date).displayDate()} · $status")
+        val dateLabel = if (isCard && e.kind == "expense") "Vencimento em " else ""
+        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n$dateLabel${LocalDate.parse(e.date).displayDate()} · $status")
+        if (e.purchaseDate.isNotEmpty()) Text("Compra em ${LocalDate.parse(e.purchaseDate).displayDate()}")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
