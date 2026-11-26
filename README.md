@@ -28,7 +28,9 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 
 ## Preview web atual — revisão 07
 
-A revisão atual usa **somente preview web**, conforme pedido do usuário. Abra [a prévia interativa 07](http://127.0.0.1:8916/v7/index.html) após iniciar o servidor na raiz: `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview`. O arquivo é [preview/v7/index.html](preview/v7/index.html); a URL depende do servidor local em execução.
+[Abra a prévia pública do Katto](https://katto-preview.pages.dev/). Ela usa dados fictícios.
+
+Para testar localmente, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` na raiz do repositório e abra a [prévia local](http://127.0.0.1:8916/v7/index.html). O arquivo de entrada é [preview/v7/index.html](preview/v7/index.html).
 
 Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Olive `#3F3F3F`. Superfícies e divisórias usam misturas dessas cores. Vermelho marca a ação, com texto preto de contraste suficiente; receitas/despesas também têm sinal e texto. Satoshi e escala 4/8/16/24/32/48/64 preservadas.
 
