@@ -351,7 +351,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
                 val matches=searchSubscriptions(catalogSearch)
                 if(matches.isEmpty()) item { Text("Nenhuma assinatura encontrada. Tente outro nome.") }
                 items(matches,key={"service-"+it.id}) { service ->
-                    ListItem(leadingContent={SubscriptionBadge(service)},headlineContent={Text(service.name)},supportingContent={Text(service.category + if(service.paths.isEmpty()) " · ícone genérico" else "")})
+                    ListItem(leadingContent={SubscriptionBadge(service)},headlineContent={Text(service.name)},supportingContent={Text(service.category + if(!service.hasIcon) " · ícone genérico" else "")})
                 }
             }
         }

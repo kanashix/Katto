@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Katto · Estudos de ícone</title>
+  <style>
+    @font-face{font-family:Satoshi;src:url('../assets/fonts/Satoshi-Variable.woff2') format('woff2');font-weight:300 900;font-display:swap}
+    :root{--ink:#0A0A11;--paper:#E2E7EA;--red:#F22F16;--olive:#3F3F3F;--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px;--space-7:64px}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--ink);color:var(--paper);font-family:Satoshi,system-ui,sans-serif}
+    main{max-width:1200px;margin:auto;padding:var(--space-6) var(--space-5)}
+    header{display:flex;justify-content:space-between;align-items:start;gap:var(--space-4);margin-bottom:var(--space-5)}
+    .label{margin:0;color:var(--paper);font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.13em}
+    h1{margin:var(--space-2) 0 0;font-size:clamp(32px,6vw,62px);line-height:1.04;letter-spacing:-.055em}
+    fieldset{margin:0;padding:0;border:0;min-width:0}
+    legend{padding:0;margin-bottom:var(--space-1);font-size:13px}
+    .masks{display:flex;gap:var(--space-2);flex-wrap:wrap}
+    .masks label{display:flex;align-items:center;gap:var(--space-1);padding:var(--space-2);border:1px solid var(--olive);border-radius:var(--space-2);cursor:pointer;font-size:13px}
+    input{accent-color:var(--red);margin:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+    article{min-width:0;border:1px solid var(--olive);border-radius:var(--space-3);overflow:hidden}
+    .stage{min-height:300px;background:var(--olive);display:grid;place-items:center;padding:var(--space-4)}
+    .stage img{width:min(100%,216px);height:auto;aspect-ratio:1}
+    img{display:block;border-radius:23%;flex:none}
+    main:has(#circle:checked) img{border-radius:50%}
+    main:has(#square:checked) img{border-radius:8%}
+    .body{padding:var(--space-4)}
+    h2{margin:0;font-size:26px;letter-spacing:-.04em}
+    .description{margin:var(--space-2) 0 var(--space-4);min-height:3lh;line-height:1.5}
+    .sizes{display:flex;align-items:end;gap:var(--space-3);border-top:1px solid var(--olive);padding-top:var(--space-3)}
+    figure{margin:0;display:grid;justify-items:center;gap:var(--space-2)}
+    figcaption{font-size:11px;font-variant-numeric:tabular-nums}
+    @media(max-width:820px){header{flex-direction:column}.grid{grid-template-columns:1fr}.stage{min-height:0}main{padding:var(--space-5) var(--space-3)}.description{min-height:0}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="label">Katto / Identidade</p><h1>Ícone do aplicativo</h1></div>
+    <fieldset><legend>Máscara de teste</legend><div class="masks">
+      <label><input type="radio" name="mask" id="rounded" checked> Arredondada</label>
+      <label><input type="radio" name="mask" id="circle"> Circular</label>
+      <label><input type="radio" name="mask" id="square"> Quadrada</label>
+    </div></fieldset>
+  </header>
+  <div class="grid">
+    <article>
+      <div class="stage"><img src="dobra.svg" alt="Monograma K em Platinum com recorte vermelho sobre Rich Black"></div>
+      <div class="body"><h2>A. Dobra</h2><p class="description">O K original ganha uma diagonal dividida. O recorte vermelho vira a assinatura visual.</p>
+        <div class="sizes" aria-label="Tamanhos de teste">
+          <figure><img src="dobra.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+          <figure><img src="dobra.svg" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+          <figure><img src="dobra.svg" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+        </div>
+      </div>
+    </article>
+    <article>
+      <div class="stage"><img src="extrato.svg" alt="Página escura sobre fundo vermelho com três linhas e um marcador claro"></div>
+      <div class="body"><h2>B. Extrato</h2><p class="description">Três linhas formam um extrato. O marcador claro destaca um lançamento.</p>
+        <div class="sizes" aria-label="Tamanhos de teste">
+          <figure><img src="extrato.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+          <figure><img src="extrato.svg" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+          <figure><img src="extrato.svg" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+        </div>
+      </div>
+    </article>
+    <article>
+      <div class="stage"><img src="reserva.svg" alt="Cofrinho escuro com uma moeda vermelha sobre fundo Platinum"></div>
+      <div class="body"><h2>C. Reserva</h2><p class="description">Uma moeda entra no cofrinho. A silhueta dá destaque ao hábito de guardar.</p>
+        <div class="sizes" aria-label="Tamanhos de teste">
+          <figure><img src="reserva.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+          <figure><img src="reserva.svg" width="32" height="32" alt=""><figcaption>32 px</figcaption></figure>
+          <figure><img src="reserva.svg" width="16" height="16" alt=""><figcaption>16 px</figcaption></figure>
+        </div>
+      </div>
+    </article>
+  </div>
+</main>
+</body>
+</html>

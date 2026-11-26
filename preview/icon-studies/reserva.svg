@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Reserva</title>
+  <rect width="256" height="256" fill="#E2E7EA"/>
+  <path fill="#0A0A11" fill-rule="evenodd" d="M53 114a18 18 0 0 1 18-18h114a18 18 0 0 1 18 18v55a26 26 0 0 1-26 26H79a26 26 0 0 1-26-26zm31 8v18h88v-18z"/>
+  <circle fill="#F22F16" cx="128" cy="66" r="23"/>
+</svg>

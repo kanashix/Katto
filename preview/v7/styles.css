@@ -594,6 +594,7 @@ body[data-theme="dark"]{--chart-1:#56B4E9;--chart-2:#A494FF;--chart-3:#FF9561;--
 .chart-index{font-size:11px;min-width:var(--space-3);font-variant-numeric:tabular-nums;color:var(--color-muted)}
 .brand-icon{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border-radius:var(--radius-md);background:var(--platinum);color:var(--black)}
 .brand-icon img{width:24px;height:24px;object-fit:contain}
+.brand-icon[data-artwork="true"] img{width:32px;height:32px}
 .catalog-search{margin-top:var(--space-3);margin-bottom:var(--space-3)}
 .subscription-service .transaction-main{min-width:0}
 .subscription-service .transaction-name{overflow-wrap:anywhere}

@@ -26,9 +26,10 @@
         "DISNEYPLUS",
         "DISNEY+"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_disneyplus.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c9/04/20/c9042033-641e-f439-37eb-4ce174e477ff/AppIcon-0-0-1x_U007emarketing-0-8-0-0-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id1446075923"
     },
     {
       "id": "primevideo",
@@ -39,9 +40,10 @@
         "PRIME VIDEO",
         "PRIMEVIDEO"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_primevideo.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/0f/ce/51/0fce51d0-438b-6e58-a389-88d140aca3db/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id545519333"
     },
     {
       "id": "max",
@@ -67,9 +69,10 @@
       "aliases": [
         "GLOBOPLAY"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_globoplay.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/5c/62/13/5c621303-7966-31e3-c1b7-ad87d9337bb6/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id536321738"
     },
     {
       "id": "paramountplus",
@@ -203,9 +206,10 @@
       "aliases": [
         "AMAZON MUSIC"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_amazonmusic.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/35/72/a4/3572a400-de5c-0954-333d-431454be03ea/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id510855668"
     },
     {
       "id": "icloud",
@@ -231,9 +235,10 @@
       "aliases": [
         "GOOGLE ONE"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_googleone.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/03/63/df/0363dfe4-21f3-68cc-f10f-abc29df67195/logo_one_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id1451784328"
     },
     {
       "id": "dropbox",
@@ -259,9 +264,10 @@
         "MICROSOFT 365",
         "OFFICE 365"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_microsoft365.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1f/34/63/1f3463ab-8a76-1319-5d08-75fd1ffe8cfd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id541164041"
     },
     {
       "id": "adobe",
@@ -272,9 +278,10 @@
         "ADOBE CREATIVE CLOUD",
         "ADOBE CREATIVE"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_adobe.png",
+      "iconSource": "https://www.adobe.com/federal/assets/svgs/creative-cloud.svg",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://www.adobe.com/federal/ace1201/products/submenus/design.html"
     },
     {
       "id": "canva",
@@ -285,9 +292,10 @@
         "CANVA PRO",
         "CANVA TEAMS"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_canva.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/84/51/0e/84510e17-e311-0070-9581-47de23ea10fa/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id897446215"
     },
     {
       "id": "notion",
@@ -328,9 +336,10 @@
         "CHATGPT",
         "OPENAI CHATGPT"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_chatgpt.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/04/d8/a7/04d8a7fa-77ca-bf40-12e4-5f32c94b8824/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id6448311069"
     },
     {
       "id": "playstationplus",
@@ -358,9 +367,10 @@
         "XBOX GAME PASS",
         "XBOX GAMEPASS"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_xboxgamepass.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/57/ec/c3/57ecc381-d729-e437-9e06-48e7766d35de/AppIcon-1x_U007epad-0-1-85-220-0.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id736179781"
     },
     {
       "id": "nintendoswitchonline",
@@ -370,9 +380,10 @@
       "aliases": [
         "NINTENDO SWITCH ONLINE"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_nintendoswitchonline.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/dc/1a/26/dc1a26ff-3ade-40a8-a161-5c14f6239af1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id1234806557"
     },
     {
       "id": "eaplay",
@@ -428,9 +439,10 @@
       "aliases": [
         "ALURA"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_alura.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ea/50/32/ea50322e-b56e-d14e-d3f8-f49c98f25df1/AppIcon-Alura-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id1225776635"
     },
     {
       "id": "coursera",
@@ -486,9 +498,10 @@
         "CALM PREMIUM",
         "CALM SUBSCRIPTION"
       ],
-      "icon": null,
-      "iconSource": null,
-      "verifiedAt": "2026-11-20"
+      "icon": "assets/brands/brand_calm.png",
+      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cc/84/b6/cc84b646-19ce-b601-292a-19c98b32f2cf/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.png",
+      "verifiedAt": "2026-11-20",
+      "iconReference": "https://apps.apple.com/br/app/id571800810"
     }
   ]
 }

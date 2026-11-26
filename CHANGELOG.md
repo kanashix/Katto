@@ -1,6 +1,11 @@
 # Changelog
 
-## Não publicado
+## 0.13.0 — ícones de assinaturas
+
+- Preenche 13 marcas que usavam ícone genérico no Android e no preview web, preservando as regras de identificação.
+- Adiciona três estudos para o ícone do Katto com comparação de máscaras e tamanhos.
+
+## Ajustes web
 
 - Mantém diálogos, ações de formulário, abas e filtros do preview web ancorados quando o conteúdo muda.
 - Estabiliza os controles de entrada por e-mail e conexão bancária durante carregamento, validação e falhas.

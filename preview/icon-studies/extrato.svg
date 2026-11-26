@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Extrato</title>
+  <rect width="256" height="256" fill="#F22F16"/>
+  <path fill="#0A0A11" fill-rule="evenodd" d="M73 54h110a16 16 0 0 1 16 16v114a16 16 0 0 1-16 16H73a16 16 0 0 1-16-16V70a16 16 0 0 1 16-16zm14 34v20h82V88zm0 31v20h53v-20zm0 31v20h82v-20z"/>
+  <path fill="#E2E7EA" d="M151 119h18v20h-18z"/>
+</svg>

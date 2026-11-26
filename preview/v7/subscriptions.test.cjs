@@ -20,6 +20,13 @@ assert(catalog.search('musica').some(x=>x.id==='spotify'));
 assert.equal(catalog.icon(catalog.services.find(x=>x.id==='netflix')),'assets/brands/netflix.svg');
 for (const service of catalog.services) {
  assert(service.website.startsWith('https://'));
- if(service.icon){assert(/^assets\/brands\/[a-z0-9]+\.svg$/.test(service.icon));assert(require('node:fs').existsSync(require('node:path').join(__dirname,service.icon)));}
+ assert(/^assets\/brands\/(?:[a-z0-9]+\.svg|brand_[a-z0-9]+\.png)$/.test(service.icon));
+ const fs = require('node:fs');
+ const path = require('node:path');
+ const icon = fs.readFileSync(path.join(__dirname, service.icon));
+ if (service.icon.endsWith('.png')) {
+  assert(service.iconReference.startsWith('https://'));
+  assert.deepEqual(icon,fs.readFileSync(path.resolve(__dirname,'../../app/src/main/res/drawable-nodpi',path.basename(service.icon))));
+ }
 }
 console.log('PASS catálogo: identidade explícita, aliases seguros, ambiguidades, estornos e transferências.');
