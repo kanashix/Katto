@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [restored]
+        scenario: [rollback_failed]
     env:
       PAGES_PUBLIC_URL: https://katto-preview.pages.dev
       SCENARIO: ${{ matrix.scenario }}
