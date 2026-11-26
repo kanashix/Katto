@@ -49,6 +49,22 @@ object Reminders {
     }
 }
 
+internal fun hasDueReminder(store: FinanceStore, today: LocalDate): Boolean {
+    val horizon = today.plusDays(3)
+    for (month in setOf(YearMonth.from(today), YearMonth.from(horizon))) {
+        try {
+            store.generateMonth(month)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IllegalArgumentException) {
+            // A regra inválida ou a lacuna de recorrência não bloqueia compromissos existentes.
+        }
+    }
+    val entries = store.read().entries
+    return entries.any { it.kind == "expense" && it.cardId.isEmpty() && !it.paid && !LocalDate.parse(it.date).isAfter(horizon) } ||
+        Finance.outstandingBills(entries, horizon).isNotEmpty()
+}
+
 /** Execução flexível; Android pode adiar por bateria/Doze. Nunca promete horário exato. */
 class DueReminderWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -57,16 +73,7 @@ class DueReminderWorker(context: Context, parameters: WorkerParameters) : Corout
         if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return@withContext Result.success()
         val today = LocalDate.now()
         try {
-            val pending = FinanceStore(applicationContext).use { store ->
-                store.generateMonth(YearMonth.from(today))
-                // Virada de mês também deve avisar contas dos três próximos dias.
-                store.generateMonth(YearMonth.from(today.plusDays(3)))
-                val snapshot = store.read()
-                val horizon = today.plusDays(3)
-                val direct = snapshot.entries.any { it.kind == "expense" && it.cardId.isEmpty() && !it.paid && !LocalDate.parse(it.date).isAfter(horizon) }
-                val cards = Finance.outstandingBills(snapshot.entries, horizon).isNotEmpty()
-                direct || cards
-            }
+            val pending = FinanceStore(applicationContext).use { hasDueReminder(it, today) }
             currentCoroutineContext().ensureActive()
             if (!Reminders.enabled(applicationContext)) return@withContext Result.success()
             if (pending) {

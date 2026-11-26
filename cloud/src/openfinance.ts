@@ -91,6 +91,35 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
     return row ?? fail(404, 'CONNECTION_NOT_FOUND', 'Conexão não encontrada.');
   }
 
+  // The tombstone blocks reads and webhooks while the remote delete is unresolved.
+  async function finishDisconnection(id: string, owner: string) {
+    try {
+      await provider.deleteItem(id);
+    } catch (error) {
+      if (!(error instanceof ProviderError && error.code === 'provider_not_found')) throw error;
+    }
+    await env.DB.batch([
+      query('DELETE FROM app_authorized_accounts WHERE client_id=? AND connection_id=?', clientId, id),
+      query('DELETE FROM app_page_cursors WHERE client_id=? AND connection_id=?', clientId, id),
+      query("UPDATE app_connect_sessions SET state='cancelled' WHERE client_id=? AND connection_id=? AND state IN ('pending','starting','active')", clientId, id),
+      query("UPDATE app_connections SET status='KATTO_DISCONNECTED' WHERE client_id=? AND id=? AND owner_id=? AND deleted_at IS NOT NULL", clientId, id, owner),
+    ]);
+  }
+
+  async function recoverDisconnections() {
+    const pending = await query(`SELECT id,owner_id FROM app_connections
+      WHERE client_id=? AND deleted_at IS NOT NULL AND status='KATTO_DISCONNECT_PENDING'
+      ORDER BY observed_at ASC LIMIT 5`, clientId).all<{ id: string; owner_id: string }>();
+    for (const row of pending.results) {
+      // Rotate failures so a persistently unavailable item cannot block the rest.
+      const attempt = await query(`UPDATE app_connections SET observed_at=?
+        WHERE client_id=? AND id=? AND owner_id=? AND status='KATTO_DISCONNECT_PENDING'`, now(), clientId, row.id, row.owner_id).run();
+      if (attempt.meta.changes !== 1) continue;
+      try { await finishDisconnection(row.id, row.owner_id); }
+      catch { /* Keep the tombstone for the next scheduled or manual attempt. */ }
+    }
+  }
+
   async function sessionByBrowser(request: Request): Promise<Session> {
     const raw = bearer(request);
     const row = raw ? await query(`SELECT s.* FROM app_connect_sessions s JOIN app_devices d
@@ -215,7 +244,10 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
     await env.DB.batch([
       query('DELETE FROM app_authorized_accounts WHERE client_id=? AND connection_id=?', clientId, row.id),
       ...accounts.map(a => query(`INSERT INTO app_authorized_accounts
-        (client_id,connection_id,account_id,owner_id,currency,verified_at,provider_updated_at) VALUES (?,?,?,?,?,?,?)`, clientId, row.id, a.id, row.owner_id, a.currency, now(), item.updatedAt)),
+        (client_id,connection_id,account_id,owner_id,currency,verified_at,provider_updated_at)
+        SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM app_connections
+          WHERE client_id=? AND id=? AND owner_id=? AND deleted_at IS NULL)`,
+        clientId, row.id, a.id, row.owner_id, a.currency, now(), item.updatedAt, clientId, row.id, row.owner_id)),
     ]);
     await stillAuthorized(request, row);
     return { accounts, snapshotVersion: item.updatedAt };
@@ -311,32 +343,29 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
           ...(row.connection_id && row.state === 'completed' ? { connectionId: row.connection_id } : {}) });
       }
       if (path === '/api/open-finance/connections' && request.method === 'GET') {
-        const rows = await query(`SELECT id,institution_name,status,execution_status,error_code,provider_updated_at
-          FROM app_connections WHERE client_id=? AND owner_id=? AND deleted_at IS NULL ORDER BY observed_at DESC LIMIT 101`, clientId, identity.ownerId).all<{
+        const rows = await query(`SELECT id,institution_name,status,execution_status,error_code,provider_updated_at,deleted_at
+          FROM app_connections WHERE client_id=? AND owner_id=?
+          AND (deleted_at IS NULL OR status<>'KATTO_DISCONNECTED') ORDER BY observed_at DESC LIMIT 101`, clientId, identity.ownerId).all<{
             id: string; institution_name: string; status: string; execution_status: string | null; error_code: string | null; provider_updated_at: string | null;
+            deleted_at: number | null;
           }>();
         if (rows.results.length > 100) return fail(409, 'CONNECTION_LIMIT', 'A lista excede o limite de sincronização. Remova conexões antigas no provedor.');
-        return json({ connections: rows.results.map(row => ({ id: row.id, institutionName: row.institution_name, status: row.status,
+        return json({ connections: rows.results.map(row => ({ id: row.id, institutionName: row.institution_name,
+          status: row.deleted_at === null ? row.status : 'DISCONNECT_PENDING',
           executionStatus: row.execution_status, errorCode: row.error_code, lastUpdatedAt: row.provider_updated_at })) });
       }
       const ownedPath = /^\/api\/open-finance\/connections\/([^/]+)$/.exec(path);
       if (ownedPath && request.method === 'DELETE') {
-        const row = await connection(ownedPath[1], identity.ownerId);
-        // Tombstone before the upstream operation so late webhooks cannot revive it.
-        const deletion = await query('UPDATE app_connections SET deleted_at=? WHERE client_id=? AND id=? AND owner_id=? AND deleted_at IS NULL', now(), clientId, row.id, identity.ownerId).run();
-        if (deletion.meta.changes !== 1) return fail(409, 'DISCONNECT_IN_PROGRESS', 'A desconexão já está em andamento.');
-        try { await provider.deleteItem(row.id); }
-        catch (error) {
-          if (!(error instanceof ProviderError && error.code === 'provider_not_found')) {
-            await query('UPDATE app_connections SET deleted_at=NULL WHERE client_id=? AND id=? AND owner_id=?', clientId, row.id, identity.ownerId).run();
-            throw error;
-          }
-        }
-        await env.DB.batch([
-          query('DELETE FROM app_authorized_accounts WHERE client_id=? AND connection_id=?', clientId, row.id),
-          query('DELETE FROM app_page_cursors WHERE client_id=? AND connection_id=?', clientId, row.id),
-          query("UPDATE app_connect_sessions SET state='cancelled' WHERE client_id=? AND connection_id=? AND state IN ('pending','starting','active')", clientId, row.id),
-        ]);
+        const id = ownedPath[1].toLowerCase();
+        const owner = identity.ownerId;
+        const row = UUID_PATTERN.test(id) ? await query('SELECT status,deleted_at FROM app_connections WHERE client_id=? AND id=? AND owner_id=?',
+          clientId, id, owner).first<{ status: string; deleted_at: number | null }>() : null;
+        if (!row) return fail(404, 'CONNECTION_NOT_FOUND', 'Conexão não encontrada.');
+        if (row.deleted_at !== null && row.status === 'KATTO_DISCONNECTED') return json({ disconnected: true });
+        const marked = await query(`UPDATE app_connections SET deleted_at=COALESCE(deleted_at,?),status='KATTO_DISCONNECT_PENDING',observed_at=?
+          WHERE client_id=? AND id=? AND owner_id=? AND (deleted_at IS NULL OR status<>'KATTO_DISCONNECTED')`,
+          now(), now(), clientId, id, owner).run();
+        if (marked.meta.changes === 1) await finishDisconnection(id, owner);
         return json({ disconnected: true });
       }
       const accountsPath = /^\/api\/open-finance\/connections\/([^/]+)\/accounts$/.exec(path);
@@ -381,7 +410,10 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
         if (page.nextAfter) {
           nextCursor = randomToken();
           await query(`INSERT INTO app_page_cursors(client_id,token_hash,owner_id,connection_id,account_id,upstream_after,provider_updated_at,expires_at)
-            VALUES (?,?,?,?,?,?,?,?)`, clientId, await tokenHash(nextCursor), identity.ownerId, row.id, accountId, page.nextAfter, account.provider_updated_at, now() + 60 * 60_000).run();
+            SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM app_connections
+              WHERE client_id=? AND id=? AND owner_id=? AND deleted_at IS NULL)`,
+            clientId, await tokenHash(nextCursor), identity.ownerId, row.id, accountId, page.nextAfter,
+            account.provider_updated_at, now() + 60 * 60_000, clientId, row.id, identity.ownerId).run();
         }
         await stillAuthorized(request, row);
         return json({ transactions: page.results, nextCursor });
@@ -393,7 +425,7 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
       return json({ code: 'SERVICE_UNAVAILABLE', error: 'Serviço temporariamente indisponível. Tente novamente.' }, 503);
     }
   }
-  return { handle, observeItem };
+  return { handle, observeItem, recoverDisconnections };
 }
 
 /** Bounded cleanup of temporary capabilities; banking ownership is retained. */

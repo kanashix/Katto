@@ -62,7 +62,7 @@ function readerStub() {
     async deleteItem(id: string) {
       calls.push({ operation: 'deleteItem', id });
       if (failure) throw failure;
-      items.delete(id);
+      if (!items.delete(id)) throw new ProviderError('provider_not_found', false);
     },
   } as ReturnType<typeof createPluggyReader>;
   return { reader, items, accounts, transactions, calls, fail: (error?: Error) => { failure = error; } };
@@ -414,6 +414,42 @@ test('reconnection and deletion cannot be directed at another owner connection',
   f.provider.calls.length = 0;
   assert(!(await f.handle(`/api/open-finance/connections/${ITEM_A}/accounts`, 'GET', a.accessToken)).ok);
   assert.equal(f.provider.calls.length, 0);
+});
+
+test('failed provider deletion stays pending without exposing bank data and can be retried', async (t) => {
+  const f = fixture(t);
+  const owner = await f.device(OWNER_A);
+  await f.connection(owner.accessToken);
+  const list = '/api/open-finance/connections', path = list + '/' + ITEM_A;
+  f.provider.fail(new ProviderError('provider_unavailable', true));
+  assert.equal((await f.handle(path, 'DELETE', owner.accessToken)).status, 502);
+  const pending = await (await f.handle(list, 'GET', owner.accessToken)).json() as { connections: {status: string}[] };
+  assert.equal(pending.connections[0]?.status, 'DISCONNECT_PENDING');
+  assert.equal((await f.handle(path + '/accounts', 'GET', owner.accessToken)).status, 404);
+  f.provider.fail();
+  assert((await f.handle(path, 'DELETE', owner.accessToken)).ok);
+  assert((await f.handle(path, 'DELETE', owner.accessToken)).ok);
+  assert.deepEqual(await (await f.handle(list, 'GET', owner.accessToken)).json(), { connections: [] });
+  assert.equal(f.provider.calls.filter(c => c.operation === 'deleteItem').length, 2);
+});
+
+test('scheduled recovery finalizes a deletion after upstream success and local commit failure', async (t) => {
+  const f = fixture(t);
+  const owner = await f.device(OWNER_A);
+  const { item: raw } = await f.connection(owner.accessToken);
+  const path = '/api/open-finance/connections/' + ITEM_A;
+  f.sqlite.exec(`CREATE TRIGGER fail_finalize BEFORE UPDATE ON app_connections
+    WHEN NEW.status='KATTO_DISCONNECTED' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END`);
+  assert.equal((await f.handle(path, 'DELETE', owner.accessToken)).status, 503);
+  assert(!f.provider.items.has(ITEM_A));
+  assert.equal(f.row('SELECT status FROM app_connections WHERE id=?', ITEM_A)?.status, 'KATTO_DISCONNECT_PENDING');
+  await f.api.observeItem(raw);
+  assert.equal(f.row('SELECT status FROM app_connections WHERE id=?', ITEM_A)?.status, 'KATTO_DISCONNECT_PENDING');
+  f.sqlite.exec('DROP TRIGGER fail_finalize');
+  await f.api.recoverDisconnections();
+  assert.equal(f.row('SELECT status FROM app_connections WHERE id=?', ITEM_A)?.status, 'KATTO_DISCONNECTED');
+  assert((await f.handle(path, 'DELETE', owner.accessToken)).ok);
+  assert.equal(f.provider.calls.filter(c => c.operation === 'deleteItem').length, 2);
 });
 
 test('provider failures are sanitized instead of exposing the original exception or credential material', async (t) => {

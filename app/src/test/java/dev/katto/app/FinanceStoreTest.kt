@@ -361,6 +361,15 @@ class FinanceStoreTest {
         assertEquals(listOf("2026-04-30", "2026-03-31", "2026-02-28"), entries.map { it.date })
         assertEquals(-3000L, Finance.projected(entries, LocalDate.of(2026, 4, 30)))
     }
+    @Test fun excessiveRecurrenceGapDoesNotBlockExistingReminders() {
+        val today = LocalDate.of(2037, 1, 30)
+        store.saveRecurring(Recurring("old", "Regra antiga", 1000, "expense", "home", 1, startMonth = "2026-01"))
+        expectInvalid { store.generateMonth(YearMonth.from(today)) }
+        assertFalse(hasDueReminder(store, today))
+        store.saveEntry(expense().copy(date = "2037-02-02", paid = false))
+        assertTrue(hasDueReminder(store, today))
+    }
+
     @Test fun excessiveCatchUpFailsBeforeWritingAndDoesNotTruncate() {
         val start = YearMonth.of(2026, 1)
         store.saveRecurring(Recurring("rent", "Aluguel", 1000, "expense", "home", 1, startMonth = start.toString()))

@@ -393,6 +393,7 @@ class PluggyPlugin(
         val accounts = ArrayList<BankAccount>()
         val transactions = LinkedHashMap<Pair<String,String>,BankTransaction>()
         for(connection in connections) {
+            if (connection.status == "DISCONNECT_PENDING") continue
             currentCoroutineContext().ensureActive()
             val accountsPath = "/api/open-finance/connections/${connection.id}/accounts"
             val accountResponse = request("GET", accountsPath, expected = expected)

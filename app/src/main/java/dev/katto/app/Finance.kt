@@ -255,6 +255,17 @@ object Finance {
         }
     }
 
+    internal fun pendingInstallments(
+        entries: List<Entry>,
+        outstanding: Map<Pair<String, YearMonth>, Long>,
+    ): Map<String, Int> = buildMap {
+        for (entry in entries) {
+            if (entry.purchaseId.isEmpty() || entry.kind != "expense" || entry.cardId.isEmpty()) continue
+            if ((entry.cardId to YearMonth.from(LocalDate.parse(entry.date))) !in outstanding) continue
+            put(entry.purchaseId, getOrDefault(entry.purchaseId, 0) + 1)
+        }
+    }
+
     fun remainingInstallments(entries: List<Entry>, purchaseId: String): Int {
         val outstanding = outstandingBills(entries)
         return entries.count { entry -> entry.purchaseId == purchaseId && entry.kind == "expense" && entry.cardId.isNotEmpty() &&

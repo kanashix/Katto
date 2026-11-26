@@ -74,6 +74,7 @@ export default {
     // D1 is the durable outbox: recover a failed Queue send or expired message.
     const due = await new D1WebhookInbox(env.DB).due(env.CLIENT_ID.toLowerCase(), 25);
     if (due.length) await env.EVENTS.sendBatch(due.map(body => ({ body })));
+    await createOpenFinanceApi(env, provider(env)).recoverDisconnections();
     await cleanupOpenFinance(env);
     await cleanupEmailLogin(env);
   },

@@ -38,6 +38,7 @@ private fun lastBankSync(value: String): String = runCatching {
     DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm",br).format(Instant.parse(value).atZone(ZoneId.systemDefault()))
 }.getOrDefault("data indisponível")
 private fun bankStatus(value: String): String = when(value) {
+    "DISCONNECT_PENDING" -> "Desconexão pendente"
     "UPDATED", "SUCCESS" -> "Atualizada"
     "UPDATING", "CREATED", "QUEUED", "RUNNING" -> "Buscando dados"
     "WAITING_USER_INPUT", "WAITING_USER_ACTION", "USER_INPUT_REQUIRED", "USER_ACTION_REQUIRED" -> "Autorização necessária"
@@ -227,8 +228,8 @@ fun OpenFinanceScreen(loginStatus: FinanceLoginStatus? = null, onLoginStatusCons
                 Text(value.institutionName,style=MaterialTheme.typography.titleMedium)
                 Text(bankStatus(value.status),style=MaterialTheme.typography.bodyMedium)
                 if(authorized) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                    TextButton(onClick={connect(value.id)},enabled=!controlsDisabled) { Text("Reconectar") }
-                    TextButton(onClick={disconnect=value},enabled=!controlsDisabled) { Text("Desconectar") }
+                    if(value.status!="DISCONNECT_PENDING") TextButton(onClick={connect(value.id)},enabled=!controlsDisabled) { Text("Reconectar") }
+                    TextButton(onClick={disconnect=value},enabled=!controlsDisabled) { Text(if(value.status=="DISCONNECT_PENDING") "Tentar desconectar novamente" else "Desconectar") }
                 }
             } }
             item { Heading("Contas bancárias") }

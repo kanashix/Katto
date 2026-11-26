@@ -1,5 +1,7 @@
 # Katto — webhook em hospedagem gratuita
 
+A desconexão persistente da versão 0.12.0 reutiliza o cron existente e dispensa migração de schema. Consulte o [contrato e a validação](../docs/validation-v12.md) antes de publicar o Worker atualizado.
+
 ## Integração Android 0.4.0
 
 Este Worker também atende login por e-mail, sessões Connect, propriedade de conexões e consultas de contas/transações. O [contrato atual](../docs/specs/openfinance.md) descreve rotas, configuração Firebase e cache separado no Android. A entrada exige `AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` e `AUTH_ALLOWED_EMAIL_SHA256`; sem configuração completa, fica fechada. Use o Firebase Spark sem faturamento e confirme o usuário permitido. Nunca registre o endereço pessoal em Git.

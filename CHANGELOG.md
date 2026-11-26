@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 — desconexão, lembretes e faturas
+
+- Registra e retoma desconexões pendentes no Worker, com nova tentativa no Android.
+- Mantém lembretes de compromissos existentes quando uma recorrência tem lacuna excessiva.
+- Reutiliza saldos de faturas e contagens de parcelas nas telas. [Validação](docs/validation-v12.md).
+
 ## 0.11.0 — auditoria e simplificações — 2026-11-25
 
 - Corrige carregamento inicial, quitação de cartão com nome longo, detalhe das parcelas quitadas e gráfico mensal sem despesas.

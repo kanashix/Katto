@@ -28,6 +28,13 @@ private val contentPadding = PaddingValues(start=Space.lg,end=Space.lg,top=Space
 fun categoryName(s:Snapshot,id:String) = s.categories.firstOrNull{it.id==id}?.name ?: if(id=="card-payment") "Pagamento de fatura" else "Movimentação de patrimônio"
 fun inMonth(e:Entry,m:YearMonth) = YearMonth.from(LocalDate.parse(e.date))==m
 fun pending(e:Entry,s:Snapshot):Boolean = when { e.bankAccountId.isNotEmpty()->e.bankStatus=="PENDING";e.kind=="transfer"->false; e.cardId.isNotEmpty()->Finance.billDue(s.entries,e.cardId,YearMonth.from(LocalDate.parse(e.date)))>0; else->!e.paid }
+private fun pending(entry: Entry, bills: Map<Pair<String, YearMonth>, Long>): Boolean = when {
+    entry.bankAccountId.isNotEmpty() -> entry.bankStatus == "PENDING"
+    entry.kind == "transfer" -> false
+    entry.cardId.isNotEmpty() -> (entry.cardId to YearMonth.from(LocalDate.parse(entry.date))) in bills
+    else -> !entry.paid
+}
+
 
 @Composable fun Heading(text:String,action:String?=null,onAction:()->Unit={}) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -54,6 +61,7 @@ fun Overview(
     widgets: List<String> = listOf("evolution", "accounts", "upcoming", "categories"),
     onCustomize: () -> Unit = {},
 ) {
+    val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val balance = Finance.balance(s.entries)
     val projection = Finance.projected(s.entries, m.atEndOfMonth())
     val upcoming = s.entries.filter { inMonth(it, m) && !it.paid && it.kind != "transfer" && it.cardId.isEmpty() }.sortedBy { it.date }.take(3)
@@ -95,7 +103,7 @@ fun Overview(
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
                             KattoPanel {
-                                AccountSummaryRow("Faturas em aberto", money(s.cards.sumOf { Finance.cardOutstanding(s.entries, it.id) }), keylineVector("card")) { navigate("Cartões") }
+                                AccountSummaryRow("Faturas em aberto", money(bills.values.sum()), keylineVector("card")) { navigate("Cartões") }
                                 HorizontalDivider()
                                 AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), keylineVector("pig")) { navigate("Cofrinhos") }
                                 HorizontalDivider()
@@ -110,8 +118,9 @@ fun Overview(
                         KattoPanel {
                             if (upcoming.isEmpty()) Text("Nenhuma conta de caixa pendente neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             upcoming.forEach { entry -> EntryRow(entry, s) { navigate("Extrato") } }
-                            val bills = s.cards.map { it to Finance.billDue(s.entries, it.id, m) }.filter { it.second > 0 }
-                            bills.forEach { (card, value) -> AccountSummaryRow(card.name, money(value), keylineVector("card")) { navigate("Cartões") } }
+                            s.cards.forEach { card ->
+                                bills[card.id to m]?.let { value -> AccountSummaryRow(card.name, money(value), keylineVector("card")) { navigate("Cartões") } }
+                            }
                         }
                     }
                     "categories" -> Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -187,20 +196,21 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     }
 }
 
-@Composable fun EntryRow(e:Entry,s:Snapshot,onClick:()->Unit) {
+@Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,onClick:()->Unit) {
     val isIncome=e.kind=="income" || (e.kind=="transfer" && e.transferIn)
     val card=s.cards.firstOrNull{it.id==e.cardId}
     val knownSubscription=s.recurring.any { it.subscription && it.title.equals(e.title, ignoreCase=true) }
     val service=subscriptionFor(e.title,e.category,e.kind,knownSubscription)
     ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
         val date=LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))
-        Text("$date · ${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(pending(e,s)) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}")
+        Text("$date · ${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}")
     },leadingContent={if(service!=null) SubscriptionBadge(service) else KeylineIcon(when{e.kind=="transfer"->"repeat";isIncome->"down";else->"up"},tint=MaterialTheme.colorScheme.onSurfaceVariant)},trailingContent={Text((if(isIncome) "+" else "−")+(if(e.bankAccountId.isNotEmpty())bankMoney(e.amount,e.bankCurrency) else money(e.amount)),style=MaterialTheme.typography.labelLarge)})
 }
 @Composable fun Ledger(s:Snapshot,m:YearMonth,bankSyncing:Boolean=false,bankNotice:String?=null,onRefreshBanks:()->Unit={},onEntry:(Entry)->Unit) {
     var search by remember {mutableStateOf("")}
     var filter by remember {mutableStateOf("Todos")}
-    val rows=s.entries.filter{inMonth(it,m) && it.title.contains(search,true) && when(filter){"Receitas"->it.kind=="income";"Despesas"->it.kind=="expense";"Pendentes"->pending(it,s);"Revisar categoria"->it.bankNeedsReview;"Bancários"->it.bankAccountId.isNotEmpty();"Manuais"->it.bankAccountId.isEmpty();else->true}}
+    val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
+    val rows=s.entries.filter{inMonth(it,m) && it.title.contains(search,true) && when(filter){"Receitas"->it.kind=="income";"Despesas"->it.kind=="expense";"Pendentes"->pending(it,bills);"Revisar categoria"->it.bankNeedsReview;"Bancários"->it.bankAccountId.isNotEmpty();"Manuais"->it.bankAccountId.isEmpty();else->true}}
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         item {
             OutlinedButton(onClick=onRefreshBanks,enabled=!bankSyncing,modifier=Modifier.fillMaxWidth()) { Text(if(bankSyncing) "Atualizando bancos…" else "Atualizar bancos") }
@@ -211,13 +221,18 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
         item {Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(Space.sm)){listOf("Todos","Receitas","Despesas","Pendentes","Revisar categoria","Bancários","Manuais").forEach{choice->FilterChip(selected=filter==choice,onClick={filter=choice},label={Text(choice)})}}}
         item {Text("${rows.size} lançamentos · toque para ver ou atualizar",style=MaterialTheme.typography.bodySmall)}
         if(rows.isEmpty()) item {EmptyState("Nenhum lançamento encontrado","Use o botão + para registrar uma receita ou despesa, ou ajuste os filtros.")}
-        items(rows,key={it.id}){EntryRow(it,s){onEntry(it)};HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)}
+        items(rows,key={it.id}){EntryRow(it,s,pending(it,bills)){onEntry(it)};HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)}
     }
 }
 
 @Composable fun CalendarScreen(s:Snapshot,m:YearMonth,onEntry:(Entry)->Unit) {
     var selected by remember(m){mutableIntStateOf(if(m==YearMonth.now()) LocalDate.now().dayOfMonth else 1)}
-    val rows=s.entries.filter{inMonth(it,m) && LocalDate.parse(it.date).dayOfMonth==selected}
+    val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
+    val byDay = remember(s.entries, m) {
+        s.entries.filter { inMonth(it, m) }.groupBy { LocalDate.parse(it.date).dayOfMonth }
+    }
+    val pendingDays = remember(byDay, bills) { byDay.filterValues { rows -> rows.any { pending(it, bills) } }.keys }
+    val rows = byDay[selected].orEmpty()
     val offset=m.atDay(1).dayOfWeek.value-1
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item {
@@ -228,7 +243,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
                         (0..6).forEach{day->
                             val value=week*7+day-offset+1
                             val valid=value in 1..m.lengthOfMonth()
-                            val has=valid && s.entries.any{inMonth(it,m)&&LocalDate.parse(it.date).dayOfMonth==value && pending(it,s)}
+                            val has=value in pendingDays
                             Surface(modifier=Modifier.weight(1f).heightIn(min=Space.xxl).then(if(valid) Modifier.clickable{selected=value} else Modifier),color=if(valid&&value==selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=ShapeTokens.small) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center,modifier=Modifier.padding(vertical=Space.xs).semantics{if(valid)contentDescription="Dia $value${if(has) ", com compromisso pendente" else ""}"}) {
                                     Text(if(valid) "$value" else "",style=MaterialTheme.typography.bodyMedium)
@@ -242,7 +257,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
         }
         item {Heading("Dia $selected")}
         if(rows.isEmpty())item{EmptyState("Dia livre de registros","Adicione uma conta pelo botão +. Os avisos podem ser ativados em Dados e privacidade.")}
-        items(rows,key={it.id}){EntryRow(it,s){onEntry(it)}}
+        items(rows,key={it.id}){EntryRow(it,s,pending(it,bills)){onEntry(it)}}
         item {Text("Os avisos são verificados diariamente em segundo plano e dependem da permissão de notificações e das restrições de bateria do Android.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
@@ -266,12 +281,20 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
 @Composable
 fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card) -> Unit, onPay: (Card) -> Unit) {
     var pay by remember { mutableStateOf<Card?>(null) }
+    val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
+    val outstandingByCard = remember(bills) {
+        bills.entries.groupBy { it.key.first }.mapValues { (_, rows) -> rows.sumOf { it.value } }
+    }
+    val remainingByPurchase = remember(s.entries, bills) { Finance.pendingInstallments(s.entries, bills) }
+    val purchasesByCard = remember(s.entries, m) {
+        s.entries.filter { it.cardId.isNotEmpty() && it.kind == "expense" && inMonth(it, m) }.groupBy { it.cardId }
+    }
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { FilledTonalButton(onClick = onAdd) { Icon(keylineVector("plus"), null); Spacer(Modifier.width(Space.sm)); Text("Adicionar cartão") } } }
         if (s.cards.isEmpty()) item { EmptyState("Seu cartão, organizado", "Escolha uma cor, cadastre limite e datas e acompanhe as faturas e parcelas.") }
         items(s.cards, key = { it.id }) { card ->
-            val due = Finance.billDue(s.entries, card.id, m)
-            val outstanding = Finance.cardOutstanding(s.entries, card.id)
+            val due = (bills[card.id to m] ?: 0L)
+            val outstanding = outstandingByCard[card.id] ?: 0L
             val available = (card.limit - outstanding).coerceAtLeast(0)
             Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 CardVisual(card.name, card.color, due, "Vence dia ${Finance.dayInMonth(m, card.dueDay).dayOfMonth} · fecha dia ${card.closingDay}")
@@ -287,7 +310,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
                         Button(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.weight(1f)) { Text("Pagar fatura") }
                     }
                 }
-                val purchases = s.entries.filter { it.cardId == card.id && it.kind == "expense" && inMonth(it, m) }
+                val purchases = purchasesByCard[card.id].orEmpty()
                 if (purchases.isNotEmpty()) {
                     Heading("Nesta fatura")
                     purchases.forEach { entry ->
@@ -295,7 +318,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
                             CategoryBadge(s.categories.firstOrNull { it.id == entry.category })
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                                 Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                                Text("Parcela ${entry.installment} de ${entry.installmentCount} · ${Finance.remainingInstallments(s.entries, entry.purchaseId)} em faturas pendentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Parcela ${entry.installment} de ${entry.installmentCount} · ${remainingByPurchase[entry.purchaseId] ?: 0} em faturas pendentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(money(entry.amount), style = MaterialTheme.typography.titleSmall)
                         }
@@ -304,7 +327,7 @@ fun CardsScreen(s: Snapshot, m: YearMonth, onAdd: () -> Unit, onPurchase: (Card)
             }
         }
     }
-    pay?.let { card -> AlertDialog(onDismissRequest = { pay = null }, title = { Text("Registrar pagamento?") }, text = { Text("A fatura de ${money(Finance.billDue(s.entries, card.id, m))} será registrada como paga hoje. Isso reduz o saldo de caixa sem repetir a despesa.") }, confirmButton = { TextButton(onClick = { onPay(card); pay = null }) { Text("Confirmar pagamento") } }, dismissButton = { TextButton(onClick = { pay = null }) { Text("Cancelar") } }) }
+    pay?.let { card -> AlertDialog(onDismissRequest = { pay = null }, title = { Text("Registrar pagamento?") }, text = { Text("A fatura de ${money((bills[card.id to m] ?: 0L))} será registrada como paga hoje. Isso reduz o saldo de caixa sem repetir a despesa.") }, confirmButton = { TextButton(onClick = { onPay(card); pay = null }) { Text("Confirmar pagamento") } }, dismissButton = { TextButton(onClick = { pay = null }) { Text("Cancelar") } }) }
 }
 
 @Composable fun RecurringScreen(s:Snapshot,subscriptions:Boolean,onAdd:()->Unit,onDelete:(Recurring)->Unit) {

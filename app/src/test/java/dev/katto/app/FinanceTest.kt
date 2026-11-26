@@ -103,6 +103,23 @@ class FinanceTest {
         assertNotEquals(first.id, Finance.recurringEntry(rule, november.plusMonths(1))!!.id)
     }
     @Test(expected = java.time.format.DateTimeParseException::class) fun cardTransferRequiresInvoiceMonth() { Finance.validate(payment(1000, "2026-11-05").copy(invoiceMonth = "")) }
+    @Test fun indexedInstallmentsCountPartialAndFullyPaidBillsAcrossPurchases() {
+        val first = Finance.installmentEntries("Compra 1", 3000, 3, LocalDate.of(2026, 10, 3), card, "other")
+        val second = Finance.installmentEntries("Compra 2", 1000, 1, LocalDate.of(2026, 10, 3), card, "other")
+        val purchases = first + second
+        val partial = purchases + payment(1000, "2026-11-05")
+        val paid = purchases + payment(2000, "2026-11-05")
+        assertEquals(mapOf(first.first().purchaseId to 3, second.first().purchaseId to 1),
+            Finance.pendingInstallments(partial, Finance.outstandingBills(partial)))
+        assertEquals(mapOf(first.first().purchaseId to 2),
+            Finance.pendingInstallments(paid, Finance.outstandingBills(paid)))
+    }
+
+    @Test fun indexedInstallmentsAcceptExtendedIsoYearsFromBackup() {
+        val rows = Finance.installmentEntries("Compra", 1000, 1, LocalDate.of(10000, 1, 3), card, "other")
+        assertEquals(mapOf(rows.single().purchaseId to 1), Finance.pendingInstallments(rows, Finance.outstandingBills(rows)))
+    }
+
     @Test fun remainingInstallmentsFollowUnpaidBills() {
         val rows = Finance.installmentEntries("Compra", 3000, 3, LocalDate.of(2026, 10, 3), card, "other")
         assertEquals(3, Finance.remainingInstallments(rows, rows.first().purchaseId))

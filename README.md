@@ -2,11 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.11.0
+## APK Android atual — 0.12.0
 
-[Baixar APK](downloads/Katto-0.11.0.apk) · [Google Drive](https://drive.google.com/file/d/10LLG0Bubx6oqQZJ5e9_Q9zDPF5pCRusb/view). A versão corrige o carregamento quando a geração de recorrências falha, a quitação de cartões com nomes longos e o estado de parcelas quitadas. A remoção da biblioteca de ícones sem uso reduziu o APK de 11,9 MB para 7,6 MB.
+[Baixar APK](downloads/Katto-0.12.0.apk) · [Google Drive](https://drive.google.com/file/d/1yqH7DnnIi89LNkbbgR4vpY8LKGM0jkZq/view). A versão preserva lembretes quando falham as recorrências e calcula as faturas uma vez por conjunto de lançamentos. A retomada de desconexões bancárias está implementada no Worker e depende da implantação do servidor atualizado. [Validação e limites](docs/validation-v12.md).
 
-O APK não é depurável e usa o certificado da distribuição anterior para permitir atualização sem desinstalar. Os 124 testes Android, lint debug/release e build release passaram. A validação visual em aparelho, TalkBack, notificações e consentimento bancário real continua pendente. [SHA-256 e instruções](downloads/README.md).
+O APK não é depurável e usa o certificado da distribuição anterior para permitir atualização sem desinstalar. [SHA-256 e instruções](downloads/README.md).
 
 A [auditoria de 25/11/2026](docs/auditoria-2026-11-25.md) registra cinco problemas de hierarquia, as correções confirmadas e as decisões pendentes.
 
