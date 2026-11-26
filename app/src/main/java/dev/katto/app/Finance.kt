@@ -36,8 +36,15 @@ data class Category(
 )
 data class Card(
     val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int,
-    val color: String = "#235A43",
+    val color: String = "#235A43", val texture: CardTexture = CardTexture.PLAIN,
 )
+
+enum class CardTexture(val key: String, val label: String) {
+    PLAIN("plain", "Lisa"),
+    RINGS("rings", "Círculos"),
+    DIAGONAL("diagonal", "Diagonais"),
+    DOTS("dots", "Pontos"),
+}
 
 object CategoryStyles {
     val icons: Set<String> = setOf("shopping-cart", "home", "bus", "health", "gamepad", "shopping-bag", "restaurant", "repeat", "banknote", "plane", "school", "pets", "coffee", "category")

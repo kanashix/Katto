@@ -285,7 +285,7 @@ class MainActivity : ComponentActivity() {
                 "Extrato" -> Ledger(combined,month,bankSyncing,bankNotice,::refreshBanks) { selectedEntry=it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner(s) { page=it }
-                "Cartões" -> CardsScreen(s,month,onAdd={dialog="card"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } })
+                "Cartões" -> CardsScreen(s,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } })
                 "Recorrências", "Assinaturas" -> RecurringScreen(s,page=="Assinaturas",onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
@@ -311,7 +311,12 @@ class MainActivity : ComponentActivity() {
             "entry", "purchase" -> EntryForm(s,if(dialog=="purchase") selectedCard else null,{dialog=""}) {title,amount,kind,date,category,paid,card,count ->
                 saveForm{ if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) }
             }
-            "card" -> CardForm({dialog=""}) { name,limit,closing,due,color -> saveForm{store.saveCard(Card(name=name,limit=limit,closingDay=closing,dueDay=due,color=color))} }
+            "card" -> CardForm(null, { dialog = "" }) { card -> saveForm { store.saveCard(card) } }
+            "card-cover" -> selectedCard?.let { initial ->
+                CardForm(initial, { dialog = "" }) { card ->
+                    saveForm { store.updateCardAppearance(card.id, card.name, card.color, card.texture) }
+                }
+            }
             "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day ->
                 val subscription=dialog=="subscription"; saveForm{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription), generateThrough = month)}
             }

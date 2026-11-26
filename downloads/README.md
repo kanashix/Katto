@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.19.0
+# APK Android — versão atual 0.20.0
+
+[Baixar APK](Katto-0.20.0.apk) · [Google Drive](https://drive.google.com/file/d/1MnOOpHu7cW5wbA4RUU-SvnqumY45U4Bc/view?usp=drivesdk).
+
+- `dev.katto.app`, código 20, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `7ca20114952f07dd28cd978bffcac040eeaa8d5669c5891c99be4e874e1fdbef`.
+- Passaram 132 testes, lint debug e release e compilação release. O APK está alinhado e mantém o certificado da versão 0.19.0.
+- No emulador Android 15, a atualização sobre a 0.19.0 abriu cartões antigos e exibiu capas e detalhes nos temas claro e escuro. Cadastro e edição de capas foram verificados pela interface, incluindo persistência de apelido, cor e textura e preservação do limite, do vencimento e das parcelas.
+
+## 0.19.0
 
 [Baixar APK](Katto-0.19.0.apk) · [Google Drive](https://drive.google.com/file/d/1WOg9FpOR0dwNxahsDkobGHG_nqgnLqdO/view?usp=drivesdk).
 

@@ -83,6 +83,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         Finance.validate(card)
         insert(writableDatabase, "cards", card.id, Json.card(card))
     }
+    @Synchronized fun updateCardAppearance(id: String, name: String, color: String, texture: CardTexture) = transaction { db ->
+        val card = rows("cards").firstOrNull { it.getString("id") == id }?.let(Json::card)
+            ?: error("Cartão não encontrado.")
+        val updated = card.copy(name = name, color = color, texture = texture)
+        Finance.validate(updated)
+        insert(db, "cards", id, Json.card(updated))
+    }
     @Synchronized fun saveRecurring(recurring: Recurring, generateThrough: YearMonth? = null) = transaction { db ->
         Finance.validate(recurring)
         validateReferences(emptyList(), listOf(recurring), read())
@@ -360,8 +367,14 @@ private object Json {
         val id = j.getString("id")
         return Category(id, j.getString("name"), j.getString("color"), integer(j, "position"), optionalString(j, "icon", CategoryStyles.defaultIcon(id)), optionalString(j, "group", CategoryStyles.defaultGroup(id)))
     }
-    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color)
-    fun card(j: JSONObject) = Card(j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"), optionalString(j, "color", "#235A43"))
+    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color).put("texture", c.texture.key)
+    fun card(j: JSONObject): Card {
+        val texture = optionalString(j, "texture", CardTexture.PLAIN.key)
+        return Card(
+            j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"),
+            optionalString(j, "color", "#235A43"), CardTexture.entries.firstOrNull { it.key == texture } ?: CardTexture.PLAIN,
+        )
+    }
     fun dashboard(layout: DashboardLayout): JSONObject = JSONObject().put("id", "dashboard").put("order", JSONArray(layout.order)).put("hidden", JSONArray(layout.hidden.sorted()))
     fun dashboard(j: JSONObject): DashboardLayout {
         require(j.get("id") == "dashboard") { "Preferência desconhecida no backup." }

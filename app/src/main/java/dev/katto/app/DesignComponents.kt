@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
@@ -142,23 +143,69 @@ internal fun KattoTabs(
 }
 
 @Composable
-fun CardVisual(name: String, color: String, amount: Long?, detail: String, modifier: Modifier = Modifier) {
+fun CardVisual(
+    name: String,
+    color: String,
+    texture: CardTexture,
+    amount: Long? = null,
+    due: String? = null,
+    modifier: Modifier = Modifier,
+) {
     val background = hexColor(color)
     val foreground = paletteForeground(background)
-    Surface(modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = ShapeTokens.card) {
-        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Icon(kattoIconVector("card"), null)
-                    Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, false))
+    Surface(
+        modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground,
+        shape = ShapeTokens.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, foreground.copy(alpha = 0.28f)),
+    ) {
+        Row(
+            Modifier.padding(Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (amount != null) {
+                    Text("Fatura do mês", style = MaterialTheme.typography.bodyMedium)
+                    Text(money(amount), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
-                Icon(kattoIconVector("contactless"), null)
+                if (due != null) Text(due, style = MaterialTheme.typography.bodyMedium)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(if (amount == null) "Seu cartão no Katto" else "Fatura do mês", style = MaterialTheme.typography.bodyMedium, color = foreground)
-                Text(amount?.let(::money) ?: "Personalize do seu jeito", style = if (amount == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+            CardCoverArt(texture, foreground)
+        }
+    }
+}
+
+@Composable
+private fun CardCoverArt(texture: CardTexture, ink: Color) {
+    if (texture == CardTexture.PLAIN) {
+        Box(Modifier.size(Space.huge), contentAlignment = Alignment.Center) {
+            KattoIcon("card", tint = ink)
+        }
+        return
+    }
+    Canvas(Modifier.size(Space.huge)) {
+        val color = ink.copy(alpha = 0.46f)
+        val stroke = 1.dp.toPx()
+        val step = Space.sm.toPx()
+        when (texture) {
+            CardTexture.RINGS -> {
+                val center = Offset(size.width * 0.55f, size.height * 0.45f)
+                for (ring in 1..3) drawCircle(color, ring * step, center, style = Stroke(stroke))
             }
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = foreground)
+            CardTexture.DIAGONAL -> {
+                for (line in -2..2) {
+                    val shift = line * step
+                    drawLine(color, Offset(step + shift.coerceAtLeast(0f), size.height - step + shift.coerceAtMost(0f)),
+                        Offset(size.width - step + shift.coerceAtMost(0f), step + shift.coerceAtLeast(0f)), stroke)
+                }
+            }
+            CardTexture.DOTS -> {
+                for (row in 1..7) for (column in 1..7) {
+                    drawCircle(color, stroke, Offset(column * step, row * step))
+                }
+            }
+            CardTexture.PLAIN -> Unit
         }
     }
 }

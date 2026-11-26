@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0 — capas personalizadas em Cartões
+
+- Cada cartão tem apelido, cor e textura. A lista mostra fatura e vencimento, e o painel de detalhes reúne limite, parcelas e ações.
+- Cartões existentes abrem com a capa lisa e podem ser personalizados. Os backups guardam a textura escolhida.
+
 ## 0.19.0 — alinhamento óptico de backup e categorias
 
 - Aplica os ajustes aprovados em Exportar backup, Open Finance, Moradia, Mercado e Viagens no Android.

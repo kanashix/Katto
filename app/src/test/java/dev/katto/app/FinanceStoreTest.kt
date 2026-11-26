@@ -40,7 +40,10 @@ class FinanceStoreTest {
             categories.getJSONObject(index).remove("group")
         }
         val cards = getJSONArray("cards")
-        for (index in 0 until cards.length()) cards.getJSONObject(index).remove("color")
+        for (index in 0 until cards.length()) {
+            cards.getJSONObject(index).remove("color")
+            cards.getJSONObject(index).remove("texture")
+        }
         val goals = getJSONArray("goals")
         for (index in 0 until goals.length()) {
             goals.getJSONObject(index).remove("targetDate")
@@ -479,12 +482,13 @@ class FinanceStoreTest {
         assertEquals("everyday", restored.categories.single { it.id == "food" }.group)
         assertEquals("lifestyle", restored.categories.single { it.id == "leisure" }.group)
         assertEquals("#235A43", restored.cards.single().color)
+        assertEquals(CardTexture.PLAIN, restored.cards.single().texture)
         assertEquals(1, restored.entries.size)
     }
 
     @Test fun versionFourRoundTripPreservesCategoryCardAndDashboardStyles() {
         store.saveCategory(store.read().categories.first { it.id == "food" }.copy(icon = "coffee", group = "lifestyle", color = "#654321"))
-        store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#123456"))
+        store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#123456", texture = CardTexture.DIAGONAL))
         store.saveDashboardLayout(DashboardLayout().moved("categories", -1).moved("accounts", -1).toggled("evolution"))
         val expected = store.read()
         val backup = store.exportBackup()
@@ -493,6 +497,20 @@ class FinanceStoreTest {
         store.saveCategory(expected.categories.first { it.id == "food" }.copy(icon = "restaurant", group = "everyday"))
         store.importBackup(backup)
         assertEquals(expected, store.read())
+    }
+
+    @Test fun editingCoverPreservesCardTermsAndInstallments() {
+        val card = Card("cover", "Cartão", 100_000, 20, 5)
+        store.saveCard(card)
+        store.saveEntries(Finance.installmentEntries("Compra", 10_000, 2, LocalDate.now(), card, "other"))
+        val before = store.read()
+        store.updateCardAppearance(card.id, "Dia a dia", "#F22F16", CardTexture.RINGS)
+        val after = store.read()
+        assertEquals(card.copy(name = "Dia a dia", color = "#F22F16", texture = CardTexture.RINGS), after.cards.single())
+        assertEquals(before.entries, after.entries)
+        assertEquals(Finance.outstandingBills(before.entries), Finance.outstandingBills(after.entries))
+        expectInvalid { store.updateCardAppearance(card.id, "", "#F22F16", CardTexture.DOTS) }
+        assertEquals(after, store.read())
     }
 
     @Test fun invalidDashboardWidgetsAndDuplicatesNeverModifyTheDatabase() {

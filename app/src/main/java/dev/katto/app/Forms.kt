@@ -79,44 +79,44 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
         } else Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {Checkbox(paid,{paid=it});Text(if(kind=="income")"Já recebi este valor" else "Já paguei este valor")}
     }
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CardForm(onClose: () -> Unit, onSave: (String, Long, Int, Int, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
+fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var limit by remember { mutableStateOf("") }
-    var close by remember { mutableStateOf("") }
+    var closing by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf(cardColorChoices.first().first) }
-    FormSheet("Seu novo cartão", onClose, { onSave(validTitle(name), amountOf(limit), validDay(close), validDay(due), color) }) {
-        CardVisual(name, color, null, "Um lugar para acompanhar faturas e parcelas")
-        Text("Escolha um modelo", style = MaterialTheme.typography.titleSmall)
-        cardColorChoices.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                row.forEach { (hex, label) ->
-                    val background = hexColor(hex)
-                    Surface(
-                        modifier = Modifier.weight(1f).clickable { color = hex },
-                        color = background, contentColor = paletteForeground(background),
-                        shape = ShapeTokens.surface,
-                        border = androidx.compose.foundation.BorderStroke(if (color == hex) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface),
-                    ) {
-                        Column(Modifier.padding(Space.md).semantics { contentDescription = "$label${if (color == hex) ", selecionado" else ""}" }, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Icon(kattoIconVector("card"), null)
-                                if (color == hex) Icon(kattoIconVector("check"), null)
-                            }
-                            Text(label, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                }
+    var color by remember { mutableStateOf(initial?.color ?: cardColorChoices.first().first) }
+    var texture by remember { mutableStateOf(initial?.texture ?: CardTexture.PLAIN) }
+    FormSheet(if (initial == null) "Seu novo cartão" else "Personalizar capa", onClose, {
+        val nickname = validTitle(name)
+        onSave(initial?.copy(name = nickname, color = color, texture = texture) ?: Card(
+            name = nickname,
+            limit = amountOf(limit),
+            closingDay = validDay(closing),
+            dueDay = validDay(due),
+            color = color,
+            texture = texture,
+        ))
+    }) {
+        CardVisual(name, color, texture)
+        Field("Apelido do cartão", name, { name = it })
+        Text("Cor da capa", style = MaterialTheme.typography.titleSmall)
+        ColorChoices(cardColorChoices, paletteHex(color)) { color = it }
+        Text("Textura da capa", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            CardTexture.entries.forEach { choice ->
+                FilterChip(selected = texture == choice, onClick = { texture = choice }, label = { Text(choice.label) })
             }
         }
-        Field("Nome do cartão", name, { name = it })
-        Field("Limite em reais", limit, { limit = it }, true)
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-            Column(Modifier.weight(1f)) { Field("Fechamento", close, { close = it }, true, "Dia do mês") }
-            Column(Modifier.weight(1f)) { Field("Vencimento", due, { due = it }, true, "Dia do mês") }
+        if (initial == null) {
+            Field("Limite em reais", limit, { limit = it }, true)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                Column(Modifier.weight(1f)) { Field("Fechamento", closing, { closing = it }, true, "Dia do mês") }
+                Column(Modifier.weight(1f)) { Field("Vencimento", due, { due = it }, true, "Dia do mês") }
+            }
         }
-        Text("Não informe número, código de segurança ou senha. Compras no dia do fechamento entram na fatura atual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Use um apelido sem número do cartão, código de segurança ou senha.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
