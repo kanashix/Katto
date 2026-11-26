@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 — ícone Reserva
+
+- Aplica o ícone Reserva ao launcher Android, com fundo Platinum, cofrinho Rich Black e moeda vermelha.
+- Usa um ícone adaptativo com suporte ao tema do launcher.
+
 ## 0.13.0 — ícones de assinaturas
 
 - Preenche 13 marcas que usavam ícone genérico no Android e no preview web, preservando as regras de identificação.

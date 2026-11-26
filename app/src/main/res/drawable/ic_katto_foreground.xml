@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Match the proportions of preview/icon-studies/reserva.svg in the masked viewport. -->
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.6666667"
+        android:scaleY="0.6666667">
+        <path
+            android:fillColor="#0A0A11"
+            android:fillType="evenOdd"
+            android:pathData="M53,114a18,18 0,0 1,18 -18h114a18,18 0,0 1,18 18v55a26,26 0,0 1,-26 26H79a26,26 0,0 1,-26 -26zm31,8v18h88v-18z" />
+        <path
+            android:fillColor="#F22F16"
+            android:pathData="M105,66a23,23 0,1 1,46 0a23,23 0,1 1,-46 0z" />
+    </group>
+</vector>

@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.13.0
+# APK Android — versão atual 0.14.0
+
+[Baixar APK](Katto-0.14.0.apk) · [Google Drive](https://drive.google.com/file/d/1bUAM5H1HCvQOaIKwnmR6qupIlLwIBgQh/view?usp=drivesdk).
+
+- `dev.katto.app`, código 14, minSdk 26 e targetSdk 35.
+- 7.677.451 bytes. SHA-256 `8a7c3fe7353f5de3b831eccf51f5797322cd37b889ceac3453b4cc461083783a`.
+- Ícone adaptativo Reserva, com fundo Platinum, cofrinho Rich Black, moeda Red e camada monocromática para o tema do launcher.
+- Passaram 127 testes, lint debug e release e compilação release. O APK contém o ícone adaptativo com as três camadas nos recursos compilados e tem o mesmo certificado da versão 0.13.0. O novo ícone foi conferido por renderização das máscaras. Validação em aparelho físico pendente.
+
+## 0.13.0
 
 [Baixar APK no Google Drive](https://drive.google.com/file/d/1jib-taUEWFAVaFg8bdiVfVXeaaY8Z-9n/view?usp=drivesdk) · [Catálogo de assinaturas](../docs/design/subscription-catalog.md).
 

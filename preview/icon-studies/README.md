@@ -1,6 +1,6 @@
 # Estudos para o ícone Android do Katto
 
-Abra [a prancha](index.html) e alterne as máscaras. As três propostas mantêm Rich Black, Platinum e Red da identidade atual. As amostras de 16, 32 e 64 px ajudam a comparar a silhueta. O ícone instalado será decidido após a escolha.
+Abra [a prancha](index.html) e alterne as máscaras. As três propostas mantêm Rich Black, Platinum e Red da identidade atual. As amostras de 16, 32 e 64 px ajudam a comparar a silhueta. A opção C, Reserva, foi aprovada e aplicada ao Android na versão 0.14.0.
 
 | Referência | Observação e aplicação |
 |---|---|
@@ -13,4 +13,4 @@ Abra [a prancha](index.html) e alterne as máscaras. As três propostas mantêm 
 | [Iconly](https://iconly.design/) | Os controles de contraste e o recorte de ícones como Afterpay e Phantom motivaram a simulação de máscaras no estudo. |
 | [ASO Inspo](https://www.asoinspo.com/logos) | A vizinhança de marcas como Qonto e Revolut ajuda a avaliar a legibilidade do monograma em contexto de loja. Dobra mantém um K próprio e reconhecível. |
 
-Dobra é a opção recomendada pela continuidade com o K atual e pela leitura a 16 px. Extrato dá prioridade ao registro de movimentos. Reserva enfatiza metas e cofrinhos. As formas foram desenhadas para o Katto.
+A recomendação inicial de Dobra se baseava na continuidade com o K anterior e na leitura a 16 px. Extrato dá prioridade ao registro de movimentos. Reserva enfatiza metas e cofrinhos. As formas foram desenhadas para o Katto.
