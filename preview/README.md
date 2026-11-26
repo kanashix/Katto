@@ -10,7 +10,9 @@ Prepare a fonte original uma vez na raiz do repositório:
 python3 preview/assets/fonts/fetch-fonts.py
 ```
 
-Abra a [galeria de seis telas](board.html) ou o [aplicativo navegável](index.html) diretamente em um navegador moderno, mantendo `styles.css` e `assets/` ao lado. As telas da galeria são interativas e cada uma oferece um link para exploração individual. O preview 0.3.0 não exige servidor, dependências JavaScript, Figma, conta ou conexão bancária. Funciona sem rede após preparar a fonte. Os binários Satoshi são locais e ignorados pelo Git; [origem e licença](assets/fonts/README.md) explicam o download oficial sem modificação.
+Para abrir a revisão atual, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` na raiz do repositório e acesse a [prévia local](http://127.0.0.1:8916/v7/).
+
+Para consultar a revisão 0.3.0, abra a [galeria de seis telas](board.html) ou o [aplicativo navegável](index.html) diretamente em um navegador moderno, mantendo `styles.css` e `assets/` ao lado. As telas da galeria são interativas e cada uma oferece um link para exploração individual. O preview 0.3.0 não exige servidor, dependências JavaScript, Figma, conta ou conexão bancária. Funciona sem rede após preparar a fonte. Os binários Satoshi são locais e ignorados pelo Git; [origem e licença](assets/fonts/README.md) explicam o download oficial sem modificação.
 
 Na galeria, o atalho flutuante de adicionar fica oculto para manter os links das telas livres; ele continua disponível no aplicativo individual.
 
