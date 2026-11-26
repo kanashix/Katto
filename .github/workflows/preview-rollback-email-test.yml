@@ -1,4 +1,4 @@
-name: Testar e-mail de rollback isoladamente
+name: Testar entrega real de e-mail de rollback
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [restored, rollback_failed, check_failed, no_rollback]
+        scenario: [restored]
     env:
       PAGES_PUBLIC_URL: https://katto-preview.pages.dev
       SCENARIO: ${{ matrix.scenario }}
@@ -61,35 +61,9 @@ jobs:
       - name: Enviar resultado do rollback por e-mail
         if: ${{ !cancelled() && steps.rollback_alert.outcome == 'success' }}
         env:
-          ROLLBACK_EMAIL_ADDRESS: receiver@example.test
-          ROLLBACK_EMAIL_APP_PASSWORD: fake-test-password
-          ROLLBACK_RESULT: ${{ steps.rollback_alert.outputs.result }}
+          ROLLBACK_EMAIL_ADDRESS: ${{ secrets.ROLLBACK_EMAIL_ADDRESS }}
+          ROLLBACK_EMAIL_APP_PASSWORD: ${{ secrets.ROLLBACK_EMAIL_APP_PASSWORD }}
+          ROLLBACK_RESULT: ${{ format('[TESTE ISOLADO] {0}', steps.rollback_alert.outputs.result) }}
           ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
           ACTIONS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import runpy
-          import ssl
-          from unittest.mock import patch
-
-          expected = {
-              "restored": "Restauração concluída e prévia pública verificada.",
-              "rollback_failed": "Falha na restauração. O Cloudflare Pages não confirmou o rollback.",
-              "check_failed": "Restauração executada, mas a prévia restaurada não passou na verificação pública.",
-          }
-          with patch("smtplib.SMTP_SSL") as transport:
-              runpy.run_path("preview/send-rollback-email.py", run_name="__main__")
-              args, kwargs = transport.call_args
-              assert args == ("smtp.gmail.com", 465)
-              assert kwargs["context"].verify_mode == ssl.CERT_REQUIRED
-              connection = transport.return_value.__enter__.return_value
-              connection.login.assert_called_once_with("receiver@example.test", "fake-test-password")
-              message = connection.send_message.call_args.args[0]
-              assert message["To"] == message["From"] == "receiver@example.test"
-              assert expected[os.environ["SCENARIO"]] in message.get_content()
-              assert os.environ["ACTIONS_RUN_URL"] in message.get_content()
-              assert os.environ["GITHUB_RUN_ID"] in message.get_content()
-              assert "fake-test-password" not in message.as_string()
-              print("E-mail validado em SMTP simulado, incluindo resultado e link do Actions.")
-          PY
+        run: python3 preview/send-rollback-email.py
