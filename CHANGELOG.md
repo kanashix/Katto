@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado
+
+- Mantém diálogos, ações de formulário, abas e filtros do preview web ancorados quando o conteúdo muda.
+- Estabiliza os controles de entrada por e-mail e conexão bancária durante carregamento, validação e falhas.
+
 ## 0.12.0 — desconexão, lembretes e faturas
 
 - Registra e retoma desconexões pendentes no Worker, com nova tentativa no Android.

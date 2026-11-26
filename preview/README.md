@@ -57,3 +57,5 @@ pnpm test
 ```
 
 O script abre o arquivo local, testa navegação, edição, persistência, arraste, foco, valores negativos, temas e overflow em 320/390/768/1440 px. Relatórios e capturas vão para `../build/preview-qa`, ignorado pelo Git. `KATTO_QA_OUTPUT` permite outro destino; `KATTO_PLAYWRIGHT_MODULE` permite reutilizar uma instalação local da mesma versão do Playwright.
+
+Para conferir a ancoragem dos controles, sirva esta pasta com `python3 -m http.server 8916` e execute `node v7/layout-anchors-qa.cjs` em outro terminal. O teste usa Playwright e as dependências de `cloud/`, mede deslocamentos com e sem movimento reduzido e usa respostas sintéticas para login e conexão bancária. O limite é 1 px por eixo.

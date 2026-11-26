@@ -1,15 +1,16 @@
 /* EaseUI adaptations. Katto tokens and focus affordance are shared by all themes. */
 .ease-expandable,.ease-tabs{display:flex;align-items:center;gap:var(--space-1);padding:var(--space-1);background:var(--color-surface);border-radius:var(--radius-pill);min-width:0}
-.ease-expandable{justify-content:space-between;width:100%}
+.ease-expandable{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%}
 .ease-expandable__tab,.ease-tabs__tab{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;border:0;background:transparent;color:var(--color-muted);border-radius:var(--radius-pill);font:inherit;cursor:pointer;white-space:nowrap}
-.ease-expandable__tab{gap:var(--space-1);padding:0 var(--space-2)}
+.ease-expandable__tab{min-width:0;padding:0}
+.ease-expandable__content{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);padding-inline:var(--space-2);max-inline-size:100%;min-block-size:inherit;pointer-events:none}
 .ease-tabs__tab{padding:0 var(--space-3);font-size:13px;font-weight:650}
 .ease-expandable__tab[aria-selected="true"],.ease-tabs__tab[aria-selected="true"]{color:var(--color-on-action)}
 .ease-expandable__indicator,.ease-tabs__indicator{position:absolute;inset:0;border-radius:var(--radius-pill);background:var(--color-action)}
 .ease-expandable__icon,.ease-expandable__label,.ease-tabs__text{position:relative;z-index:1}
 .ease-expandable__icon{display:flex;flex-shrink:0;align-items:center;justify-content:center}
 .ease-expandable__icon svg{width:20px;height:20px}
-.ease-expandable__label{overflow:hidden;white-space:nowrap;font-size:12px;font-weight:700}
+.ease-expandable__label{flex-shrink:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:700}
 .ease-tabs-root{overflow-x:auto;scrollbar-width:thin;min-width:0}
 .ease-tabs{width:max-content;max-width:none}
 .ease-theme-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;min-width:48px;min-height:48px;padding:var(--space-2);border:var(--stroke-default) solid var(--color-outline);border-radius:var(--radius-pill);background:var(--color-surface);color:var(--color-ink);cursor:pointer}

@@ -20,6 +20,7 @@ const connectScript = String.raw`
   }
   async function complete() {
     finishing = true;
+    start.disabled = true;
     start.hidden = true;
     message('Confirmando a autorização com segurança…');
     try {
@@ -81,6 +82,7 @@ const connectScript = String.raw`
 export function connectPortal(oauthReturn = false): Response {
   const nonce = crypto.randomUUID().replaceAll('-', '');
   const script = oauthReturn ? "history.replaceState(null,'',location.pathname);" : connectScript;
+  const status = `<p class="status" id="status" role="status" aria-live="polite">${oauthReturn ? 'A autorização pode levar alguns instantes. Volte ao app e toque em Verificar conexão.' : 'Continue para selecionar sua instituição e acompanhar a autorização.'}</p>`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFF3C3">
 <title>Conectar banco · Katto</title><style>
@@ -92,13 +94,14 @@ p{font-size:16px;line-height:1.6;margin:0 0 var(--space-4)}.status{padding:var(-
 button,.return{display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;padding:var(--space-3);border-radius:16px;font:inherit;font-weight:700;cursor:pointer}
 button{border:0;background:#04704E;color:#FFF3C3}.return{color:#032F32;background:transparent;border:1px solid #04704E;text-decoration:none;margin-top:var(--space-3)}
 button:disabled{background:#DEE9E3;color:#032F32}button:focus-visible,a:focus-visible{outline:3px solid #04704E;outline-offset:4px}[hidden]{display:none!important}
+.return + .status{margin-top:var(--space-4)}
+#start[hidden]:disabled{display:flex!important;visibility:hidden}
 a{color:#04704E;text-underline-offset:4px}.small{font-size:13px;margin-top:var(--space-5)}::selection{background:#04704E;color:#FFF3C3}
 </style></head><body><main><div class="brand">Katto</div><h1>${oauthReturn ? 'Volte ao Katto' : 'Conecte seu banco'}</h1>
 <p>${oauthReturn ? 'O aplicativo verifica a autorização no servidor antes de mostrar suas contas.' : 'Você escolhe a instituição e autoriza o compartilhamento pelo Pluggy Connect. O Katto consulta suas contas e transações.'}</p>
-<p class="status" id="status" role="status" aria-live="polite">${oauthReturn ? 'A autorização pode levar alguns instantes. Volte ao app e toque em Verificar conexão.' : 'Continue para selecionar sua instituição e acompanhar a autorização.'}</p>
-${oauthReturn ? '' : '<button id="start" type="button">Continuar para o banco</button>'}
+${oauthReturn ? status : '<button id="start" type="button">Continuar para o banco</button>'}
 <a class="return" href="katto://open-finance/complete">Voltar ao Katto</a>
-${oauthReturn ? '' : '<p class="small">Se seus bancos estão no <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">Meu Pluggy</a>, selecione MeuPluggy na próxima etapa. A disponibilidade depende da sua conta Pluggy.</p>'}
+${oauthReturn ? '' : status + '<p class="small">Se seus bancos estão no <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">Meu Pluggy</a>, selecione MeuPluggy na próxima etapa. A disponibilidade depende da sua conta Pluggy.</p>'}
 </main><script nonce="${nonce}">${script}</script></body></html>`;
   return new Response(html, { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',

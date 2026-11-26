@@ -26,9 +26,11 @@ function ExpandableTabs({value,tabs,onChange,panelId,label='Navegação principa
   const uid=useId(); const reduce=useReducedMotion();
   return <MotionConfig reducedMotion="user"><div role="tablist" aria-label={label} onKeyDown={moveFocus} className="ease-expandable">
     {tabs.map(tab=>{const active=tab.id===value;return <button key={tab.id} type="button" role="tab" id={`${uid}-tab-${tab.id}`} aria-controls={panelId} aria-label={tab.label} aria-selected={active} tabIndex={active?0:-1} onClick={()=>onChange(tab.id)} className="ease-expandable__tab">
-      {active&&<motion.span layoutId={`${uid}-indicator`} transition={reduce?{duration:0}:springLayout} className="ease-expandable__indicator" aria-hidden="true"/>}
-      <span className="ease-expandable__icon" aria-hidden="true" dangerouslySetInnerHTML={{__html:tab.iconSVG||''}}/>
-      <motion.span initial={false} animate={{width:active?'auto':0,opacity:active?1:0}} transition={reduce?{duration:0}:springLayout} className="ease-expandable__label" aria-hidden="true">{tab.label}</motion.span>
+      <span className="ease-expandable__content">
+        {active&&<motion.span layoutId={`${uid}-indicator`} transition={reduce?{duration:0}:springLayout} className="ease-expandable__indicator" aria-hidden="true"/>}
+        <span className="ease-expandable__icon" aria-hidden="true" dangerouslySetInnerHTML={{__html:tab.iconSVG||''}}/>
+        <motion.span initial={false} animate={{width:active?'auto':0,opacity:active?1:0}} transition={reduce?{duration:0}:springLayout} className="ease-expandable__label" aria-hidden="true">{tab.label}</motion.span>
+      </span>
     </button>})}
   </div></MotionConfig>;
 }

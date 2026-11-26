@@ -186,16 +186,18 @@ function browserPage(status: string, httpStatus: number, page?: LoginPage): Resp
     <label for="password">Senha</label>
     <input id="password" type="password" autocomplete="current-password" maxlength="4096" required>
     <button type="submit">Entrar e autorizar</button>
-    <button type="button" class="secondary" id="verify" hidden>Enviar confirmação por e-mail</button>
-    <button type="button" class="secondary" id="reset">Redefinir senha</button>`
+    <button type="button" class="secondary" id="reset">Redefinir senha</button>
+    <button type="button" class="secondary" id="verify" hidden>Enviar confirmação por e-mail</button>`
     : '<button type="submit">Autorizar este aparelho</button>';
+  const statusMarkup = `<p id="status" role="status">${escapeHtml(status)}</p>`;
   const controls = page ? `
     <p>Autorize <strong>${escapeHtml(page.deviceName)}</strong> somente se você abriu esta página pelo app.</p>
-    <form id="login">${fields}</form><a id="finish" hidden>Voltar ao Katto</a>
+    <form id="login">${fields}</form>
+    ${statusMarkup}<a id="finish" hidden>Voltar ao Katto</a>
     <script nonce="${nonce}">
     const {id, state, firebaseKey} = ${JSON.stringify({ id: page.id, state: page.state, firebaseKey: page.firebaseKey })};
     ${pageScript}
-    </script>` : '';
+    </script>` : statusMarkup;
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -207,6 +209,8 @@ color:#032F32;background:#FFF3C3;font-family:Satoshi,system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;padding:var(--space-4)}main{max-width:520px;margin:var(--space-6) auto}
 .brand{font-size:28px;color:#04704E;font-weight:700}h1{font-size:clamp(28px,8vw,36px);line-height:1.15;margin:var(--space-5) 0 var(--space-3)}
 p{line-height:1.5;margin:0 0 var(--space-4);overflow-wrap:anywhere}
+#login:not([hidden]) + #status:not(:empty){margin-top:var(--space-4)}
+#status:empty{position:absolute}
 #status:not(:empty){padding:var(--space-3);background:#DEE9E3;border-radius:16px}
 form{display:grid;gap:var(--space-2)}label{font-weight:700}
 input,button,a{font:inherit;min-height:48px;border-radius:16px;padding:var(--space-2) var(--space-3)}
@@ -216,7 +220,7 @@ a{display:flex;justify-content:center;align-items:center;text-decoration:none}
 .secondary,button:disabled{background:transparent;color:#032F32}
 :focus-visible{outline:3px solid #032F32;outline-offset:var(--space-1)}[hidden]{display:none!important}
 </style></head><body><main><div class="brand">Katto</div><h1>Entrar no Katto</h1>
-<p id="status" role="status">${escapeHtml(status)}</p>${controls}
+${controls}
 </main></body></html>`;
   const google = page?.firebaseKey ? ' https://identitytoolkit.googleapis.com' : '';
   return new Response(html, { status: httpStatus, headers: {

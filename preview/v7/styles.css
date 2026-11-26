@@ -210,7 +210,15 @@ body[data-theme="dark"] .fab{color:var(--black)}
 .toast{position:absolute;bottom:96px;left:var(--space-3);right:var(--space-3);padding:var(--space-3);border-radius:var(--radius-md);background:var(--text);color:var(--surface);font-size:13px;line-height:1.5;z-index:20;box-shadow:var(--shadow)}
 .toast[hidden]{display:none}
 
-dialog{padding:0;border:0;border-radius:var(--radius-lg);background:var(--surface);color:var(--text);width:min(416px,calc(100vw - 32px));max-height:calc(100dvh - 48px);box-shadow:var(--shadow-v6-6);overflow:auto}
+dialog{
+  --dialog-top:max(var(--space-3),12dvh);
+  inset-block:var(--dialog-top) auto;
+  margin-block:0;
+  padding:0;border:0;border-radius:var(--radius-lg);background:var(--surface);color:var(--text);
+  width:min(416px,calc(100vw - 32px));
+  max-height:min(calc(100dvh - var(--space-6)),calc(100dvh - var(--dialog-top) - var(--space-3)));
+  box-shadow:var(--shadow-v6-6);overflow:auto
+}
 dialog::backdrop{background:var(--color-alpha-12);backdrop-filter:blur(2px)}
 .dialog-inner{padding:var(--space-4)}
 .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
@@ -475,7 +483,8 @@ body[data-theme="dark"] .fab{color:var(--black);background:var(--platinum)}
 .wallet-card:after{display:none}
 .chart-grid{stroke-opacity:1;stroke-width:.5}
 
-.form-submit{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:var(--space-3) 0 var(--space-4);margin-bottom:calc(-1 * var(--space-4))}
+.form-submit{position:sticky;margin-top:var(--space-3);bottom:0;z-index:2;background:var(--bg);padding:var(--space-3) 0 var(--space-4);margin-bottom:calc(-1 * var(--space-4))}
+.form-submit + .error:empty{position:absolute}
 @media(max-width:360px){.form-submit{bottom:0;padding-bottom:var(--space-3);margin-bottom:calc(-1 * var(--space-3))}}
 
 /* Gallery frames keep their content and links unobstructed; the standalone app retains Add. */
@@ -623,6 +632,7 @@ section+.goal-card{margin-top:var(--space-3)}
   background: var(--color-surface);
   color: var(--color-ink);
 }
+.disclosure > summary [aria-hidden="true"] { visibility:hidden; }
 .disclosure[open] > summary { margin-bottom: var(--space-2); }
 .reorder-tools[hidden] { display: none; }
 [data-action="toggle-feed-order"] { margin-bottom: var(--space-3); }
