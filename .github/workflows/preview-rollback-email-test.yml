@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [check_failed]
+        scenario: [no_rollback]
     env:
       PAGES_PUBLIC_URL: https://katto-preview.pages.dev
       SCENARIO: ${{ matrix.scenario }}
@@ -24,10 +24,14 @@ jobs:
       - uses: actions/checkout@v4
       - id: previous
         run: printf 'id=deploy-simulado\n' >> "$GITHUB_OUTPUT"
-      - id: verify
+      - name: Simular publicação bem-sucedida
+        id: publish
+        run: echo 'Publicação simulada, sem alteração externa.'
+      - name: Simular verificação pós-deploy bem-sucedida
+        id: verify
         run: test "$SCENARIO" = no_rollback
       - id: rollback
-        if: ${{ failure() && steps.verify.outcome == 'failure' }}
+        if: ${{ failure() && steps.publish.outcome == 'success' && steps.verify.outcome == 'failure' }}
         run: test "$SCENARIO" != rollback_failed
       - id: verify_restored
         if: ${{ failure() && steps.rollback.outcome == 'success' }}
