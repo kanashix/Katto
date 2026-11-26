@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0 — seleção de datas pelo calendário
+
+- Use o calendário para escolher datas em lançamentos, compras no cartão e prazos de metas. Os formulários mostram as datas no formato brasileiro.
+- Datas de lançamentos e compras podem ser anteriores ao dia atual. A edição de uma meta preserva o prazo antigo que já estava salvo.
+
 ## 0.20.0 — capas personalizadas em Cartões
 
 - Cada cartão tem apelido, cor e textura. A lista mostra fatura e vencimento, e o painel de detalhes reúne limite, parcelas e ações.

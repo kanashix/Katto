@@ -10,7 +10,7 @@ class GoalDatePickerTest {
     @Test fun utcRoundTripPreservesCalendarDay() {
         listOf("1969-12-31", "2028-02-29", "2030-01-01").forEach {
             val date = LocalDate.parse(it)
-            assertEquals(date, goalUtcMillisToDate(goalDateToUtcMillis(date)))
+            assertEquals(date, pickerUtcMillisToDate(pickerDateToUtcMillis(date)))
         }
     }
 

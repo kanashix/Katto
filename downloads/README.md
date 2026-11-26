@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.20.0
+# APK Android — versão atual 0.21.0
+
+[Baixar APK](Katto-0.21.0.apk) · [Google Drive](https://drive.google.com/file/d/1P6ZTSCTGoPBN2X_7MB9XcJUi6JvwWHGj/view?usp=drivesdk).
+
+- `dev.katto.app`, código 21, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `954727cb61cfd9564854c102ffb1e203c6f2eb042195fc37ff6e9a8f5cd05d55`.
+- O release passou em 132 testes e no lint. O APK está alinhado e mantém o certificado da versão 0.20.0.
+- Lançamentos, compras no cartão e prazos de metas usam um calendário. A data aparece em dia, mês e ano.
+
+## 0.20.0
 
 [Baixar APK](Katto-0.20.0.apk) · [Google Drive](https://drive.google.com/file/d/1MnOOpHu7cW5wbA4RUU-SvnqumY45U4Bc/view?usp=drivesdk).
 

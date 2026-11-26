@@ -18,7 +18,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
 val LocalFormOperation=staticCompositionLocalOf { FormOperation() }
@@ -55,22 +54,21 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
     var title by remember{mutableStateOf(initial?.title ?: "")}
     var amount by remember{mutableStateOf(initial?.let{decimalValue(it.amount)} ?: "")}
     var kind by remember{mutableStateOf(initial?.kind ?: "expense")}
-    var date by remember{mutableStateOf(initial?.date ?: LocalDate.now().toString())}
+    var date by remember(initial?.id) { mutableStateOf(initial?.let { LocalDate.parse(it.date) } ?: LocalDate.now()) }
     var category by remember{mutableStateOf(initial?.category ?: s.categories.firstOrNull()?.id.orEmpty())}
     var paid by remember{mutableStateOf(initial?.paid ?: false)}
     var count by remember{mutableStateOf("1")}
     FormSheet(if(fixedCard!=null) "Compra no ${fixedCard.name}" else if(initial!=null) "Editar lançamento" else "Novo lançamento",onClose,{
-        val parsed=LocalDate.parse(date).toString()
         require(category.isNotBlank()){"Selecione uma categoria."}
         val installments=if(fixedCard!=null) count.toIntOrNull()?.also{require(it in 1..360){"Use de 1 a 360 parcelas."}} ?: error("Informe a quantidade de parcelas.") else 1
         val value=amountOf(amount)
         require(value>=installments){"Cada parcela deve ter ao menos um centavo."}
-        onSave(validTitle(title),value,if(fixedCard!=null)"expense" else kind,parsed,category,paid,fixedCard,installments)
+        onSave(validTitle(title),value,if(fixedCard!=null)"expense" else kind,date.toString(),category,paid,fixedCard,installments)
     }) {
         if(fixedCard==null) Choices(listOf("expense" to "Despesa","income" to "Receita"),kind,{kind=it})
         Field("Descrição",title,{title=it})
         Field(if(fixedCard==null)"Valor em reais" else "Valor total da compra em reais",amount,{amount=it},true,"Exemplo: 1234,56")
-        Field(if(fixedCard!=null)"Data da compra (AAAA-MM-DD)" else "Data prevista (AAAA-MM-DD)",date,{date=it},helper="Exemplo: 2026-11-13")
+        CalendarDateField(if(fixedCard!=null) "Data da compra" else "Data prevista", date) { date=it }
         Text("Categoria",style=MaterialTheme.typography.labelLarge)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
         if(fixedCard!=null) {
@@ -154,22 +152,22 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 @Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onDelete:(()->Unit)?=null,onSave:(String,Long,String)->Unit) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
     var target by remember(initial?.id) { mutableStateOf(initial?.let { decimalValue(it.target) } ?: "") }
-    var date by remember(initial?.id) { mutableStateOf(initial?.targetDate ?: "") }
+    val previousDate=remember(initial?.targetDate) { runCatching { LocalDate.parse(initial?.targetDate) }.getOrNull() }
+    var date by remember(initial?.id) { mutableStateOf(previousDate) }
     var wantsDate by remember(initial?.id,planned) { mutableStateOf(planned || !initial?.targetDate.isNullOrEmpty()) }
-    var showDatePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val operation=LocalFormOperation.current
     val keyboard=LocalSoftwareKeyboardController.current
     val parsedAmount=runCatching { amountOf(target) }.getOrNull()
-    val parsedDate=runCatching { LocalDate.parse(date.trim()) }.getOrNull()
+    val parsedDate=date
     val preview=if(wantsDate && parsedAmount!=null && parsedDate!=null) {
         runCatching { GoalFundingPlan.calculate(Goal(name=name.ifBlank { "Meta" },target=parsedAmount,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())) }.getOrNull()
     } else null
     FormSheet(if(initial!=null) "Editar objetivo" else if(planned) "Criar meta" else "Criar reserva",onClose,{
         val value=amountOf(target)
         val deadline=if(wantsDate) {
-            val parsed=runCatching { GoalFundingPlan.parseDeadline(date.trim()) }.getOrNull() ?: throw IllegalArgumentException("Selecione uma data para o objetivo.")
-            require(!parsed.isBefore(LocalDate.now()) || parsed.toString()==initial?.targetDate) { "Escolha um prazo de hoje em diante." }
+            val parsed=requireNotNull(date) { "Selecione uma data para o objetivo." }
+            require(goalDateAllowed(parsed, LocalDate.now(), previousDate)) { "Escolha um prazo de hoje em diante." }
             parsed.toString()
         } else ""
         onSave(validTitle(name),value,deadline)
@@ -178,12 +176,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         Field("Objetivo em reais",target,{target=it},true,"Exemplo: 1234,56")
         Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{wantsDate=it=="yes"})
         if(wantsDate) {
-            Text("Data do objetivo",style=MaterialTheme.typography.labelLarge)
-            OutlinedButton(onClick={keyboard?.hide();showDatePicker=true},enabled=!operation.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                Icon(kattoIconVector("calendar"),contentDescription=null)
-                Spacer(Modifier.width(Space.sm))
-                Text(parsedDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "Selecionar data")
-            }
+            CalendarDateField("Data do objetivo", date, minimum=LocalDate.now(), previous=previousDate) { date=it }
             if(preview!=null) {
                 val example=Goal(name=name.ifBlank { "Meta" },target=parsedAmount!!,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())
                 Text(goalPlanDescription(example),style=MaterialTheme.typography.bodyMedium)
@@ -196,7 +189,6 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
             Text(if(initial.targetDate.isBlank()) "Excluir cofrinho" else "Excluir meta",color=MaterialTheme.colorScheme.error)
         }
     }
-    if(showDatePicker) GoalDatePicker(date,initial?.targetDate,onDismiss={showDatePicker=false},onConfirm={date=it;showDatePicker=false})
     if(confirmDelete && onDelete!=null) AlertDialog(
         onDismissRequest={if(!operation.busy)confirmDelete=false},
         title={Text(if(initial?.targetDate.isNullOrBlank()) "Excluir cofrinho?" else "Excluir meta?")},
@@ -274,7 +266,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     } else if (e.paid) "Realizado" else "Previsto"
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
     AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
-        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${e.date} · $status")
+        Text("${money(e.amount)} · ${categoryName(s,e.category)}\n${LocalDate.parse(e.date).displayDate()} · $status")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
