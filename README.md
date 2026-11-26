@@ -32,6 +32,8 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 
 Para testar localmente, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` na raiz do repositório e abra a [prévia local](http://127.0.0.1:8916/v7/index.html). O arquivo de entrada é [preview/v7/index.html](preview/v7/index.html).
 
+O [workflow da prévia](.github/workflows/preview.yml) publica no projeto `katto-preview` do Cloudflare Pages após mudanças em `preview/` na `main`. Ele usa os secrets `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_PAGES_API_TOKEN`. Para o token, conceda `Account > Cloudflare Pages > Edit` apenas à conta que hospeda a prévia.
+
 Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Olive `#3F3F3F`. Superfícies e divisórias usam misturas dessas cores. Vermelho marca a ação, com texto preto de contraste suficiente; receitas/despesas também têm sinal e texto. Satoshi e escala 4/8/16/24/32/48/64 preservadas.
 
 O gráfico de categorias usa cores analíticas próprias, diferentes nos temas claro/escuro, com todos os rótulos, valores e percentuais. IDs iniciais mantêm suas cores; categorias personalizadas têm escolha determinística e podem reutilizar uma das oito cores. Esses tons não mudam as cores da interface ou dos cartões.
