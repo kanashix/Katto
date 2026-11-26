@@ -72,7 +72,32 @@ jobs:
           ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
         run: python3 preview/pages-deployment.py restore
       - name: Verificar a prévia restaurada
+        id: verify_restored
         if: ${{ failure() && steps.rollback.outcome == 'success' }}
         env:
           RESTORED_URL: ${{ steps.rollback.outputs.url }}
         run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RESTORED_URL"
+      - name: Alertar sobre o resultado do rollback
+        if: ${{ !cancelled() && (steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure') }}
+        env:
+          ROLLBACK_OUTCOME: ${{ steps.rollback.outcome }}
+          RESTORED_CHECK: ${{ steps.verify_restored.outcome }}
+          ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+        run: |
+          severity=error
+          if [[ "$ROLLBACK_OUTCOME" != success ]]; then
+            result='Falha na restauração. O Cloudflare Pages não confirmou o rollback.'
+          elif [[ "$RESTORED_CHECK" != success ]]; then
+            result='Restauração executada, mas a prévia restaurada não passou na verificação pública.'
+          else
+            severity=warning
+            result='Restauração concluída e prévia pública verificada.'
+          fi
+
+          printf '::%s title=Rollback da prévia acionado::%s\n' "$severity" "$result"
+          {
+            printf '### Rollback da prévia acionado\n\n'
+            printf '%s\n\n' "$result"
+            printf -- '- Deploy de destino `%s`\n' "$ROLLBACK_DEPLOYMENT"
+            printf -- '- [Prévia pública](%s)\n' "$PAGES_PUBLIC_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
