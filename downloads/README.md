@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.18.0
+# APK Android — versão atual 0.19.0
+
+[Baixar APK](Katto-0.19.0.apk) · [Google Drive](https://drive.google.com/file/d/1WOg9FpOR0dwNxahsDkobGHG_nqgnLqdO/view?usp=drivesdk).
+
+- `dev.katto.app`, código 19, minSdk 26 e targetSdk 35.
+- 7.693.505 bytes. SHA-256 `4c9bd6b3f64cbc307808d1e0691e420f56dedff7b5f7da4812da796b2caf063d`.
+- Passaram 131 testes, lint debug e release e compilação release. O APK está alinhado e mantém o certificado da versão 0.18.0.
+- O teste automatizado verificou os cinco deslocamentos aprovados. A atualização sobre a 0.18.0 foi instalada no emulador Android 15. Em ambos os temas, a comparação de Dados e privacidade mostrou diferenças apenas nos desenhos de Exportar backup e Open Finance. O logo da Netflix manteve a cor original no catálogo.
+
+## 0.18.0
 
 [Baixar APK](Katto-0.18.0.apk) · [Google Drive](https://drive.google.com/file/d/1eqdhmCO9KJNOQmWb9E4MtlozozVr2Shx/view?usp=drivesdk).
 

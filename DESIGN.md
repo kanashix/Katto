@@ -201,3 +201,15 @@ Os deslocamentos da prévia aprovada usam a grade de 24 × 24 do vetor. X positi
 | Gráficos | −0,5 | −0,5 |
 
 Voltar e Agenda permanecem centrados na grade original. A comparação do peso do traço orienta a revisão visual de cada desenho. [Vídeo de referência](https://x.com/Nil_phy_dreamer/status/2124194975571230845).
+
+## Android 0.19.0 — alinhamento óptico de backup e categorias
+
+Os cinco ajustes aprovados usam a mesma grade de 24 × 24 e transformam apenas o desenho do ícone. Os valores valem nos temas claro e escuro.
+
+| Ícone | X | Y |
+| --- | ---: | ---: |
+| Exportar backup | 0 | −0,75 |
+| Open Finance | 0 | −0,5 |
+| Moradia | 0 | −0,5 |
+| Mercado | +0,75 | −0,25 |
+| Viagens | 0 | −0,75 |

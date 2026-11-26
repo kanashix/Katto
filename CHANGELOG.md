@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0 — alinhamento óptico de backup e categorias
+
+- Aplica os ajustes aprovados em Exportar backup, Open Finance, Moradia, Mercado e Viagens no Android.
+
 ## 0.18.0 — alinhamento óptico
 
 - Ajusta os vetores Solar Linear de Editar, Excluir, Tema escuro, Baixar e Gráficos dentro das áreas atuais dos controles.

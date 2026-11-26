@@ -12,6 +12,11 @@ class KattoVisualAssetsTest {
             "moon" to (0.5f to -0.5f),
             "download" to (0f to -0.75f),
             "chart" to (-0.5f to -0.5f),
+            "upload" to (0f to -0.75f),
+            "bank" to (0f to -0.5f),
+            "home" to (0f to -0.5f),
+            "cart" to (0.75f to -0.25f),
+            "plane" to (0f to -0.75f),
         )
         val actual = solarLinearPaths.keys.mapNotNull { name ->
             val icon = kattoIconVector(name)

@@ -92,6 +92,11 @@ private val solarOpticalOffsets = mapOf(
     "moon" to Offset(0.5f, -0.5f),
     "download" to Offset(0f, -0.75f),
     "chart" to Offset(-0.5f, -0.5f),
+    "upload" to Offset(0f, -0.75f),
+    "bank" to Offset(0f, -0.5f),
+    "home" to Offset(0f, -0.5f),
+    "cart" to Offset(0.75f, -0.25f),
+    "plane" to Offset(0f, -0.75f),
 )
 
 internal fun kattoIconVector(name: String): ImageVector {
