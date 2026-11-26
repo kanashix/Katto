@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.15.0
+# APK Android — versão atual 0.16.0
+
+[Baixar APK](Katto-0.16.0.apk) · [Google Drive](https://drive.google.com/file/d/1QnlSnYdyT8TBswIXmAMXGC3NNrQYWElA/view?usp=drivesdk).
+
+- `dev.katto.app`, código 16, minSdk 26 e targetSdk 35.
+- 7.677.451 bytes. SHA-256 `c70c88fc508852a59b604a5dc246711136d3e19a091c63b1e4d395d0db4d5d1d`.
+- Passaram 130 testes, lint debug e release e compilação release. O APK está alinhado e mantém o certificado da versão 0.15.0.
+- Instalação sobre a versão 0.15.0 verificada no emulador Android 15 (API 35). Em 320 dp de largura, o seletor, o cartão de saldo e o gráfico têm margens laterais de 24 dp. Os controles mantêm a posição na troca de mês e ao alternar entre os temas claro e escuro. O seletor do Extrato mantém a margem anterior.
+
+## 0.15.0
 
 [Baixar APK](Katto-0.15.0.apk) · [Google Drive](https://drive.google.com/file/d/1W7-eIrUuflthOSZ5hRjvKFY-PCAWTcJJ/view?usp=drivesdk).
 

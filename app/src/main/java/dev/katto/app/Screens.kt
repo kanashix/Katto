@@ -26,7 +26,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-private val contentPadding = PaddingValues(start=Space.lg,end=Space.lg,top=Space.md,bottom=Space.huge+Space.xl+Space.sm)
+internal val ScreenHorizontalPadding = Space.lg
+private val contentPadding = PaddingValues(start=ScreenHorizontalPadding,end=ScreenHorizontalPadding,top=Space.md,bottom=Space.huge+Space.xl+Space.sm)
 fun categoryName(s:Snapshot,id:String) = s.categories.firstOrNull{it.id==id}?.name ?: if(id=="card-payment") "Pagamento de fatura" else "Movimentação de patrimônio"
 fun inMonth(e:Entry,m:YearMonth) = YearMonth.from(LocalDate.parse(e.date))==m
 fun pending(e:Entry,s:Snapshot):Boolean = when { e.bankAccountId.isNotEmpty()->e.bankStatus=="PENDING";e.kind=="transfer"->false; e.cardId.isNotEmpty()->Finance.billDue(s.entries,e.cardId,YearMonth.from(LocalDate.parse(e.date)))>0; else->!e.paid }

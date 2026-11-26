@@ -20,6 +20,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -271,7 +272,14 @@ class MainActivity : ComponentActivity() {
         } else Column(Modifier.padding(padding).fillMaxSize()) {
             val combined=ledgerSnapshot?.takeIf { ledgerRevision==bankRevision } ?: s
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(page in listOf("Resumo","Extrato","Agenda","Cartões")) MonthSelector(month, { month=month.minusMonths(1) }, { month=month.plusMonths(1) })
+            if (page in listOf("Resumo", "Extrato", "Agenda", "Cartões")) {
+                MonthSelector(
+                    month = month,
+                    prev = { month = month.minusMonths(1) },
+                    next = { month = month.plusMonths(1) },
+                    horizontalPadding = if (page == "Resumo") ScreenHorizontalPadding else Space.md,
+                )
+            }
             when(page) {
                 "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
                 "Extrato" -> Ledger(combined,month,bankSyncing,bankNotice,::refreshBanks) { selectedEntry=it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
@@ -347,8 +355,9 @@ class MainActivity : ComponentActivity() {
 
 }
 
-@Composable fun MonthSelector(month: YearMonth,prev:()->Unit,next:()->Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal=Space.md),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+@Composable
+private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, horizontalPadding: Dp) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
         IconButton(onClick=prev) {Icon(keylineVector("left"),"Mês anterior")}
         Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.titleMedium)
         IconButton(onClick=next) {Icon(keylineVector("right"),"Próximo mês")}

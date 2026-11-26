@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 — margens alinhadas no Resumo
+
+- O seletor de mês do Resumo passa a usar a mesma margem lateral de 24 dp dos cartões de saldo e gastos.
+
 ## 0.15.0 — Extrato por dia, Cofrinhos e revisão bancária
 
 - Agrupa o Extrato por data, com separadores recuados, abas em linha e filtros avançados.
