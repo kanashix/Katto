@@ -78,6 +78,7 @@ jobs:
           RESTORED_URL: ${{ steps.rollback.outputs.url }}
         run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RESTORED_URL"
       - name: Alertar sobre o resultado do rollback
+        id: rollback_alert
         if: ${{ !cancelled() && (steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure') }}
         env:
           ROLLBACK_OUTCOME: ${{ steps.rollback.outcome }}
@@ -95,9 +96,19 @@ jobs:
           fi
 
           printf '::%s title=Rollback da prévia acionado::%s\n' "$severity" "$result"
+          printf 'result=%s\n' "$result" >> "$GITHUB_OUTPUT"
           {
             printf '### Rollback da prévia acionado\n\n'
             printf '%s\n\n' "$result"
             printf -- '- Deploy de destino `%s`\n' "$ROLLBACK_DEPLOYMENT"
             printf -- '- [Prévia pública](%s)\n' "$PAGES_PUBLIC_URL"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Enviar resultado do rollback por e-mail
+        if: ${{ !cancelled() && steps.rollback_alert.outcome == 'success' }}
+        env:
+          ROLLBACK_EMAIL_ADDRESS: ${{ secrets.ROLLBACK_EMAIL_ADDRESS }}
+          ROLLBACK_EMAIL_APP_PASSWORD: ${{ secrets.ROLLBACK_EMAIL_APP_PASSWORD }}
+          ROLLBACK_RESULT: ${{ steps.rollback_alert.outputs.result }}
+          ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+          ACTIONS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 preview/send-rollback-email.py
