@@ -189,6 +189,10 @@ internal val solarLinearPaths = mapOf(
         SolarPath("M19.0068 5L5.00684 19"),
         SolarPath("M19 19L5 5"),
     ),
+    "clock" to listOf(
+        SolarPath("M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z"),
+        SolarPath("M12 7L12 12L15 14", join = StrokeJoin.Round),
+    ),
     "check" to listOf( // check
         SolarPath("M5 13L9 17L19 7", join = StrokeJoin.Round),
     ),

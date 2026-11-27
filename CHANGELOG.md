@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0 — Cartões e faturas
+
+- As capas personalizadas e os detalhes exibem **Em aberto** em âmbar e **Paga** em verde, em selos com fundo suave, ícone e texto.
+- Após pagar, a mesma fatura mantém o total, o vencimento e as parcelas. Os detalhes mostram a data do pagamento, o limite atualizado e as datas originais que foram registradas nas compras.
+- Um pagamento parcial mantém a fatura em aberto e exibe quanto falta pagar. Um mês sem compras não recebe selo de fatura paga.
+
 ## 0.21.1 — data original da compra no cartão
 
 - Salva a data escolhida no calendário e a exibe nos detalhes da compra e nos cartões. Cada parcela mantém o vencimento calculado pela fatura.

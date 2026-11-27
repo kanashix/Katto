@@ -1,4 +1,14 @@
-# APK Android — versão atual 0.21.1
+# APK Android — versão atual 0.22.0
+
+[Baixar APK](Katto-0.22.0.apk) · [Google Drive](https://drive.google.com/file/d/1hRi-WInlS3I6sxFJcpkvoD70TJbZ2QFW/view?usp=drivesdk).
+
+- `dev.katto.app`, código 23, minSdk 26 e targetSdk 35.
+- 7.709.889 bytes. SHA-256 `8993c12d9e51e6bd7342f5eac762256b0fb258af16b071edd13dbb4dc0400f2c`.
+- Passaram 134 testes. O lint de release apontou zero erros e três avisos preexistentes. O APK está alinhado e mantém o certificado da versão 0.21.1.
+- O fluxo de pagamento foi conferido com dados fictícios no emulador Android 15. A fatura de R$ 130,00 manteve o vencimento de 25/12/2026 e o limite disponível subiu de R$ 330,00 para R$ 460,00.
+- Os selos usam fundo suave, ícone e texto. A adaptação usa componentes Compose nativos e segue a variante [Soft do Chip da HeroUI](https://heroui.com/en/docs/react/components/chip).
+
+## 0.21.1
 
 [Baixar APK](Katto-0.21.1.apk) · [Google Drive](https://drive.google.com/file/d/1PC07WGa2qXbCmnvTXLI-5bIreCElGKq0/view?usp=drivesdk).
 

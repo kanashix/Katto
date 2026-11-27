@@ -59,6 +59,17 @@ object ShapeTokens {
 object ElevationTokens { val none=0.dp;val raised=4.dp;val modal=8.dp }
 object MotionTokens { const val fast=120;const val standard=180;const val enter=220;const val exit=160 }
 object Space { val xs=4.dp; val sm=8.dp; val md=16.dp; val lg=24.dp; val xl=32.dp; val xxl=48.dp; val huge=64.dp }
+enum class InvoiceStatus(val label: String, val symbol: String) {
+    OPEN("Em aberto", "clock"),
+    PAID("Paga", "check"),
+}
+
+internal object InvoiceStatusColors {
+    val openFill = Color(0xFFFFDEA3)
+    val openInk = Color(0xFF563400)
+    val paidFill = Color(0xFFBCE9D0)
+    val paidInk = Color(0xFF103B28)
+}
 val br = Locale.forLanguageTag("pt-BR")
 fun money(value: Long): String = NumberFormat.getCurrencyInstance(br).format(BigDecimal.valueOf(value, 2))
 fun amountOf(text: String): Long {

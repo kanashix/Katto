@@ -61,6 +61,32 @@ class FinanceTest {
         assertEquals(9000L, Finance.balance(rows, november.atEndOfMonth()))
         assertEquals(7000L, Finance.projected(rows, november.atEndOfMonth()))
     }
+    @Test fun cardInvoiceKeepsTotalAndPurchasesAfterPayment() {
+        val legacy = expense(6000, cardId = card.id)
+        val recent = expense(6500, cardId = card.id).copy(purchaseDate = "2026-10-18")
+        val future = expense(6500, cardId = card.id, date = "2026-12-05")
+        val firstPayment = payment(6000, "2026-11-02")
+        val finalPayment = payment(6500, "2026-11-07")
+        val partial = listOf(legacy, recent, future, firstPayment)
+        val unpaid = Finance.cardInvoices(partial, november, Finance.outstandingBills(partial)).getValue(card.id)
+        assertEquals(InvoiceStatus.OPEN, unpaid.status)
+        assertEquals(12500L, unpaid.total)
+        assertEquals(6500L, unpaid.due)
+        assertNull(unpaid.paidOn)
+
+        // Date selection must follow the latest payment even when imported entries arrive out of order.
+        val paid = listOf(finalPayment) + partial
+        val outstanding = Finance.outstandingBills(paid)
+        val settled = Finance.cardInvoices(paid, november, outstanding).getValue(card.id)
+        assertEquals(InvoiceStatus.PAID, settled.status)
+        assertEquals(unpaid.total, settled.total)
+        assertEquals(unpaid.purchases, settled.purchases)
+        assertEquals(listOf("", "2026-10-18"), settled.purchases.map { it.purchaseDate })
+        assertEquals(0L, settled.due)
+        assertEquals(LocalDate.of(2026, 11, 7), settled.paidOn)
+        assertEquals(6500L, outstanding[card.id to november.plusMonths(1)])
+        assertTrue(Finance.cardInvoices(listOf(firstPayment), november, emptyMap()).isEmpty())
+    }
     @Test fun earlyPaymentUsesActualCashDateAndInvoiceCompetence() {
         val rows = listOf(income(10_000), expense(3000, cardId = card.id, date = "2026-12-05"), payment(3000, "2026-11-12", "2026-12"))
         assertEquals(10_000L, Finance.balance(rows, LocalDate.of(2026, 11, 11)))

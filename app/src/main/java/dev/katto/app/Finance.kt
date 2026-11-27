@@ -212,6 +212,40 @@ object Finance {
 
     private fun cashDate(entry: Entry): LocalDate = LocalDate.parse(entry.settledOn.ifEmpty { entry.date })
 
+    internal data class CardInvoice(val purchases: List<Entry>, val due: Long, val paidOn: LocalDate?) {
+        val total = purchases.sumOf { it.amount }
+        val status = when {
+            due > 0 -> InvoiceStatus.OPEN
+            total > 0 && paidOn != null -> InvoiceStatus.PAID
+            else -> null
+        }
+    }
+
+    internal fun cardInvoices(
+        entries: List<Entry>,
+        month: YearMonth,
+        outstanding: Map<Pair<String, YearMonth>, Long>,
+    ): Map<String, CardInvoice> {
+        val purchases = mutableMapOf<String, MutableList<Entry>>()
+        val payments = mutableMapOf<String, LocalDate>()
+        val invoiceMonth = month.toString()
+        for (entry in entries) {
+            if (entry.cardId.isEmpty() || entry.bankAccountId.isNotEmpty()) continue
+            when {
+                entry.kind == "expense" && YearMonth.from(LocalDate.parse(entry.date)) == month ->
+                    purchases.getOrPut(entry.cardId) { mutableListOf() }.add(entry)
+                entry.kind == "transfer" && entry.paid && entry.invoiceMonth == invoiceMonth -> {
+                    val date = cashDate(entry)
+                    payments[entry.cardId] = maxOf(date, payments[entry.cardId] ?: date)
+                }
+            }
+        }
+        return purchases.mapValues { (cardId, rows) ->
+            val due = outstanding[cardId to month] ?: 0L
+            CardInvoice(rows, due, payments[cardId].takeIf { due == 0L })
+        }
+    }
+
     /** Aggregate each invoice once, including payments made before the report horizon. */
     internal fun outstandingBills(entries: List<Entry>, through: LocalDate? = null): Map<Pair<String, YearMonth>, Long> {
         val balances = mutableMapOf<Pair<String, YearMonth>, Long>()

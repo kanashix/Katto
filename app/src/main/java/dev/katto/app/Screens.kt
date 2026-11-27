@@ -371,7 +371,7 @@ fun Ledger(s: Snapshot, m: YearMonth, bankSyncing: Boolean = false, bankNotice: 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CardsScreen(
     s: Snapshot,
@@ -384,6 +384,7 @@ fun CardsScreen(
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var pay by remember { mutableStateOf<Card?>(null) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
+    val invoices = remember(s.entries, m, bills) { Finance.cardInvoices(s.entries, m, bills) }
     val dueFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
 
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
@@ -401,9 +402,10 @@ fun CardsScreen(
         }
         items(s.cards, key = { it.id }) { card ->
             val dueDate = Finance.dayInMonth(m, card.dueDay).format(dueFormatter)
+            val invoice = invoices[card.id]
             CardVisual(
                 name = card.name, color = card.color, texture = card.texture,
-                amount = bills[card.id to m] ?: 0L, due = "Vence em $dueDate",
+                amount = invoice?.total ?: 0L, due = "Vence em $dueDate", status = invoice?.status,
                 modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Ver detalhes de ${card.name}") {
                     detailId = card.id
                 },
@@ -412,12 +414,11 @@ fun CardsScreen(
     }
 
     s.cards.firstOrNull { it.id == detailId }?.let { card ->
-        val due = bills[card.id to m] ?: 0L
+        val invoice = invoices[card.id]
+        val due = invoice?.due ?: 0L
         val outstanding = remember(bills, card.id) { bills.entries.sumOf { (key, total) -> if (key.first == card.id) total else 0L } }
         val remaining = remember(s.entries, bills) { Finance.pendingInstallments(s.entries, bills) }
-        val purchases = remember(s.entries, card.id, m) {
-            s.entries.filter { it.cardId == card.id && it.kind == "expense" && inMonth(it, m) }
-        }
+        val purchases = invoice?.purchases.orEmpty()
         ModalBottomSheet(onDismissRequest = { detailId = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             LazyColumn(
                 contentPadding = PaddingValues(start = Space.lg, end = Space.lg, bottom = Space.xl),
@@ -425,7 +426,28 @@ fun CardsScreen(
             ) {
                 item {
                     Text(card.name, style = MaterialTheme.typography.headlineSmall)
-                    Text("Fecha em ${Finance.dayInMonth(m, card.closingDay).format(dueFormatter)}", style = MaterialTheme.typography.bodyMedium)
+                    val closingMonth = if (card.dueDay <= card.closingDay) m.minusMonths(1) else m
+                    Text("Fechamento em ${Finance.dayInMonth(closingMonth, card.closingDay).format(dueFormatter)}", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (invoice != null) item {
+                    Surface(shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                                verticalArrangement = Arrangement.spacedBy(Space.xs),
+                            ) {
+                                Text("Fatura do mês", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+                                invoice.status?.let { InvoiceStatusBadge(it, Modifier.align(Alignment.CenterVertically)) }
+                            }
+                            Text(money(invoice.total), style = MaterialTheme.typography.titleLarge)
+                            Text("Vencimento em ${Finance.dayInMonth(m, card.dueDay).displayDate()}", style = MaterialTheme.typography.bodyMedium)
+                            if (invoice.paidOn != null) {
+                                Text("Paga em ${invoice.paidOn.displayDate()}", style = MaterialTheme.typography.bodyMedium)
+                            } else if (due > 0L) {
+                                Text("A pagar ${money(due)}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
                 }
                 item {
                     KattoPanel {
@@ -441,7 +463,9 @@ fun CardsScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Button(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
-                        OutlinedButton(onClick = { detailId = null; pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) { Text("Pagar fatura") }
+                        OutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (invoice?.status == InvoiceStatus.PAID) "Fatura paga" else "Pagar fatura")
+                        }
                         TextButton(onClick = { detailId = null; onCustomize(card) }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar capa") }
                     }
                 }

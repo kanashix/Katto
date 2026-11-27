@@ -142,14 +142,16 @@ internal fun KattoTabs(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardVisual(
     name: String,
     color: String,
     texture: CardTexture,
+    modifier: Modifier = Modifier,
     amount: Long? = null,
     due: String? = null,
-    modifier: Modifier = Modifier,
+    status: InvoiceStatus? = null,
 ) {
     val background = hexColor(color)
     val foreground = paletteForeground(background)
@@ -167,11 +169,35 @@ fun CardVisual(
                 Text(name.ifBlank { "Meu cartão" }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (amount != null) {
                     Text("Fatura do mês", style = MaterialTheme.typography.bodyMedium)
-                    Text(money(amount), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        verticalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                        Text(money(amount), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        if (status != null) InvoiceStatusBadge(status, Modifier.align(Alignment.CenterVertically))
+                    }
                 }
                 if (due != null) Text(due, style = MaterialTheme.typography.bodyMedium)
             }
             CardCoverArt(texture, foreground)
+        }
+    }
+}
+
+@Composable
+internal fun InvoiceStatusBadge(status: InvoiceStatus, modifier: Modifier = Modifier) {
+    val (fill, ink) = when (status) {
+        InvoiceStatus.OPEN -> with(InvoiceStatusColors) { openFill to openInk }
+        InvoiceStatus.PAID -> with(InvoiceStatusColors) { paidFill to paidInk }
+    }
+    Surface(modifier, shape = CircleShape, color = fill, contentColor = ink) {
+        Row(
+            Modifier.widthIn(min = 96.dp).heightIn(min = Space.lg).padding(horizontal = Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(kattoIconVector(status.symbol), null, Modifier.size(Space.md))
+            Text(status.label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
