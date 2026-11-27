@@ -1,8 +1,9 @@
 
 @font-face{font-family:Satoshi;src:url("../assets/fonts/Satoshi-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
-@font-face{font-family:Figtree;src:url("../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+/* Match the previous font metrics so controls retain their line boxes. */
+@font-face{font-family:Figtree;src:url("../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap;ascent-override:101%;descent-override:24%;line-gap-override:10%}
 
-:root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px;--space-7:64px;--red:#F22F16;--platinum:#E2E7EA;--olive:#3F3F3F;--black:#0A0A11;--bg:var(--platinum);--surface:var(--olive);--text:var(--black);--muted:var(--red);--line:var(--red);--green:var(--red);--soft:var(--platinum);--forest:var(--red);--peach:var(--platinum);--shadow:none;--danger:var(--black);--focus:var(--red);font-family:Satoshi,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-synthesis:none}
+:root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px;--space-7:64px;--red:#F22F16;--platinum:#E2E7EA;--olive:#3F3F3F;--black:#0A0A11;--bg:var(--platinum);--surface:var(--olive);--text:var(--black);--muted:var(--red);--line:var(--red);--green:var(--red);--soft:var(--platinum);--forest:var(--red);--peach:var(--platinum);--shadow:none;--danger:var(--black);--focus:var(--red);font-family:Figtree,Satoshi,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-synthesis:none}
 
 :root{--stroke-default:1px;--stroke-strong:2px;--stroke-focus:3px;--stroke-frame:4px;--stroke-heavy:8px;--stroke-illustration:34px;--color-alpha-1:#0A0A111C;--color-alpha-2:#F22F1620;--color-alpha-3:#3F3F3F12;--color-alpha-4:#3F3F3F0C;--color-alpha-5:#3F3F3FB8;--color-alpha-6:#3F3F3FD4;--color-alpha-7:#3F3F3F72;--color-alpha-8:#3F3F3F55;--color-alpha-9:#0A0A1126;--color-alpha-10:#0A0A1133;--color-alpha-11:#0A0A1140;--color-alpha-12:#0A0A1180;--shadow-v6-1:0 24px 64px var(--color-alpha-1);--shadow-v6-2:inset 0 0 0 1px var(--green);--shadow-v6-3:inset 0 0 0 1px var(--line);--shadow-v6-4:0 12px 32px var(--color-alpha-9);--shadow-v6-5:0 6px 16px var(--color-alpha-10);--shadow-v6-6:0 24px 64px var(--color-alpha-11);--shadow-v6-7:inset 0 0 0 2px var(--green);--shadow-v6-8:0 24px 48px var(--color-alpha-9);--shadow-v6-9:0 16px 32px var(--color-alpha-10);--shadow-v6-10:0 0 0 16px transparent,0 0 0 17px currentColor,0 0 0 32px transparent,0 0 0 33px currentColor;--transition-v6-1:background var(--motion-standard) var(--motion-ease),transform var(--motion-standard) var(--motion-ease),color var(--motion-standard) var(--motion-ease);--transition-v6-2:stroke-width var(--motion-standard) var(--motion-ease),opacity var(--motion-standard) var(--motion-ease);--transition-v6-3:height var(--motion-standard) var(--motion-ease);--transition-v6-4:transform var(--motion-standard);--transition-v6-5:background var(--motion-standard) var(--motion-ease),transform var(--motion-standard) var(--motion-ease),color var(--motion-standard) var(--motion-ease);}
 
@@ -11,12 +12,15 @@
 [hidden]{display:none!important}
 body{margin:0;color:var(--text);background:var(--bg)}
 body[data-screen="Extrato"] :is(#app-header,#screen,#editor){
-  font-family:Figtree,Satoshi,"Segoe UI",sans-serif;
   font-variant-numeric:tabular-nums;
 }
 /* Preserve the approved line boxes when the font changes. */
 #ledger-more > summary{line-height:1.375}
 #ledger-more + .list-count{line-height:1.36}
+@media(max-width:360px){
+  :is([data-screen="Cartões"],[data-screen="Gráficos"]) #screen > section:first-child .chart-note{letter-spacing:-.006em}
+  [data-screen="Assinaturas"] #screen .disclosure > summary{letter-spacing:-.01em}
+}
 button,input,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.4}

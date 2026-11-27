@@ -30,7 +30,7 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 
 ## Preview web atual — revisão 07
 
-[Abra a prévia pública do Katto](https://katto-preview.pages.dev/). O Extrato usa Figtree com dígitos tabulares. A prévia usa dados fictícios.
+[Abra a prévia pública do Katto](https://katto-preview.pages.dev/). A prévia usa dados fictícios, Figtree em todas as telas e dígitos tabulares no Extrato.
 
 Para testar localmente, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` na raiz do repositório e abra a [prévia local](http://127.0.0.1:8916/v7/index.html). O arquivo de entrada é [preview/v7/index.html](preview/v7/index.html).
 
@@ -38,7 +38,7 @@ O [workflow da prévia](.github/workflows/preview.yml) publica no projeto `katto
 
 Um push que altera apenas este README fica fora do filtro de publicação automática.
 
-Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Olive `#3F3F3F`. Superfícies e divisórias usam misturas dessas cores. Vermelho marca a ação, com texto preto de contraste suficiente; receitas/despesas também têm sinal e texto. Satoshi e escala 4/8/16/24/32/48/64 preservadas.
+Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Olive `#3F3F3F`. Superfícies e divisórias usam misturas dessas cores. Vermelho marca a ação, com texto preto de contraste suficiente; receitas/despesas também têm sinal e texto. A escala de espaçamento segue 4/8/16/24/32/48/64.
 
 O gráfico de categorias usa cores analíticas próprias, diferentes nos temas claro/escuro, com todos os rótulos, valores e percentuais. IDs iniciais mantêm suas cores; categorias personalizadas têm escolha determinística e podem reutilizar uma das oito cores. Esses tons não mudam as cores da interface ou dos cartões.
 

@@ -8,32 +8,32 @@ colors:
   firefly: "#0A0A11"
 typography:
   display:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "48px"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.035em"
   title:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "28px"
     fontWeight: 750
     lineHeight: 1.2
     letterSpacing: "-0.035em"
   headline:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "19px"
     fontWeight: 700
     letterSpacing: "-0.025em"
   body:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "14px"
     lineHeight: 1.6
   label:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "12px"
     fontWeight: 500
   button:
-    fontFamily: 'Satoshi, "Segoe UI", sans-serif'
+    fontFamily: 'Figtree, Satoshi, "Segoe UI", sans-serif'
     fontSize: "14px"
     fontWeight: 700
 rounded:
@@ -105,7 +105,7 @@ Os temas redistribuem os mesmos tokens. Não gerar rampas adicionais ou cores ex
 
 ## Typography
 
-Na prévia web, o Extrato usa Figtree variável em WOFF2 com dígitos tabulares. As demais telas usam Satoshi variável. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
+A revisão web 07 usa Figtree variável em WOFF2 em todas as telas e ativa dígitos tabulares no Extrato. Satoshi fica disponível como alternativa e nas revisões antigas. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
 
 O título principal do aplicativo tem 28px no desktop e 26px no layout móvel. O valor principal do saldo usa 40px, reduzido a 34px na largura de até 360px. Texto auxiliar preserva hierarquia sem depender de baixa opacidade.
 
@@ -145,7 +145,7 @@ A [validação atual](docs/validation-v3.md) registra quais estados e renderiza�
 - **Do** reutilizar os quatro HEX e os sete tokens de espaçamento definidos no frontmatter.
 - **Do** manter ícones, sinais, padrões e rótulos equivalentes à informação transmitida por cor.
 - **Do** preservar IDs, histórico, cálculos financeiros, foco e alternativas ao arraste.
-- **Do** preparar os binários Satoshi do preview conforme o guia de fontes web.
+- **Do** usar Figtree na revisão 07 e preparar Satoshi conforme o guia de fontes web quando necessário.
 
 ### Don't
 

@@ -17,4 +17,4 @@ A [licença original](FONT-LICENSE.txt), ITF FFL 2.0, permite hospedar a fonte n
 
 ## Figtree
 
-O Extrato da revisão 07 usa Figtree variável (pesos 300–900) com a opção OpenType `tnum`. O WOFF2 foi gerado com FontTools a partir do mesmo [TTF do Google Fonts](https://github.com/google/fonts/blob/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree/Figtree%5Bwght%5D.ttf) incluído no Android. O pacote da prévia inclui o WOFF2 e a [licença OFL](Figtree-OFL.txt).
+A revisão 07 usa Figtree variável (pesos 300–900) em todas as telas. O Extrato usa a opção OpenType `tnum`. O WOFF2 foi gerado com FontTools a partir do mesmo [TTF do Google Fonts](https://github.com/google/fonts/blob/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree/Figtree%5Bwght%5D.ttf) incluído no Android. O pacote da prévia inclui o WOFF2 e a [licença OFL](Figtree-OFL.txt).
