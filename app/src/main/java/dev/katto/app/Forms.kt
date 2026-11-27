@@ -1,9 +1,15 @@
 package dev.katto.app
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -22,25 +28,82 @@ import java.time.LocalDate
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
 val LocalFormOperation=staticCompositionLocalOf { FormOperation() }
 
+internal class FieldIssue(val field: String, message: String) : IllegalArgumentException(message)
+internal class FormIssues {
+    var current by mutableStateOf<FieldIssue?>(null)
+    fun message(field: String): String? = current?.takeIf { it.field == field }?.message
+    fun clear(field: String) { if (current?.field == field) current = null }
+}
+internal val LocalFormIssues = compositionLocalOf<FormIssues?> { null }
+
+internal fun <T> atField(field: String, validate: () -> T): T = try {
+    validate()
+} catch (invalid: IllegalArgumentException) {
+    throw FieldIssue(field, invalid.message ?: "Confira este campo.")
+} catch (invalid: IllegalStateException) {
+    throw FieldIssue(field, invalid.message ?: "Confira este campo.")
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.fieldIssue(message: String?): Modifier {
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(message) { if (message != null) bring.bringIntoView() }
+    return this.bringIntoViewRequester(bring).semantics { if (message != null) error(message) }
+}
+
+@Composable
+internal fun FieldIssueText(message: String) {
+    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun FormSheet(title:String,onClose:()->Unit,onSave:()->Unit,content:@Composable ColumnScope.()->Unit) {
     var error by remember{mutableStateOf<String?>(null)}
+    val issues = remember { FormIssues() }
     val operation=LocalFormOperation.current
     val busyNow=rememberUpdatedState(operation.busy)
     val canChangeSheet=remember { { next:SheetValue -> !busyNow.value || next != SheetValue.Hidden } }
     ModalBottomSheet(onDismissRequest={if(!operation.busy)onClose()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange=canChangeSheet)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=Space.lg).padding(bottom=Space.lg),verticalArrangement=Arrangement.spacedBy(Space.md)) {
             Text(title,style=MaterialTheme.typography.headlineSmall)
-            content()
+            CompositionLocalProvider(LocalFormIssues provides issues) { content() }
             (error ?: operation.error)?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)}
             if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-            Button(enabled=!operation.busy,onClick={error=null;try{onSave()}catch(e:Exception){error=e.message ?: "Confira os campos e tente novamente."}},modifier=Modifier.fillMaxWidth()){Text("Salvar")}
+            Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                error = null
+                try {
+                    onSave()
+                    issues.current = null
+                } catch (issue: FieldIssue) {
+                    issues.current = issue
+                } catch (e: Exception) {
+                    issues.current = null
+                    error = e.message ?: "Confira os campos e tente novamente."
+                }
+            }) { Text("Salvar") }
             TextButton(enabled=!operation.busy,onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Cancelar")}
         }
     }
 }
-@Composable fun Field(label:String,value:String,onChange:(String)->Unit,numeric:Boolean=false,helper:String?=null) {
-    OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric)KeyboardType.Decimal else KeyboardType.Text),supportingText=if(helper!=null){{Text(helper)}}else null)
+@Composable
+fun Field(label: String, value: String, onChange: (String) -> Unit, numeric: Boolean = false, helper: String? = null) {
+    val issues = LocalFormIssues.current
+    val message = issues?.message(label)
+    OutlinedTextField(
+        value = value,
+        onValueChange = { issues?.clear(label); onChange(it) },
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().fieldIssue(message),
+        isError = message != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
+        supportingText = when {
+            message != null -> {{ FieldIssueText(message) }}
+            helper != null -> {{ Text(helper) }}
+            else -> null
+        },
+    )
 }
 @Composable fun Choices(items:List<Pair<String,String>>,selected:String,onSelect:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(Space.sm)){items.forEach{(id,label)->FilterChip(selected=selected==id,onClick={onSelect(id)},label={Text(label)})}}
@@ -58,23 +121,31 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
     var category by remember{mutableStateOf(initial?.category ?: s.categories.firstOrNull()?.id.orEmpty())}
     var paid by remember{mutableStateOf(initial?.paid ?: false)}
     var count by remember{mutableStateOf("1")}
+    val amountLabel = if (fixedCard == null) "Valor em reais" else "Valor total da compra em reais"
     FormSheet(if(fixedCard!=null) "Compra no ${fixedCard.name}" else if(initial!=null) "Editar lançamento" else "Novo lançamento",onClose,{
-        require(category.isNotBlank()){"Selecione uma categoria."}
-        val installments=if(fixedCard!=null) count.toIntOrNull()?.also{require(it in 1..360){"Use de 1 a 360 parcelas."}} ?: error("Informe a quantidade de parcelas.") else 1
-        val value=amountOf(amount)
-        require(value>=installments){"Cada parcela deve ter ao menos um centavo."}
-        onSave(validTitle(title),value,if(fixedCard!=null)"expense" else kind,date.toString(),category,paid,fixedCard,installments)
+        val description = atField("Descrição") { validTitle(title) }
+        val value = atField(amountLabel) { amountOf(amount) }
+        atField("Categoria") { require(category.isNotBlank()) { "Selecione uma categoria." } }
+        val installments = if (fixedCard == null) 1 else atField("Quantidade de parcelas") {
+            val number = count.toIntOrNull()?.takeIf { it in 1..360 } ?: error("Use de 1 a 360 parcelas.")
+            require(value >= number) { "Cada parcela deve ter ao menos um centavo." }
+            number
+        }
+        onSave(description,value,if(fixedCard!=null)"expense" else kind,date.toString(),category,paid,fixedCard,installments)
     }) {
         if(fixedCard==null) Choices(listOf("expense" to "Despesa","income" to "Receita"),kind,{kind=it})
         Field("Descrição",title,{title=it})
-        Field(if(fixedCard==null)"Valor em reais" else "Valor total da compra em reais",amount,{amount=it},true,"Exemplo: 1234,56")
-        CalendarDateField(if(fixedCard!=null) "Data da compra" else "Data prevista", date) { date=it }
-        Text("Categoria",style=MaterialTheme.typography.labelLarge)
-        Choices(s.categories.map{it.id to it.name},category,{category=it})
+        val formIssues = LocalFormIssues.current
+        Field(amountLabel,amount,{formIssues?.clear("Quantidade de parcelas");amount=it},true,"Use 1234,56, sem separador de milhar.")
+        CalendarDateField(if (fixedCard == null) CalendarContext.ENTRY else CalendarContext.PURCHASE, date) { date=it }
+        val categoryError = formIssues?.message("Categoria")
+        Text("Categoria", modifier = Modifier.fieldIssue(categoryError), style = MaterialTheme.typography.labelLarge)
+        Choices(s.categories.map{it.id to it.name},category,{formIssues?.clear("Categoria");category=it})
+        categoryError?.let { FieldIssueText(it) }
         if(fixedCard!=null) {
             Field("Quantidade de parcelas",count,{count=it},true)
             Text("O primeiro vencimento será calculado pelo fechamento do cartão. O total será distribuído sem perder centavos.",style=MaterialTheme.typography.bodySmall)
-        } else Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {Checkbox(paid,{paid=it});Text(if(kind=="income")"Já recebi este valor" else "Já paguei este valor")}
+        } else Row(verticalAlignment=Alignment.CenterVertically) {Checkbox(paid,{paid=it});Text(if(kind=="income")"Já recebi este valor" else "Já paguei este valor")}
     }
 }
 @OptIn(ExperimentalLayoutApi::class)
@@ -87,12 +158,12 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
     var color by remember { mutableStateOf(initial?.color ?: cardColorChoices.first().first) }
     var texture by remember { mutableStateOf(initial?.texture ?: CardTexture.PLAIN) }
     FormSheet(if (initial == null) "Seu novo cartão" else "Personalizar capa", onClose, {
-        val nickname = validTitle(name)
+        val nickname = atField("Apelido do cartão") { validTitle(name) }
         onSave(initial?.copy(name = nickname, color = color, texture = texture) ?: Card(
             name = nickname,
-            limit = amountOf(limit),
-            closingDay = validDay(closing),
-            dueDay = validDay(due),
+            limit = atField("Limite em reais") { amountOf(limit) },
+            closingDay = atField("Fechamento") { validDay(closing) },
+            dueDay = atField("Vencimento") { validDay(due) },
             color = color,
             texture = texture,
         ))
@@ -141,7 +212,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 
 @Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
-    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(validTitle(title),amountOf(amount),kind,category,validDay(day))}) {
+    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { amountOf(amount) }, kind, category, atField("Dia do mês") { validDay(day) })}) {
         if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it})
         if(subscription)SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
         Field("Descrição",title,{title=it});Field("Valor mensal em reais",amount,{amount=it},true);Field("Dia do mês",day,{day=it},true)
@@ -164,19 +235,24 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         runCatching { GoalFundingPlan.calculate(Goal(name=name.ifBlank { "Meta" },target=parsedAmount,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())) }.getOrNull()
     } else null
     FormSheet(if(initial!=null) "Editar objetivo" else if(planned) "Criar meta" else "Criar reserva",onClose,{
-        val value=amountOf(target)
-        val deadline=if(wantsDate) {
-            val parsed=requireNotNull(date) { "Selecione uma data para o objetivo." }
+        val title = atField("Nome do objetivo") { validTitle(name) }
+        val value = atField("Objetivo em reais") { amountOf(target) }
+        val deadline = if (wantsDate) atField(CalendarContext.GOAL.label) {
+            val parsed = requireNotNull(date) { "Selecione uma data para o objetivo." }
             require(goalDateAllowed(parsed, LocalDate.now(), previousDate)) { "Escolha um prazo de hoje em diante." }
             parsed.toString()
         } else ""
-        onSave(validTitle(name),value,deadline)
+        onSave(title,value,deadline)
     }) {
         Field("Nome do objetivo",name,{name=it})
         Field("Objetivo em reais",target,{target=it},true,"Exemplo: 1234,56")
-        Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{wantsDate=it=="yes"})
+        val issues = LocalFormIssues.current
+        Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{
+            wantsDate = it == "yes"
+            if (!wantsDate) issues?.clear(CalendarContext.GOAL.label)
+        })
         if(wantsDate) {
-            CalendarDateField("Data do objetivo", date, minimum=LocalDate.now(), previous=previousDate) { date=it }
+            CalendarDateField(CalendarContext.GOAL, date, previous=previousDate) { date=it }
             if(preview!=null) {
                 val example=Goal(name=name.ifBlank { "Meta" },target=parsedAmount!!,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())
                 Text(goalPlanDescription(example),style=MaterialTheme.typography.bodyMedium)
@@ -200,19 +276,24 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 @Composable fun DepositForm(goal:Goal,onClose:()->Unit,onSave:(Long)->Unit) {
     var amount by remember{mutableStateOf("")};var mode by remember{mutableStateOf("deposit")}
     FormSheet(goal.name,onClose,{
-        val value=amountOf(amount)
-        require(mode!="withdraw"||value<=goal.saved){"O resgate não pode ultrapassar o valor guardado."}
+        val value = atField("Valor em reais") {
+            amountOf(amount).also { require(mode != "withdraw" || it <= goal.saved) { "O resgate não pode ultrapassar o valor guardado." } }
+        }
         onSave(if(mode=="deposit")value else -value)
     }) {
         Text("${money(goal.saved)} guardados")
-        Choices(listOf("deposit" to "Guardar","withdraw" to "Resgatar"),mode,{mode=it})
+        val issues = LocalFormIssues.current
+        Choices(listOf("deposit" to "Guardar","withdraw" to "Resgatar"),mode,{
+            issues?.clear("Valor em reais")
+            mode=it
+        })
         Field("Valor em reais",amount,{amount=it},true)
         Text("Guardar transfere dinheiro do caixa para o cofrinho. Resgatar devolve ao caixa. Nenhuma das ações conta como receita ou despesa.",style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable fun InvestmentForm(initial:Investment?,onClose:()->Unit,onSave:(String,Long,Long)->Unit) {
     var name by remember{mutableStateOf(initial?.name ?: "")};var invested by remember{mutableStateOf(initial?.let{decimalValue(it.contributed)} ?: "")};var current by remember{mutableStateOf(initial?.let{decimalValue(it.current)} ?: "")}
-    FormSheet(if(initial==null)"Adicionar posição" else "Atualizar posição",onClose,{onSave(validTitle(name),nonnegativeAmount(invested),nonnegativeAmount(current))}) {
+    FormSheet(if(initial==null)"Adicionar posição" else "Atualizar posição",onClose,{onSave(atField("Nome do investimento") { validTitle(name) }, atField("Valor aplicado em reais") { nonnegativeAmount(invested) }, atField("Valor atual em reais") { nonnegativeAmount(current) })}) {
         Field("Nome do investimento",name,{name=it});Field("Valor aplicado em reais",invested,{invested=it},true);Field("Valor atual em reais",current,{current=it},true)
         Text("Cadastro de patrimônio existente. Os valores não alteram o saldo de caixa e não representam cotação em tempo real.",style=MaterialTheme.typography.bodySmall)
     }
@@ -224,7 +305,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     var icon by remember { mutableStateOf(initial?.icon ?: "category") }
     var group by remember { mutableStateOf(initial?.group ?: "everyday") }
     val colors = cardColorChoices
-    FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(validTitle(name), color, icon, group) }) {
+    FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(atField("Nome") { validTitle(name) }, color, icon, group) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             CategoryBadge(Category(name = name.ifBlank { "Categoria" }, color = color, icon = icon, group = group), Modifier)
         }

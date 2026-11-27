@@ -105,6 +105,17 @@ class OpenFinanceTest {
         assertTrue(cache.read().transactions.isEmpty())
         assertEquals(account,cache.read().accounts.single())
     }
+    @Test fun syncReportsRealStagesBeforeReplacingTheCache() = runBlocking {
+        val phases = mutableListOf<BankSyncPhase>()
+        val result = PluggyPlugin(sessions, cache, transport()).sync { phase ->
+            phases += phase
+            assertTrue(cache.read().transactions.isEmpty())
+        }
+        assertEquals(BankSyncPhase.entries, phases)
+        assertEquals(1, result.imported)
+        assertEquals(listOf(transaction), cache.read().transactions)
+    }
+
     @Test fun failedSecondPagePreservesEveryPreviouslyCommittedRecord() = runBlocking {
         val original = BankSnapshot(listOf(connection),listOf(account),listOf(transaction),"2026-11-13T00:00:00Z")
         cache.replace(original)
@@ -118,7 +129,9 @@ class OpenFinanceTest {
                 return base.request(method,path,body,token,snapshotVersion)
             }
         }
-        expectFailure { runBlocking { PluggyPlugin(sessions,cache,broken).sync() } }
+        val phases = mutableListOf<BankSyncPhase>()
+        expectFailure { runBlocking { PluggyPlugin(sessions,cache,broken).sync { phases += it } } }
+        assertEquals(listOf(BankSyncPhase.CONNECTIONS, BankSyncPhase.TRANSACTIONS), phases)
         assertEquals(original,cache.read())
     }
     @Test fun accountListWithoutAValidVersionCannotReadTransactionsOrReplaceCache() = runBlocking {

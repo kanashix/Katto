@@ -1,4 +1,14 @@
-# APK Android — versão atual 0.22.0
+# APK Android — versão atual 0.23.0
+
+[Baixar APK](Katto-0.23.0.apk) · [Google Drive](https://drive.google.com/file/d/1y568P-jyFqE2QVZXwwjvbdwb4IwOO6jy/view?usp=drivesdk).
+
+- `dev.katto.app`, código 24, minSdk 26 e targetSdk 35.
+- 7.726.273 bytes. SHA-256 `605db1ef9b9d75c40088c0487d827b49ff96e2885bc17706b110c007184f7079`.
+- Passaram 138 testes. O lint apontou zero erros e três avisos preexistentes. O APK está alinhado e mantém o certificado da versão 0.22.0.
+- No emulador Android 15 em claro e escuro, o lançamento de R$ 35,90 foi salvo na data escolhida e apareceu no dia correspondente do gráfico. A meta recusou uma data retroativa na criação. O aporte de R$ 300,00 atualizou o progresso para 15% e o valor mensal para R$ 1.700,00.
+- A sincronização foi testada com transporte simulado, incluindo falha de paginação e preservação do cache. A validação usou uma conta fictícia e não fez uma conexão bancária real.
+
+## 0.22.0
 
 [Baixar APK](Katto-0.22.0.apk) · [Google Drive](https://drive.google.com/file/d/1hRi-WInlS3I6sxFJcpkvoD70TJbZ2QFW/view?usp=drivesdk).
 

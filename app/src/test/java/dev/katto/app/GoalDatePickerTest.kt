@@ -23,4 +23,20 @@ class GoalDatePickerTest {
         assertFalse(goalDateAllowed(today.minusDays(1), today, previous))
         assertFalse(goalDateAllowed(previous, today, null))
     }
+    @Test fun guidanceReflectsTheSpecificFormAndLegacyDate() {
+        val today = LocalDate.parse("2028-03-01")
+        val old = today.minusDays(2)
+        assertTrue(CalendarContext.ENTRY.guidance(today, null).contains("passado"))
+        assertTrue(CalendarContext.PURCHASE.guidance(today, null).contains("anteriores"))
+        assertEquals("Escolha hoje ou uma data futura.", CalendarContext.GOAL.guidance(today, null))
+        assertTrue(CalendarContext.GOAL.guidance(today, old).contains(old.displayDate()))
+    }
+
+    @Test fun fieldValidationRetainsTheFieldAndOriginalMessage() {
+        val invalid = runCatching { atField("Valor em reais") { amountOf("0,00") } }.exceptionOrNull()
+        assertTrue(invalid is FieldIssue)
+        assertEquals("Valor em reais", (invalid as FieldIssue).field)
+        assertTrue(invalid.message.orEmpty().contains("maior que zero"))
+        assertEquals(3590L, atField("Valor em reais") { amountOf("35,90") })
+    }
 }

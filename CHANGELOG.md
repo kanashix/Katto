@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0 — calendário, formulários e feedback
+
+- O seletor explica as regras de lançamentos, compras e metas. Cancelar preserva a data salva, e a edição de uma meta aceita o prazo antigo.
+- Campos mostram o erro junto à entrada. O preenchimento é preservado e a tela rola até o campo que precisa de correção.
+- Open Finance distingue a consulta às instituições, a busca de lançamentos e a gravação da cópia local. Uma falha na busca preserva a cópia anterior.
+- Cofrinhos confirmam aportes e resgates após gravar a operação. A barra e o valor mensal acompanham o saldo atualizado.
+- No Extrato, selecione uma barra de gastos para abrir os lançamentos daquele dia. Filtros e pesquisa também se aplicam ao gráfico.
+
 ## 0.22.0 — Cartões e faturas
 
 - As capas personalizadas e os detalhes exibem **Em aberto** em âmbar e **Paga** em verde, em selos com fundo suave, ícone e texto.

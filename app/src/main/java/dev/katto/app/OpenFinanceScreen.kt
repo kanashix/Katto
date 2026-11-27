@@ -115,6 +115,7 @@ fun OpenFinanceScreen(
     var connections by remember { mutableStateOf<List<BankConnection>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     val controlsDisabled = busy || loginStatus == FinanceLoginStatus.Verifying
+    var syncPhase by remember { mutableStateOf<BankSyncPhase?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<BankFeedback?>(null) }
     var pending by remember { mutableStateOf(plugin.pending() != null) }
@@ -141,10 +142,18 @@ fun OpenFinanceScreen(
         }
     }
     suspend fun loadCache() { snapshot = withContext(Dispatchers.IO) { plugin.cached() } }
+    suspend fun syncBanks(): SyncResult {
+        syncPhase = BankSyncPhase.CONNECTIONS
+        return try {
+            plugin.sync { phase -> withContext(Dispatchers.Main) { syncPhase = phase } }
+        } finally {
+            syncPhase = null
+        }
+    }
     suspend fun refreshConnection() {
         val result = plugin.connectionState()
         if(result?.state == "completed") {
-            plugin.sync();loadCache();notice = BankFeedback("Instituição conectada", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS)
+            val result = syncBanks(); loadCache(); notice = BankFeedback("Instituição conectada", "${result.imported} movimentos na cópia do aparelho.", BankFeedbackTone.SUCCESS)
         } else if(result?.state == "cancelled") notice = BankFeedback("Conexão cancelada", "Você pode tentar novamente.", BankFeedbackTone.INFO)
         else if(result?.state == "expired") notice = BankFeedback("Autorização expirada", "Toque em Conectar instituição para recomeçar.", BankFeedbackTone.ATTENTION)
         connections = plugin.connections()
@@ -212,8 +221,9 @@ fun OpenFinanceScreen(
     val feedback = when {
         error != null -> BankFeedback("Não foi possível concluir", error.orEmpty(), BankFeedbackTone.ERROR)
         controlsDisabled -> BankFeedback(
-            if (authorized && loginStatus != FinanceLoginStatus.Verifying) "Atualizando sua conexão…" else "Processando login…",
-            "Aguarde a conclusão.", BankFeedbackTone.INFO,
+            syncPhase?.label ?: if (authorized && loginStatus != FinanceLoginStatus.Verifying) "Atualizando sua conexão…" else "Processando login…",
+            if (syncPhase != null && snapshot.syncedAt != null) "Você pode consultar a última cópia enquanto aguarda."
+            else "Aguarde a conclusão.", BankFeedbackTone.INFO,
         )
         notice != null -> notice
         pending -> BankFeedback("Autorização pendente", "Conclua a autorização e toque em Verificar conexão.", BankFeedbackTone.ATTENTION)
@@ -260,7 +270,7 @@ fun OpenFinanceScreen(
         } else {
             item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick={run { plugin.sync();loadCache();connections=snapshot.connections;notice = BankFeedback("Sincronizado", "Dados bancários atualizados.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
+                OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = BankFeedback("Sincronizado", "${result.imported} movimentos na cópia do aparelho.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
                 if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
             } }
         }

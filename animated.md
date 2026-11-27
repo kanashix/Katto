@@ -63,3 +63,7 @@ O calendário e a confirmação usam diálogos Material3, respeitando o moviment
 ## Extrato, Cofrinhos e Open Finance — 0.15.0
 
 As abas têm larguras fixas e alvo mínimo de 48 dp. O indicador do Extrato e da revisão bancária desliza com o token padrão (180 ms) e respeita a escala de duração do Android. A pílula de Reservas e Metas troca de posição junto com o texto para preservar o contraste durante a seleção. A lista e os textos de status mudam imediatamente.
+
+## Calendário, formulários e feedback — 0.23.0
+
+O calendário mantém a confirmação explícita e devolve o foco ao controle de data ao fechar. A validação local mostra a mensagem junto ao campo e solicita que ele fique visível. Open Finance anuncia as etapas reais de sincronização com o indicador indeterminado do sistema. A seleção de dia altera a leitura abaixo do gráfico sem animar valores. Cofrinhos mantém o movimento da barra existente e confirma o aporte após a gravação.

@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
     var bankSnapshot by remember { mutableStateOf(BankSnapshot()) }
     var bankOverrides by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
     var bankLinks by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
-    var bankSyncing by remember { mutableStateOf(false) }
+    var bankPhase by remember { mutableStateOf<BankSyncPhase?>(null) }
     var bankNotice by remember { mutableStateOf<String?>(null) }
     var bankResume by remember { mutableIntStateOf(0) }
     var loadedBankRevision by remember { mutableLongStateOf(-1L) }
@@ -151,14 +151,17 @@ class MainActivity : ComponentActivity() {
     val snackbar = remember { SnackbarHostState() }
     fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
     fun refreshBanks() {
-        if(bankSyncing) return
-        if(!bankPlugin.configured) { page="Open Finance";return }
-        bankSyncing=true;bankNotice=null
+        if (bankPhase != null) return
+        if (!bankPlugin.configured) { page = "Open Finance"; return }
+        bankPhase = BankSyncPhase.CONNECTIONS
+        bankNotice = null
         scope.launch {
-            try { val result=bankPlugin.sync(); bankNotice="Extrato bancário atualizado · ${result.imported} movimentos." }
-            catch(cancelled: CancellationException) { throw cancelled }
-            catch(e: Exception) { bankNotice=bankFailure(e) }
-            finally { bankSyncing=false }
+            try {
+                val result = bankPlugin.sync { phase -> withContext(Dispatchers.Main) { bankPhase = phase } }
+                bankNotice = "Extrato bancário atualizado · ${result.imported} movimentos."
+            } catch(cancelled: CancellationException) { throw cancelled }
+            catch(e: Exception) { bankNotice = bankFailure(e) }
+            finally { bankPhase = null }
         }
     }
     LaunchedEffect(bankResume,loginStatus) {
@@ -282,7 +285,7 @@ class MainActivity : ComponentActivity() {
             }
             when(page) {
                 "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
-                "Extrato" -> Ledger(combined,month,bankSyncing,bankNotice,::refreshBanks) { selectedEntry=it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
+                "Extrato" -> Ledger(combined,month,bankPhase,bankNotice,::refreshBanks) { selectedEntry=it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner(s) { page=it }
                 "Cartões" -> CardsScreen(s,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } })
@@ -324,7 +327,13 @@ class MainActivity : ComponentActivity() {
                 val editing=selectedGoal
                 saveForm(afterSuccess={goalsTab=date.isNotEmpty()}){if(editing!=null)store.updateGoalPlan(editing.id,name,target,date) else store.saveGoal(Goal(name=name,target=target,saved=0,targetDate=date))}
             }
-            "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount -> saveForm{if(amount>0)store.addGoalFunds(goal.id,amount) else store.withdrawGoalFunds(goal.id,-amount)} } }
+            "deposit" -> selectedGoal?.let { goal -> DepositForm(goal,{dialog=""}) { amount ->
+                saveForm(afterSuccess = {
+                    message(if (amount > 0) "${money(amount)} guardados em ${goal.name}." else "${money(-amount)} resgatados de ${goal.name}.")
+                }) {
+                    if (amount > 0) store.addGoalFunds(goal.id, amount) else store.withdrawGoalFunds(goal.id, -amount)
+                }
+            } }
             "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> saveForm{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))}}
             "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->saveForm{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))}}
             "bank-detail" -> selectedEntry?.let { entry ->

@@ -78,6 +78,12 @@ data class ConnectionLaunch(val id: String, val url: String, val expiresAt: Stri
     override fun toString() = "ConnectionLaunch(id=$id, expiresAt=$expiresAt)"
 }
 data class ConnectionState(val id: String, val state: String, val connectionId: String?)
+enum class BankSyncPhase(val label: String) {
+    CONNECTIONS("Consultando instituições…"),
+    TRANSACTIONS("Buscando lançamentos…"),
+    SAVING("Salvando a cópia no aparelho…"),
+}
+
 data class SyncResult(val imported: Int, val skipped: Int = 0, val cursor: String? = null)
 data class BankPage(val transactions: List<BankTransaction>, val nextCursor: String?)
 
@@ -387,9 +393,13 @@ class PluggyPlugin(
         if(state != "pending") change(expected) { if(sessions.pending()?.id == pending.id) sessions.savePending(null) }
         ConnectionState(id,state,connection)
     }
-    override suspend fun sync(): SyncResult = withContext(Dispatchers.IO) { syncMutex.withLock {
+    override suspend fun sync(): SyncResult = sync { }
+
+    suspend fun sync(onPhase: suspend (BankSyncPhase) -> Unit): SyncResult = withContext(Dispatchers.IO) { syncMutex.withLock {
         val expected = session()
+        onPhase(BankSyncPhase.CONNECTIONS)
         val connections = BankJson.array(request("GET","/api/open-finance/connections",expected=expected),"connections",BankJson.MAX_CONNECTIONS).map(BankJson::connection)
+        onPhase(BankSyncPhase.TRANSACTIONS)
         val accounts = ArrayList<BankAccount>()
         val transactions = LinkedHashMap<Pair<String,String>,BankTransaction>()
         for(connection in connections) {
@@ -426,6 +436,7 @@ class PluggyPlugin(
             }
         }
         currentCoroutineContext().ensureActive()
+        onPhase(BankSyncPhase.SAVING)
         val snapshot = BankSnapshot(connections,accounts,transactions.values.toList(),Instant.now().toString())
         change(expected) { cache.replace(snapshot) }
         SyncResult(snapshot.transactions.size)
