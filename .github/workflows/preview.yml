@@ -34,6 +34,19 @@ jobs:
         run: |
           python3 preview/assets/fonts/fetch-fonts.py
           bash preview/build-pages.sh "$RUNNER_TEMP/katto-preview"
+      - name: Instalar Chromium para testar a prévia
+        working-directory: preview
+        run: |
+          npx --yes pnpm@11.25.0 install --frozen-lockfile --ignore-scripts
+          npx --yes pnpm@11.25.0 exec playwright install --with-deps --only-shell chromium
+      - name: Testar botões e dígitos do Extrato em claro e escuro
+        env:
+          KATTO_PREVIEW_URL: http://127.0.0.1:8916/v7/index.html
+        run: |
+          python3 -m http.server 8916 --bind 127.0.0.1 --directory "$RUNNER_TEMP/katto-preview" &
+          trap 'kill "$!"' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused "$KATTO_PREVIEW_URL" --output /dev/null
+          node preview/v7/typography-qa.cjs
       - name: Localizar último deploy validado
         id: previous
         env:
