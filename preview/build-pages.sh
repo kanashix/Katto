@@ -11,7 +11,7 @@ install -m 644 v7/{index.html,styles.css,brand-colors.css,icons.js,goals.js,subs
 cp -R v7/assets "$bundle/v7/"
 install -m 644 easeui/src/components.css "$bundle/easeui/src/"
 install -m 644 easeui/LICENSE-EASEUI "$bundle/easeui/"
-install -m 644 assets/fonts/{Satoshi-Variable.woff2,FONT-LICENSE.txt} "$bundle/assets/fonts/"
+install -m 644 assets/fonts/{Satoshi-Variable.woff2,FONT-LICENSE.txt,Figtree-Variable.woff2,Figtree-OFL.txt} "$bundle/assets/fonts/"
 
 printf '%s\n' '/ /v7/ 302' > "$bundle/_redirects"
 cat > "$bundle/_headers" <<'HEADERS'

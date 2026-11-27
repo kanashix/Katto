@@ -1,5 +1,6 @@
 
 @font-face{font-family:Satoshi;src:url("../assets/fonts/Satoshi-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+@font-face{font-family:Figtree;src:url("../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
 
 :root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px;--space-7:64px;--red:#F22F16;--platinum:#E2E7EA;--olive:#3F3F3F;--black:#0A0A11;--bg:var(--platinum);--surface:var(--olive);--text:var(--black);--muted:var(--red);--line:var(--red);--green:var(--red);--soft:var(--platinum);--forest:var(--red);--peach:var(--platinum);--shadow:none;--danger:var(--black);--focus:var(--red);font-family:Satoshi,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-synthesis:none}
 
@@ -9,6 +10,13 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;color:var(--text);background:var(--bg)}
+body[data-screen="Extrato"] :is(#app-header,#screen,#editor){
+  font-family:Figtree,Satoshi,"Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+/* Preserve the approved line boxes when the font changes. */
+#ledger-more > summary{line-height:1.375}
+#ledger-more + .list-count{line-height:1.36}
 button,input,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.4}

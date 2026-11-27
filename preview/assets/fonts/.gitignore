@@ -1,5 +1,6 @@
 *.ttf
 *.woff2
+!Figtree-Variable.woff2
 *.woff
 *.otf
 *.zip

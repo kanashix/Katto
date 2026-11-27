@@ -30,7 +30,7 @@ O banco começa sem valores financeiros. As categorias iniciais são apenas clas
 
 ## Preview web atual — revisão 07
 
-[Abra a prévia pública do Katto](https://katto-preview.pages.dev/). Ela usa dados fictícios.
+[Abra a prévia pública do Katto](https://katto-preview.pages.dev/). O Extrato usa Figtree com dígitos tabulares. A prévia usa dados fictícios.
 
 Para testar localmente, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` na raiz do repositório e abra a [prévia local](http://127.0.0.1:8916/v7/index.html). O arquivo de entrada é [preview/v7/index.html](preview/v7/index.html).
 

@@ -105,7 +105,7 @@ Os temas redistribuem os mesmos tokens. Não gerar rampas adicionais ou cores ex
 
 ## Typography
 
-O preview carrega Satoshi variável em WOFF2. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
+Na prévia web, o Extrato usa Figtree variável em WOFF2 com dígitos tabulares. As demais telas usam Satoshi variável. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
 
 O título principal do aplicativo tem 28px no desktop e 26px no layout móvel. O valor principal do saldo usa 40px, reduzido a 34px na largura de até 360px. Texto auxiliar preserva hierarquia sem depender de baixa opacidade.
 

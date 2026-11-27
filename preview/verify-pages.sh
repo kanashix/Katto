@@ -6,6 +6,7 @@ reference=${2:?Informe o pacote local ou a URL imutável de referência}
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 downloaded="$scratch/public"
+figtree_required=false
 
 check_file() {
   local route=$1 destination=$2 file=$3 mime=$4 response status effective type attempt
@@ -24,6 +25,9 @@ check_file() {
       type=${type%%;*}
       if [[ "$status" == 200 && "$effective" == "$public_url/$destination" && "$type" == "$mime" ]] \
         && cmp -s "$expected" "$downloaded"; then
+        if [[ "$file" == v7/styles.css ]] && grep -Fq 'Figtree-Variable.woff2' "$downloaded"; then
+          figtree_required=true
+        fi
         printf 'Verificado: /%s (%s)\n' "$route" "$mime"
         return 0
       fi
@@ -47,3 +51,8 @@ v7/subscriptions.js application/javascript
 v7/easeui.js application/javascript
 assets/fonts/Satoshi-Variable.woff2 font/woff2
 ASSETS
+
+# Deploys anteriores à Figtree continuam elegíveis para verificação após rollback.
+if [[ "$figtree_required" == true ]]; then
+  check_file assets/fonts/Figtree-Variable.woff2 assets/fonts/Figtree-Variable.woff2 assets/fonts/Figtree-Variable.woff2 font/woff2
+fi
