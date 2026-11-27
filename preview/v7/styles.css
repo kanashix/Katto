@@ -648,4 +648,7 @@ section+.goal-card{margin-top:var(--space-3)}
 .disclosure > summary [aria-hidden="true"] { visibility:hidden; }
 .disclosure[open] > summary { margin-bottom: var(--space-2); }
 .reorder-tools[hidden] { display: none; }
-[data-action="toggle-feed-order"] { margin-bottom: var(--space-3); }
+/* Keep the approved button widths across font changes. */
+#screen > .text-btn[data-page="Editar resumo"] { min-inline-size: 153px; }
+[data-action="toggle-feed-order"] { min-inline-size: 165px; margin-bottom: var(--space-3); }
+[data-action="toggle-feed-order"][aria-pressed="true"] { min-inline-size: 192px; }
