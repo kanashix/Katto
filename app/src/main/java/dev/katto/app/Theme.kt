@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -107,28 +109,36 @@ fun hexColor(value: String): Color = when (paletteHex(value)) {
 fun paletteForeground(background: Color): Color =
     if (background == KattoPalette.barley || background == KattoPalette.teal) KattoPalette.firefly else KattoPalette.barley
 
-private val satoshi = FontFamily(
-    Font(R.font.satoshi_regular, FontWeight.Normal),
-    Font(R.font.satoshi_medium, FontWeight.Medium),
-    Font(R.font.satoshi_bold, FontWeight.Bold),
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val figtree = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(
+            R.font.figtree,
+            weight = weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+        )
+    },
 )
+
+internal fun TextStyle.withTabularDigits(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 private val materialType = Typography()
 private val kattoType = Typography(
-    displayLarge = materialType.displayLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    displayMedium = materialType.displayMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    displaySmall = materialType.displaySmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    headlineLarge = materialType.headlineLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    headlineMedium = materialType.headlineMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    headlineSmall = materialType.headlineSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    titleLarge = materialType.titleLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Bold),
-    titleMedium = materialType.titleMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
-    titleSmall = materialType.titleSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
-    bodyLarge = materialType.bodyLarge.copy(fontFamily = satoshi),
-    bodyMedium = materialType.bodyMedium.copy(fontFamily = satoshi),
-    bodySmall = materialType.bodySmall.copy(fontFamily = satoshi),
-    labelLarge = materialType.labelLarge.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
-    labelMedium = materialType.labelMedium.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
-    labelSmall = materialType.labelSmall.copy(fontFamily = satoshi, fontWeight = FontWeight.Medium),
+    displayLarge = materialType.displayLarge.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    displayMedium = materialType.displayMedium.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    displaySmall = materialType.displaySmall.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    headlineLarge = materialType.headlineLarge.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    headlineMedium = materialType.headlineMedium.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    headlineSmall = materialType.headlineSmall.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    titleLarge = materialType.titleLarge.copy(fontFamily = figtree, fontWeight = FontWeight.Bold),
+    titleMedium = materialType.titleMedium.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
+    titleSmall = materialType.titleSmall.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
+    bodyLarge = materialType.bodyLarge.copy(fontFamily = figtree),
+    bodyMedium = materialType.bodyMedium.copy(fontFamily = figtree),
+    bodySmall = materialType.bodySmall.copy(fontFamily = figtree),
+    labelLarge = materialType.labelLarge.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
+    labelMedium = materialType.labelMedium.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
+    labelSmall = materialType.labelSmall.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
 )
 
 @Composable

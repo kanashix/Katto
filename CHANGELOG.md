@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0 — Figtree no Android
+
+- A interface Android agora usa Figtree, com a escala tipográfica e o layout atuais.
+- O Extrato usa dígitos de largura uniforme nos lançamentos, no calendário do mês e no gráfico de gastos por dia.
+
 ## 0.23.0 — calendário, formulários e feedback
 
 - O seletor explica as regras de lançamentos, compras e metas. Cancelar preserva a data salva, e a edição de uma meta aceita o prazo antigo.

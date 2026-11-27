@@ -205,21 +205,28 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     }
 }
 
-@Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,showDate:Boolean=true,onClick:()->Unit) {
+@Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,showDate:Boolean=true,tabularDigits:Boolean=false,onClick:()->Unit) {
     val isIncome=e.kind=="income" || (e.kind=="transfer" && e.transferIn)
     val card=s.cards.firstOrNull{it.id==e.cardId}
     val knownSubscription=s.recurring.any { it.subscription && it.title.equals(e.title, ignoreCase=true) }
     val service=subscriptionFor(e.title,e.category,e.kind,knownSubscription)
     ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
         val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
-        Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}")
+        val style = LocalTextStyle.current
+        Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}", style = if (tabularDigits) style.withTabularDigits() else style)
     },leadingContent={
         Box(if (showDate) Modifier else Modifier.width(Space.xxl), contentAlignment = Alignment.Center) {
             if(service!=null) SubscriptionBadge(service)
             else KattoIcon(when{e.kind=="transfer"->"repeat";isIncome->"down";else->"up"},
                 tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    },trailingContent={Text((if(isIncome) "+" else "−")+(if(e.bankAccountId.isNotEmpty())bankMoney(e.amount,e.bankCurrency) else money(e.amount)),style=MaterialTheme.typography.labelLarge)})
+    }, trailingContent = {
+        val style = MaterialTheme.typography.labelLarge
+        Text(
+            (if (isIncome) "+" else "−") + (if (e.bankAccountId.isNotEmpty()) bankMoney(e.amount, e.bankCurrency) else money(e.amount)),
+            style = if (tabularDigits) style.withTabularDigits() else style,
+        )
+    })
 }
 private val ledgerDirections = listOf("Todos", "Receitas", "Despesas")
 private val ledgerFilters = listOf("Pendentes", "Revisar categoria", "Bancários", "Manuais")
@@ -249,7 +256,7 @@ internal fun LazyListScope.ledgerDays(
                 modifier = Modifier.fillMaxWidth().clip(headingShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .padding(horizontal = Space.md, vertical = Space.sm),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.withTabularDigits(),
             )
         }
         items(entries.size, key = { entries[it].id }) { index ->
@@ -258,7 +265,7 @@ internal fun LazyListScope.ledgerDays(
             Column {
                 Column(Modifier.fillMaxWidth().then(if (last) Modifier.clip(lastShape) else Modifier)
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    EntryRow(entry, snapshot, isPending(entry), showDate = false) { onEntry(entry) }
+                    EntryRow(entry, snapshot, isPending(entry), showDate = false, tabularDigits = true) { onEntry(entry) }
                     if (!last) HorizontalDivider(
                         modifier = Modifier.padding(start = Space.xxl + Space.md + Space.md, end = Space.md),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
@@ -303,7 +310,7 @@ fun Ledger(s: Snapshot, m: YearMonth, bankPhase: BankSyncPhase? = null, bankNoti
                     leadingIcon = { Icon(kattoIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (count == 1) "1 lançamento" else "$count lançamentos", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(if (count == 1) "1 lançamento" else "$count lançamentos", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.withTabularDigits())
                     Box {
                         TextButton(onClick = { filtersOpen = true }) { Text(filter ?: "Filtros") }
                         DropdownMenu(expanded = filtersOpen, onDismissRequest = { filtersOpen = false }) {
@@ -316,9 +323,9 @@ fun Ledger(s: Snapshot, m: YearMonth, bankPhase: BankSyncPhase? = null, bankNoti
                 }
                 val syncMessage = bankPhase?.label ?: bankNotice
                 syncMessage?.let {
-                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall.withTabularDigits())
                 }
-                s.bankSyncedAt?.let { Text("Cópia bancária: ${it.take(10)} · atualização sujeita ao banco e ao Android", style = MaterialTheme.typography.bodySmall) }
+                s.bankSyncedAt?.let { Text("Cópia bancária: ${it.take(10)} · atualização sujeita ao banco e ao Android", style = MaterialTheme.typography.bodySmall.withTabularDigits()) }
                 Spacer(Modifier.height(Space.xs))
             }
         }
@@ -365,7 +372,7 @@ private fun LedgerDayChart(
             IconButton(onClick = { start -= 7; onSelect(null) }, enabled = start > 1) {
                 Icon(kattoIconVector("left"), "Dias anteriores")
             }
-            Text("${month.atDay(start).displayDate().take(5)} a ${month.atDay(end).displayDate().take(5)}", style = MaterialTheme.typography.bodyMedium)
+            Text("${month.atDay(start).displayDate().take(5)} a ${month.atDay(end).displayDate().take(5)}", style = MaterialTheme.typography.bodyMedium.withTabularDigits())
             IconButton(onClick = { start += 7; onSelect(null) }, enabled = end < month.lengthOfMonth()) {
                 Icon(kattoIconVector("right"), "Próximos dias")
             }
@@ -388,7 +395,7 @@ private fun LedgerDayChart(
                         Box(Modifier.fillMaxWidth().height(maxOf(Space.xs, Space.xxl * (value.toFloat() / scale)))
                             .background(fill, ShapeTokens.micro))
                     }
-                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium,
+                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium.withTabularDigits(),
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                 }
             }
@@ -397,7 +404,7 @@ private fun LedgerDayChart(
             selected?.let { "${it.displayDate()} · ${money(amounts[it.toString()] ?: 0L)} em despesas" }
                 ?: "Selecione um dia para ver seus lançamentos.",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.withTabularDigits(),
         )
     }
 }

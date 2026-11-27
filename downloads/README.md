@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.23.0
+# APK Android — versão atual 0.24.0
+
+[Baixar APK](Katto-0.24.0.apk) · [Google Drive](https://drive.google.com/file/d/1p8XatSTvvQfAF6VNcdanAZlVykRzqEOF/view?usp=drivesdk).
+
+- `dev.katto.app`, código 25, minSdk 26 e targetSdk 35.
+- 7.656.370 bytes. SHA-256 `8b13fcbc6faf96fa55e2e049c4873c1d5a631f888977d03a8cc09ded35e686f5`.
+- Passaram 138 testes. O lint registrou zero erros e três avisos preexistentes. O APK está alinhado e mantém o certificado da versão 0.23.0.
+- Após atualizar e reabrir o app no emulador Android 15, a seleção de um dia manteve o mesmo valor no gráfico e na lista em claro e escuro. Os dez dígitos da Figtree têm a mesma largura com `tnum` em todos os pesos usados.
+
+## 0.23.0
 
 [Baixar APK](Katto-0.23.0.apk) · [Google Drive](https://drive.google.com/file/d/1y568P-jyFqE2QVZXwwjvbdwb4IwOO6jy/view?usp=drivesdk).
 

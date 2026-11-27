@@ -2,11 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.23.0
+## APK Android atual — 0.24.0
 
-[Baixar APK](downloads/Katto-0.23.0.apk) · [Google Drive](https://drive.google.com/file/d/1y568P-jyFqE2QVZXwwjvbdwb4IwOO6jy/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.24.0.apk) · [Google Drive](https://drive.google.com/file/d/1p8XatSTvvQfAF6VNcdanAZlVykRzqEOF/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
-O calendário explica quais datas cada formulário aceita. A validação local aponta o campo a corrigir, e o Extrato permite selecionar um dia no gráfico de gastos.
+O Android usa Figtree e o Extrato mantém os dígitos com a mesma largura no gráfico e na lista de lançamentos. [Fonte e licença](DESIGN.md#typography).
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 
@@ -52,10 +52,10 @@ Dados e login são fictícios, as escolhas ficam no navegador e não alteram con
 
 ## Previews da revisão UI/UX 06
 
-- [Figma editável — temas claro e escuro](https://www.figma.com/design/qxUw5xjFH5TO1diCZfQbO9?node-id=4-2): quatro fluxos (Resumo, Extrato, Open Finance e Entrada), oito telas, componentes locais e padrões de categoria/filtros. Manrope foi aprovada pelo usuário somente no Figma; app e web mantêm Satoshi.
+- [Figma editável — temas claro e escuro](https://www.figma.com/design/qxUw5xjFH5TO1diCZfQbO9?node-id=4-2): quatro fluxos (Resumo, Extrato, Open Finance e Entrada), oito telas, componentes locais e padrões de categoria/filtros. Manrope foi aprovada pelo usuário somente no Figma; naquela revisão, app e web usavam Satoshi.
 - [Preview web interativo](preview/v6/index.html): dashboard, gráficos, extrato, agenda, cartões, categorias, reordenação e fluxos demonstrativos de conexão/entrada. Dados fictícios, armazenamento somente no navegador, sem chamadas bancárias ou autenticação real.
 
-Prepare Satoshi uma vez com `python3 preview/assets/fonts/fetch-fonts.py --android`. Na raiz do projeto, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` e abra [o preview local](http://127.0.0.1:8916/v6/index.html). A URL depende do servidor local em execução; não é hospedagem pública. As fontes têm origem, hashes e licença em [fonts/README.md](preview/assets/fonts/README.md); os binários não são redistribuídos no Git.
+Prepare Satoshi para o preview com `python3 preview/assets/fonts/fetch-fonts.py`. Na raiz do projeto, execute `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` e abra [o preview local](http://127.0.0.1:8916/v6/index.html). A URL depende do servidor local em execução; não é hospedagem pública. As fontes têm origem, hashes e licença em [fonts/README.md](preview/assets/fonts/README.md); os binários não são redistribuídos no Git.
 
 A revisão mantém a paleta estrita e espaçamento 4/8/16/24/32/48/64. Claro, Escuro e Sistema persistem no navegador e agora também no Android em Dados e privacidade. Componentes web consomem tokens semânticos de cor, feedback, borda, raio, sombra, espaço e movimento. O Android recebeu seleção de aparência e tokens de formas; a composição visual completa da proposta web/Figma ainda depende de adoção e validação nativa.
 
@@ -94,7 +94,6 @@ Requisitos: JDK 17 ou 21, Android SDK API 35 e Build Tools 35.0.0, acesso às de
 3. Execute:
 
 ```bash
-python3 preview/assets/fonts/fetch-fonts.py --android
 ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -110,7 +109,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.
 - Cofrinhos continuam no patrimônio, mas saem do caixa disponível. Posições de investimento representam patrimônio anterior informado; ajustá-las não cria entradas/saídas no caixa.
 - Recorrências mensais começam no mês de criação e ajustam dias 29–31 ao último dia válido. Excluir uma ocorrência não a recria ao reabrir o mês. Encerrar a regra preserva ocorrências já materializadas; remova previsões indesejadas pelo extrato.
-- Tema claro e escuro com os quatro HEX da prancha, Satoshi original e espaçamento 4/8/16/24/32/48/64 dp. Ícones, sinais, contornos e rótulos distinguem categorias e estados sem adicionar cores. Referências web orientam interações, sem incorporar componentes React no Android.
+- Tema claro e escuro com os quatro HEX da prancha, Figtree no Android e espaçamento 4/8/16/24/32/48/64 dp. Ícones, sinais, contornos e rótulos distinguem categorias e estados sem adicionar cores. Referências web orientam interações, sem incorporar componentes React no Android.
 - Nenhuma credencial Pluggy vai ao APK. A permissão de Internet atende exclusivamente à integração opcional; dados manuais continuam locais. O Android acessa a API própria, que consulta a Pluggy no servidor.
 
 ## Segurança e backup

@@ -83,7 +83,7 @@ components:
 
 ## Overview
 
-**Escopo atual:** desde Android 0.8.0, a paleta de quatro cores no frontmatter é a atual. As chaves `teal/barley/mercury/firefly` são aliases legados compatíveis com `Theme.kt`, agora representando Red/Platinum/Black Olive/Rich Black. As descrições originais abaixo e seções 0.3/0.6 são históricas; as revisões web 07 e Android 0.8.0 prevalecem. Os tokens analíticos e marcas são exceções autorizadas à paleta da interface. Tipografia nativa segue Material 3 com Satoshi; `Theme.kt` é a fonte para os papéis de cada plataforma.
+**Escopo atual:** desde Android 0.8.0, a paleta de quatro cores no frontmatter é a atual. As chaves `teal/barley/mercury/firefly` são aliases legados compatíveis com `Theme.kt`, agora representando Red/Platinum/Black Olive/Rich Black. As descrições originais abaixo e seções 0.3/0.6 são históricas; as revisões web 07 e Android 0.8.0 prevalecem. Os tokens analíticos e marcas são exceções autorizadas à paleta da interface. A tipografia nativa segue Material 3 com Figtree desde o Android 0.24.0. `Theme.kt` define os papéis da tipografia nativa.
 
 
 **Creative North Star: "Seguir estritamente a paleta do usuário."**
@@ -93,7 +93,7 @@ Interface de operação financeira pessoal em português. A direção confirmada
 **Key Characteristics:**
 
 - Quatro cores normativas nos temas claro e escuro.
-- Satoshi original local e escala de espaçamento compartilhada.
+- Escala de espaçamento compartilhada e fontes locais.
 - Valores legíveis, seleção explícita e gráficos com leitura textual equivalente.
 - Dados fictícios identificados no preview; nenhuma conexão bancária simulada.
 
@@ -105,7 +105,7 @@ Os temas redistribuem os mesmos tokens. Não gerar rampas adicionais ou cores ex
 
 ## Typography
 
-Satoshi é a família de interface. O preview carrega WOFF2 variável 300–900; o Android usa originais Regular 400, Medium 500 e Bold 700. Os tokens de tipografia acima descrevem os papéis observados em `preview/styles.css`; no Android, a escala segue Compose. Valores financeiros usam numerais tabulares quando disponíveis.
+O preview carrega Satoshi variável em WOFF2. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
 
 O título principal do aplicativo tem 28px no desktop e 26px no layout móvel. O valor principal do saldo usa 40px, reduzido a 34px na largura de até 360px. Texto auxiliar preserva hierarquia sem depender de baixa opacidade.
 
@@ -145,7 +145,7 @@ A [validação atual](docs/validation-v3.md) registra quais estados e renderiza�
 - **Do** reutilizar os quatro HEX e os sete tokens de espaçamento definidos no frontmatter.
 - **Do** manter ícones, sinais, padrões e rótulos equivalentes à informação transmitida por cor.
 - **Do** preservar IDs, histórico, cálculos financeiros, foco e alternativas ao arraste.
-- **Do** preparar Satoshi original e manter os binários fora do Git.
+- **Do** preparar os binários Satoshi do preview conforme o guia de fontes web.
 
 ### Don't
 

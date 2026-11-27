@@ -281,6 +281,7 @@ class MainActivity : ComponentActivity() {
                     prev = { month = month.minusMonths(1) },
                     next = { month = month.plusMonths(1) },
                     horizontalPadding = if (page == "Resumo") ScreenHorizontalPadding else Space.md,
+                    tabularDigits = page == "Extrato",
                 )
             }
             when(page) {
@@ -370,10 +371,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, horizontalPadding: Dp) {
+private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, horizontalPadding: Dp, tabularDigits: Boolean) {
+    val style = MaterialTheme.typography.titleMedium
     Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
         IconButton(onClick=prev) {Icon(kattoIconVector("left"),"Mês anterior")}
-        Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.titleMedium)
+        Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()}, style = if (tabularDigits) style.withTabularDigits() else style)
         IconButton(onClick=next) {Icon(kattoIconVector("right"),"Próximo mês")}
     }
 }
