@@ -17,7 +17,6 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -74,13 +73,6 @@ internal object InvoiceStatusColors {
 }
 val br = Locale.forLanguageTag("pt-BR")
 fun money(value: Long): String = NumberFormat.getCurrencyInstance(br).format(BigDecimal.valueOf(value, 2))
-fun amountOf(text: String): Long {
-    val clean = text.trim().replace("R$", "").replace(" ", "")
-    require(clean.matches(Regex("[0-9]+([,.][0-9]{1,2})?"))) { "Use um valor como 1234,56, sem separador de milhar." }
-    return BigDecimal(clean.replace(',', '.')).setScale(2, RoundingMode.UNNECESSARY).movePointRight(2).longValueExact().also {
-        require(it in 1..999_999_999_99L) { "O valor deve ser maior que zero e menor que R$ 1 bilhão." }
-    }
-}
 /** New presentation palette; legacy stored values are translated only at render time. */
 object KattoPalette {
     const val tealHex = "#F22F16"

@@ -33,10 +33,10 @@ class GoalDatePickerTest {
     }
 
     @Test fun fieldValidationRetainsTheFieldAndOriginalMessage() {
-        val invalid = runCatching { atField("Valor em reais") { amountOf("0,00") } }.exceptionOrNull()
+        val invalid = runCatching { atField("Valor em reais") { readMoneyInput("0") } }.exceptionOrNull()
         assertTrue(invalid is FieldIssue)
         assertEquals("Valor em reais", (invalid as FieldIssue).field)
         assertTrue(invalid.message.orEmpty().contains("maior que zero"))
-        assertEquals(3590L, atField("Valor em reais") { amountOf("35,90") })
+        assertEquals(3590L, atField("Valor em reais") { readMoneyInput("3590") })
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import java.math.BigDecimal
 import java.time.LocalDate
 
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
@@ -110,12 +109,10 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, numeric: Boo
 }
 fun validTitle(title:String):String=title.trim().also{require(it.isNotBlank()&&it.length<=160){"Informe um nome de até 160 caracteres."}}
 fun validDay(day:String)=day.toIntOrNull()?.also{require(it in 1..31){"O dia deve estar entre 1 e 31."}} ?: error("Informe um dia entre 1 e 31.")
-fun decimalValue(amount:Long)=BigDecimal.valueOf(amount,2).toPlainString().replace('.',',')
-fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.00"))0 else amountOf(text)
 
 @Composable fun EntryForm(s:Snapshot,fixedCard:Card?,onClose:()->Unit,initial:Entry?=null,onSave:(String,Long,String,String,String,Boolean,Card?,Int)->Unit) {
     var title by remember{mutableStateOf(initial?.title ?: "")}
-    var amount by remember{mutableStateOf(initial?.let{decimalValue(it.amount)} ?: "")}
+    var amount by remember{mutableStateOf(initial?.let{it.amount.toString()} ?: "")}
     var kind by remember{mutableStateOf(initial?.kind ?: "expense")}
     var date by remember(initial?.id) { mutableStateOf(initial?.let { LocalDate.parse(it.date) } ?: LocalDate.now()) }
     var category by remember{mutableStateOf(initial?.category ?: s.categories.firstOrNull()?.id.orEmpty())}
@@ -124,7 +121,7 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
     val amountLabel = if (fixedCard == null) "Valor em reais" else "Valor total da compra em reais"
     FormSheet(if(fixedCard!=null) "Compra no ${fixedCard.name}" else if(initial!=null) "Editar lançamento" else "Novo lançamento",onClose,{
         val description = atField("Descrição") { validTitle(title) }
-        val value = atField(amountLabel) { amountOf(amount) }
+        val value = atField(amountLabel) { readMoneyInput(amount) }
         atField("Categoria") { require(category.isNotBlank()) { "Selecione uma categoria." } }
         val installments = if (fixedCard == null) 1 else atField("Quantidade de parcelas") {
             val number = count.toIntOrNull()?.takeIf { it in 1..360 } ?: error("Use de 1 a 360 parcelas.")
@@ -136,7 +133,7 @@ fun nonnegativeAmount(text:String):Long=if(text.trim() in listOf("0","0,00","0.0
         if(fixedCard==null) Choices(listOf("expense" to "Despesa","income" to "Receita"),kind,{kind=it})
         Field("Descrição",title,{title=it})
         val formIssues = LocalFormIssues.current
-        Field(amountLabel,amount,{formIssues?.clear("Quantidade de parcelas");amount=it},true,"Use 1234,56, sem separador de milhar.")
+        MoneyField(amountLabel,amount) { formIssues?.clear("Quantidade de parcelas"); amount=it }
         CalendarDateField(if (fixedCard == null) CalendarContext.ENTRY else CalendarContext.PURCHASE, date) { date=it }
         val categoryError = formIssues?.message("Categoria")
         Text("Categoria", modifier = Modifier.fieldIssue(categoryError), style = MaterialTheme.typography.labelLarge)
@@ -161,7 +158,7 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
         val nickname = atField("Apelido do cartão") { validTitle(name) }
         onSave(initial?.copy(name = nickname, color = color, texture = texture) ?: Card(
             name = nickname,
-            limit = atField("Limite em reais") { amountOf(limit) },
+            limit = atField("Limite em reais") { readMoneyInput(limit) },
             closingDay = atField("Fechamento") { validDay(closing) },
             dueDay = atField("Vencimento") { validDay(due) },
             color = color,
@@ -179,7 +176,7 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
             }
         }
         if (initial == null) {
-            Field("Limite em reais", limit, { limit = it }, true)
+            MoneyField("Limite em reais", limit) { limit = it }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 Column(Modifier.weight(1f)) { Field("Fechamento", closing, { closing = it }, true, "Dia do mês") }
                 Column(Modifier.weight(1f)) { Field("Vencimento", due, { due = it }, true, "Dia do mês") }
@@ -212,31 +209,31 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
 
 @Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
-    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { amountOf(amount) }, kind, category, atField("Dia do mês") { validDay(day) })}) {
+    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { readMoneyInput(amount) }, kind, category, atField("Dia do mês") { validDay(day) })}) {
         if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it})
         if(subscription)SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
-        Field("Descrição",title,{title=it});Field("Valor mensal em reais",amount,{amount=it},true);Field("Dia do mês",day,{day=it},true)
+        Field("Descrição",title,{title=it});MoneyField("Valor mensal em reais",amount) { amount=it };Field("Dia do mês",day,{day=it},true)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
         Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onDelete:(()->Unit)?=null,onSave:(String,Long,String)->Unit) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
-    var target by remember(initial?.id) { mutableStateOf(initial?.let { decimalValue(it.target) } ?: "") }
+    var target by remember(initial?.id) { mutableStateOf(initial?.let { it.target.toString() } ?: "") }
     val previousDate=remember(initial?.targetDate) { runCatching { LocalDate.parse(initial?.targetDate) }.getOrNull() }
     var date by remember(initial?.id) { mutableStateOf(previousDate) }
     var wantsDate by remember(initial?.id,planned) { mutableStateOf(planned || !initial?.targetDate.isNullOrEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     val operation=LocalFormOperation.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val parsedAmount=runCatching { amountOf(target) }.getOrNull()
+    val parsedAmount=runCatching { readMoneyInput(target) }.getOrNull()
     val parsedDate=date
     val preview=if(wantsDate && parsedAmount!=null && parsedDate!=null) {
         runCatching { GoalFundingPlan.calculate(Goal(name=name.ifBlank { "Meta" },target=parsedAmount,saved=initial?.saved ?: 0L,targetDate=parsedDate.toString())) }.getOrNull()
     } else null
     FormSheet(if(initial!=null) "Editar objetivo" else if(planned) "Criar meta" else "Criar reserva",onClose,{
         val title = atField("Nome do objetivo") { validTitle(name) }
-        val value = atField("Objetivo em reais") { amountOf(target) }
+        val value = atField("Objetivo em reais") { readMoneyInput(target) }
         val deadline = if (wantsDate) atField(CalendarContext.GOAL.label) {
             val parsed = requireNotNull(date) { "Selecione uma data para o objetivo." }
             require(goalDateAllowed(parsed, LocalDate.now(), previousDate)) { "Escolha um prazo de hoje em diante." }
@@ -245,7 +242,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         onSave(title,value,deadline)
     }) {
         Field("Nome do objetivo",name,{name=it})
-        Field("Objetivo em reais",target,{target=it},true,"Exemplo: 1234,56")
+        MoneyField("Objetivo em reais",target) { target=it }
         val issues = LocalFormIssues.current
         Choices(listOf("no" to "Sem prazo","yes" to "Com prazo"),if(wantsDate) "yes" else "no",{
             wantsDate = it == "yes"
@@ -277,7 +274,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
     var amount by remember{mutableStateOf("")};var mode by remember{mutableStateOf("deposit")}
     FormSheet(goal.name,onClose,{
         val value = atField("Valor em reais") {
-            amountOf(amount).also { require(mode != "withdraw" || it <= goal.saved) { "O resgate não pode ultrapassar o valor guardado." } }
+            readMoneyInput(amount).also { require(mode != "withdraw" || it <= goal.saved) { "O resgate não pode ultrapassar o valor guardado." } }
         }
         onSave(if(mode=="deposit")value else -value)
     }) {
@@ -287,14 +284,14 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
             issues?.clear("Valor em reais")
             mode=it
         })
-        Field("Valor em reais",amount,{amount=it},true)
+        MoneyField("Valor em reais",amount) { amount=it }
         Text("Guardar transfere dinheiro do caixa para o cofrinho. Resgatar devolve ao caixa. Nenhuma das ações conta como receita ou despesa.",style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable fun InvestmentForm(initial:Investment?,onClose:()->Unit,onSave:(String,Long,Long)->Unit) {
-    var name by remember{mutableStateOf(initial?.name ?: "")};var invested by remember{mutableStateOf(initial?.let{decimalValue(it.contributed)} ?: "")};var current by remember{mutableStateOf(initial?.let{decimalValue(it.current)} ?: "")}
-    FormSheet(if(initial==null)"Adicionar posição" else "Atualizar posição",onClose,{onSave(atField("Nome do investimento") { validTitle(name) }, atField("Valor aplicado em reais") { nonnegativeAmount(invested) }, atField("Valor atual em reais") { nonnegativeAmount(current) })}) {
-        Field("Nome do investimento",name,{name=it});Field("Valor aplicado em reais",invested,{invested=it},true);Field("Valor atual em reais",current,{current=it},true)
+    var name by remember{mutableStateOf(initial?.name ?: "")};var invested by remember{mutableStateOf(initial?.let{it.contributed.toString()} ?: "")};var current by remember{mutableStateOf(initial?.let{it.current.toString()} ?: "")}
+    FormSheet(if(initial==null)"Adicionar posição" else "Atualizar posição",onClose,{onSave(atField("Nome do investimento") { validTitle(name) }, atField("Valor aplicado em reais") { readMoneyInput(invested, allowZero = true) }, atField("Valor atual em reais") { readMoneyInput(current, allowZero = true) })}) {
+        Field("Nome do investimento",name,{name=it});MoneyField("Valor aplicado em reais",invested) { invested=it };MoneyField("Valor atual em reais",current) { current=it }
         Text("Cadastro de patrimônio existente. Os valores não alteram o saldo de caixa e não representam cotação em tempo real.",style=MaterialTheme.typography.bodySmall)
     }
 }

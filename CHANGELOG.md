@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0 — centavos na digitação
+
+- Os campos monetários do Android colocam a vírgula automaticamente. Digitar 1234 preenche 12,34. Valores existentes abrem com os centavos já preenchidos.
+- É possível substituir o campo inteiro colando um valor formatado, como R$ 1.234,56.
+
 ## 0.24.0 — Figtree no Android
 
 - A interface Android agora usa Figtree, com a escala tipográfica e o layout atuais.
