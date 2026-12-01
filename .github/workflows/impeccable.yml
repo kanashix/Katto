@@ -1,0 +1,49 @@
+name: Verificar design do Impeccable
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'DESIGN.md'
+      - '.impeccable/design.json'
+      - '.github/workflows/impeccable.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'DESIGN.md'
+      - '.impeccable/design.json'
+      - '.github/workflows/impeccable.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  design-sync:
+    name: Conferir sincronia com o DESIGN.md
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Comparar o SHA-256 do DESIGN.md
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          sidecar = Path(".impeccable/design.json")
+          try:
+              expected = hashlib.sha256(Path("DESIGN.md").read_bytes()).hexdigest()
+              recorded = json.loads(sidecar.read_text(encoding="utf-8"))["extensions"]["sources"]["designSha256"]
+          except (OSError, ValueError, KeyError, TypeError) as error:
+              print("::error::Não foi possível ler o DESIGN.md ou o hash em .impeccable/design.json.")
+              raise SystemExit(1) from error
+
+          if recorded != expected:
+              print("::error file=.impeccable/design.json::Atualize o arquivo auxiliar do Impeccable a partir do DESIGN.md e inclua o hash SHA-256 da versão atual.")
+              raise SystemExit(1)
+
+          print(".impeccable/design.json está em sincronia com DESIGN.md.")
+          PY
