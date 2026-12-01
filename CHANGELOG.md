@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0 — linhas compactas em Planejar
+
+- As linhas de Planejar ocupam menos espaço no Android e na prévia web, com os mesmos títulos, ícones e grupos.
+
 ## 0.29.0 — menu Planejar
 
 - Os atalhos de Planejar exibem apenas os títulos no Android e na prévia web.

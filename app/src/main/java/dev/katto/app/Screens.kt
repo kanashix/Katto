@@ -451,11 +451,26 @@ private fun LedgerDayChart(
 
 @Composable
 private fun MenuRow(title: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) {
-    val supporting: (@Composable () -> Unit)? = if (detail == null) null else ({ Text(detail) })
+    if (detail == null) {
+        val colors = MaterialTheme.colorScheme
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = Space.xxl)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = Space.md, vertical = Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = colors.onSurfaceVariant)
+            Text(title, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyLarge)
+            Icon(kattoIconVector("right"), null, tint = colors.onSurfaceVariant)
+        }
+        return
+    }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
-        supportingContent = supporting,
+        supportingContent = { Text(detail) },
         leadingContent = { Icon(icon, null) },
         trailingContent = { Icon(kattoIconVector("right"), null) },
     )
