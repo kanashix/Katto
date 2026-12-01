@@ -8,3 +8,6 @@
 - Respeite `prefers-reduced-motion`, as configurações Android, navegação por teclado, foco, TalkBack e fontes ampliadas. Preserve a origem e o estado de dados financeiros e evite animações que ocultem valores.
 - Antes de atualizar qualquer frame do Figma, leia as alterações atuais do usuário e trabalhe incrementalmente; não substitua nem descarte edições sem instrução expressa. Registre decisões, testes e limitações no README/changelog.
 - Sem anúncios. Segredos, dados financeiros reais, vídeos de referência e quadros extraídos não entram no Git nem são enviados a serviços externos sem autorização específica.
+
+- Para componentes web, consulte primeiro o padrão existente e o catálogo do [shadcn/ui](https://ui.shadcn.com/docs/components). Use o [acervo legado do Origin UI](https://github.com/syntax-syndicate/origin-ui#origin-ui-acquisition) para consultar variações quando faltar um padrão. No Android, adapte o comportamento aos componentes do Compose.
+- Antes de publicar SVGs novos ou alterados, compare o original e o resultado no [SVGOMG](https://jakearchibald.github.io/svgomg/) ou no SVGO local. Preserve `viewBox`, títulos e descrições acessíveis, cores de marca, contornos e IDs referenciados. Compare a renderização nas dimensões de uso e aceite a versão compactada quando houver ganho e equivalência visual.

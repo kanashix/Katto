@@ -125,24 +125,80 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             return LedgerState(snapshot,classifications(snapshot),manualLinks(),dismissedDuplicates()).also { db.setTransactionSuccessful() }
         } finally { db.endTransaction() }
     }
-    @Synchronized fun reviewDuplicate(manual: Snapshot, pair: DuplicatePair, duplicate: Boolean) {
-        val state = ledgerState()
-        val review = BankLedgerIntegration.combine(manual, state.bank, state.overrides, state.links, state.dismissed)
-            .duplicateReviews.firstOrNull { it.pair == pair }
-        require(review != null || !duplicate && state.links[pair.bank] == pair.manualId) {
-            "Os lançamentos mudaram. Confira as notificações novamente."
-        }
-        if (duplicate) {
-            classify(pair.bank, requireNotNull(review).manual.category, manualId = pair.manualId)
-            return
+    internal data class Classification(val category: String, val manualId: String?)
+
+    internal data class DuplicateUndo(
+        val pair: DuplicatePair,
+        val before: Classification?,
+        val after: Classification?,
+        val duplicate: Boolean,
+    )
+
+    private fun classification(db: SQLiteDatabase, key: BankTransactionKey): Classification? =
+        db.rawQuery(
+            "SELECT category_id,manual_id FROM classifications WHERE account_id=? AND transaction_id=?",
+            arrayOf(key.accountId, key.transactionId),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) Classification(cursor.getString(0), cursor.getString(1)) else null
         }
 
+    private fun saveClassification(db: SQLiteDatabase, key: BankTransactionKey, value: Classification?) {
+        db.delete("classifications", "account_id=? AND transaction_id=?", arrayOf(key.accountId, key.transactionId))
+        if (value != null) db.insertOrThrow("classifications", null, ContentValues().apply {
+            put("account_id", key.accountId)
+            put("transaction_id", key.transactionId)
+            put("category_id", value.category)
+            put("manual_id", value.manualId)
+        })
+    }
+
+    @Synchronized internal fun reviewDuplicate(manual: Snapshot, pair: DuplicatePair, duplicate: Boolean): DuplicateUndo {
+        val db = writableDatabase
+        db.beginTransaction()
+        val undo = try {
+            val state = ledgerState()
+            val review = BankLedgerIntegration.combine(manual, state.bank, state.overrides, state.links, state.dismissed)
+                .duplicateReviews.firstOrNull { it.pair == pair }
+            require(review != null || !duplicate && state.links[pair.bank] == pair.manualId && pair !in state.dismissed) {
+                "Os lançamentos mudaram. Confira as notificações novamente."
+            }
+            val before = classification(db, pair.bank)
+            if (duplicate) {
+                require(state.links.none { (key, id) -> key != pair.bank && id == pair.manualId }) {
+                    "Este registro manual já está vinculado a outro movimento."
+                }
+                saveClassification(db, pair.bank, Classification(requireNotNull(review).manual.category, pair.manualId))
+            } else {
+                val args = arrayOf(pair.bank.accountId, pair.bank.transactionId, pair.manualId)
+                db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=? AND manual_id=?", args)
+                db.execSQL("INSERT OR IGNORE INTO duplicate_dismissals(account_id,transaction_id,manual_id) VALUES(?,?,?)", args)
+            }
+            DuplicateUndo(pair, before, classification(db, pair.bank), duplicate).also { db.setTransactionSuccessful() }
+        } finally { db.endTransaction() }
+        changed()
+        return undo
+    }
+
+    @Synchronized internal fun undoDuplicate(manual: Snapshot, undo: DuplicateUndo) {
+        val pair = undo.pair
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val args = arrayOf(pair.bank.accountId, pair.bank.transactionId, pair.manualId)
-            db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=? AND manual_id=?", args)
-            db.execSQL("INSERT OR IGNORE INTO duplicate_dismissals(account_id,transaction_id,manual_id) VALUES(?,?,?)", args)
+            val state = ledgerState()
+            val bankEntry = BankLedger.project(state.bank, manual.categories + BankLedger.categories, state.overrides)
+                .firstOrNull { BankLedger.transactionKey(it) == pair.bank }
+            val manualEntry = manual.entries.firstOrNull { it.id == pair.manualId }
+            require(
+                bankEntry != null && manualEntry != null && BankLedgerIntegration.canLink(bankEntry, manualEntry) &&
+                    classification(db, pair.bank) == undo.after && (pair in state.dismissed) != undo.duplicate &&
+                    (undo.before?.manualId == null || state.links.none { (key, id) -> key != pair.bank && id == undo.before.manualId })
+            ) { "Os lançamentos mudaram. Confira o Extrato antes de revisar novamente." }
+
+            if (undo.before != undo.after) saveClassification(db, pair.bank, undo.before)
+            if (!undo.duplicate) db.delete(
+                "duplicate_dismissals", "account_id=? AND transaction_id=? AND manual_id=?",
+                arrayOf(pair.bank.accountId, pair.bank.transactionId, pair.manualId),
+            )
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
         changed()
@@ -179,8 +235,7 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
                 val linked=db.rawQuery("SELECT account_id,transaction_id FROM classifications WHERE manual_id=?",arrayOf(manualId)).use { c -> if(c.moveToFirst()) BankTransactionKey(c.getString(0),c.getString(1)) else null }
                 require(linked==null || linked==key) { "Este registro manual já está vinculado a outro movimento." }
             }
-            db.delete("classifications","account_id=? AND transaction_id=?",arrayOf(key.accountId,key.transactionId))
-            db.insertOrThrow("classifications",null,ContentValues().apply { put("account_id",key.accountId);put("transaction_id",key.transactionId);put("category_id",categoryId);put("manual_id",manualId) })
+            saveClassification(db, key, Classification(categoryId, manualId))
             if(applyToSimilar) db.insertWithOnConflict("category_rules",null,ContentValues().apply { put("id",ruleKey(item,account));put("category_id",categoryId) },SQLiteDatabase.CONFLICT_REPLACE)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }

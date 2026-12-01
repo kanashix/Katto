@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0 — revisão de duplicatas e SVGs
+
+- Valores de duplicatas se alinham à direita e usam dígitos tabulares. Em telas estreitas ou com texto ampliado, ficam abaixo dos detalhes.
+- A confirmação explica o efeito no Extrato. Desfazer restaura a decisão anterior e preserva alterações bancárias posteriores.
+- Os SVGs de sino e Reserva foram compactados com a mesma versão do SVGO usada pelo SVGOMG, preservando a renderização. O logo da Netflix já estava compacto.
+
 ## 0.27.0 — notificações de duplicatas
 
 - O sino abre a comparação entre movimentos do Open Finance e lançamentos manuais que podem representar a mesma operação.

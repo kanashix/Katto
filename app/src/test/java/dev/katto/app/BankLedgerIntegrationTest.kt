@@ -92,6 +92,54 @@ class BankLedgerIntegrationTest {
         }
     }
 
+    @Test fun `undo restores prior classification and reopens both review decisions`() {
+        val movement = tx(description = "Débito no mercado")
+        val manual = Entry("manual", "Compra da semana", 1000, "expense", "2026-11-20", "food", paid = true)
+        val local = Snapshot(entries = listOf(manual), categories = FinanceStore.defaultCategories())
+        val pair = DuplicatePair(BankTransactionKey(account.id, movement.id), manual.id)
+        store().use { store ->
+            fun view(): Snapshot {
+                val state = store.ledgerState()
+                return BankLedgerIntegration.combine(local, state.bank, state.overrides, state.links, state.dismissed)
+            }
+            store.replace(snapshot(movement))
+            store.classify(pair.bank, "health")
+            val merged = store.reviewDuplicate(local, pair, duplicate = true)
+            store.replace(snapshot(movement))
+            assertEquals(1, BankLedgerIntegration.visibleEntries(view().entries).size)
+            store.undoDuplicate(local, merged)
+            assertEquals("health", store.ledgerState().overrides[pair.bank])
+            assertEquals(pair, view().duplicateReviews.single().pair)
+            assertEquals(2, BankLedgerIntegration.visibleEntries(view().entries).size)
+
+            val separate = store.reviewDuplicate(local, pair, duplicate = false)
+            assertTrue(view().duplicateReviews.isEmpty())
+            store.undoDuplicate(local, separate)
+            assertEquals(pair, view().duplicateReviews.single().pair)
+            assertEquals("health", store.ledgerState().overrides[pair.bank])
+        }
+    }
+
+    @Test fun `undo refuses to overwrite subsequent classification or resurrect unavailable movements`() {
+        val movement = tx(description = "Débito no mercado")
+        val manual = Entry("manual", "Compra da semana", 1000, "expense", "2026-11-20", "food", paid = true)
+        val local = Snapshot(entries = listOf(manual), categories = FinanceStore.defaultCategories())
+        val pair = DuplicatePair(BankTransactionKey(account.id, movement.id), manual.id)
+        store().use { store ->
+            store.replace(snapshot(movement))
+            val decision = store.reviewDuplicate(local, pair, duplicate = true)
+            store.classify(pair.bank, "health", manualId = manual.id)
+            assertTrue(runCatching { store.undoDuplicate(local, decision) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals("health", store.ledgerState().overrides[pair.bank])
+            assertEquals(manual.id, store.manualLinks()[pair.bank])
+            val separate = store.reviewDuplicate(local, pair, duplicate = false)
+            store.replace(BankSnapshot())
+            assertTrue(runCatching { store.undoDuplicate(local, separate) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(store.ledgerState().links.isEmpty())
+            assertTrue(store.ledgerState().dismissed.isEmpty())
+        }
+    }
+
     @Test fun `rejecting an automatic match survives sync and leaves other matches reviewable`() {
         val movement = tx()
         val localEntry = Entry("manual", "Mercado", 1000, "expense", "2026-11-20", "food", paid = true)

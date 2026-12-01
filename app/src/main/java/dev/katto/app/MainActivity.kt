@@ -257,7 +257,9 @@ class MainActivity : ComponentActivity() {
     val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
     fun backFromPage() { page = if (page == "Notificações") notificationsFrom else "Planejar" }
     val reviewState = ledgerSnapshot?.takeIf { ledgerRevision == bankRevision && bankReadError == null }
-    val pendingDuplicates = reviewState?.duplicateReviews?.count { !it.automatic } ?: 0
+    val latestReviews = ledgerSnapshot?.duplicateReviews.orEmpty()
+    val pendingDuplicates = latestReviews.count { !it.automatic }
+    var duplicateFeedback by remember { mutableStateOf<OpenFinanceStore.DuplicateUndo?>(null) }
     BackHandler(page !in tabs) { backFromPage() }
     Scaffold(
         topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
@@ -287,7 +289,7 @@ class MainActivity : ComponentActivity() {
             }
         } else Column(Modifier.padding(padding).fillMaxSize()) {
             val combined=ledgerSnapshot?.takeIf { ledgerRevision==bankRevision } ?: s
-            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(busy && page != "Notificações") LinearProgressIndicator(Modifier.fillMaxWidth())
             if (page in listOf("Resumo", "Extrato", "Agenda", "Cartões")) {
                 MonthSelector(
                     month = month,
@@ -299,13 +301,21 @@ class MainActivity : ComponentActivity() {
             }
             when(page) {
                 "Notificações" -> DuplicateNotifications(
-                    reviews=reviewState?.duplicateReviews.orEmpty(),
-                    ready=reviewState != null,
-                    error=bankReadError,
-                    busy=busy,
+                    reviews = latestReviews,
+                    ready = reviewState != null,
+                    error = bankReadError,
+                    busy = busy,
+                    feedback = duplicateFeedback,
+                    onUndo = { decision ->
+                        mutate(
+                            afterSuccess = { duplicateFeedback = null; message("Decisão desfeita.") },
+                            onFailure = { duplicateFeedback = null; message(it) },
+                        ) { bankStore.undoDuplicate(store.read(), decision) }
+                    },
                 ) { pair, duplicate ->
-                    mutate(afterSuccess={message(if(duplicate) "Lançamentos conciliados." else "Os dois lançamentos foram mantidos.")}) {
-                        bankStore.reviewDuplicate(store.read(),pair,duplicate)
+                    var feedback: OpenFinanceStore.DuplicateUndo? = null
+                    mutate(afterSuccess = { duplicateFeedback = feedback }) {
+                        feedback = bankStore.reviewDuplicate(store.read(), pair, duplicate)
                     }
                 }
                 "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})

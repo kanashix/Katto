@@ -67,3 +67,8 @@ As abas têm larguras fixas e alvo mínimo de 48 dp. O indicador do Extrato e da
 ## Calendário, formulários e feedback — 0.23.0
 
 O calendário mantém a confirmação explícita e devolve o foco ao controle de data ao fechar. A validação local mostra a mensagem junto ao campo e solicita que ele fique visível. Open Finance anuncia as etapas reais de sincronização com o indicador indeterminado do sistema. A seleção de dia altera a leitura abaixo do gráfico sem animar valores. Cofrinhos mantém o movimento da barra existente e confirma o aporte após a gravação.
+
+
+## Notificações de duplicatas — Android 0.28.0
+
+A confirmação aparece abaixo do título ao salvar a decisão. A entrada usa opacidade e deslocamento vertical de 8 dp em 220 ms, com a curva padrão do Katto no deslocamento. O Compose respeita a escala de duração de animações do Android. O título e os dados do Extrato não são animados. Desfazer restaura a decisão mais recente, enquanto o aviso estiver disponível. Se os lançamentos ou a categoria já mudaram, o app informa a situação e mantém os dados atuais. Referência de decisão reversível: [Slack no acervo 60fps](https://60fps.design/shots/slack-swipe-cards-to-read-unread-interaction).
