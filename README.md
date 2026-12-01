@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.34.0
+## APK Android atual — 0.35.0
 
-[Baixar APK](downloads/Katto-0.34.0.apk) · [Google Drive](https://drive.google.com/file/d/1NSKRk4fDNXFsGbXmdcqxN2sMSXAAeBD8/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.35.0.apk) · [Google Drive](https://drive.google.com/file/d/131k_AKvSCe1NwpIE9hAOn5IlGTkH0RfT/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 O Open Finance identifica parcelas de cartão e recebimentos de salário quando há dados disponíveis. O Extrato concilia lançamentos manuais quando encontra uma correspondência única. Etiquetas de recorrência ajudam a identificar contas de aluguel, internet e celular.
 
@@ -12,7 +12,7 @@ O Open Finance identifica parcelas de cartão e recebimentos de salário quando 
 
 Abra o sino no topo para revisar possíveis duplicatas entre lançamentos manuais e bancários. Confirme o vínculo para mostrar um lançamento no Extrato ou mantenha os dois. A decisão é preservada nas próximas sincronizações. Use **Desfazer** no aviso de confirmação para reabrir a revisão.
 
-No **Extrato**, use **Importar OFX** para revisar um arquivo em reais de uma conta corrente ou poupança e escolher quais linhas salvar no aparelho. O Katto usa o identificador do banco e da conta para reconhecer uma linha já importada. Sem identificador de transação, a proteção cobre a reimportação do arquivo idêntico. Extratos de cartão e arquivos com várias contas ficam fora desta versão.
+Em **Dados e privacidade**, use **Importar OFX** para revisar um arquivo em reais de uma conta corrente ou poupança e escolher quais linhas salvar no aparelho. O Katto usa o identificador do banco e da conta para reconhecer uma linha já importada. Sem identificador de transação, a proteção cobre a reimportação do arquivo idêntico. Extratos de cartão e arquivos com várias contas ficam fora desta versão.
 
 Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup v5 guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
 
@@ -21,7 +21,7 @@ Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas l
 | Módulo | Comportamento implementado |
 | --- | --- |
 | Resumo | Saldo manual realizado, saldo projetado e saldo bancário em um cartão separado no topo, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
-| Extrato | Lançamentos agrupados por data, busca e filtros, importação OFX, status bancário compacto e revisão de categorias. |
+| Extrato | Lançamentos agrupados por data, busca e filtros, status bancário compacto e revisão de categorias. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
 | Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |

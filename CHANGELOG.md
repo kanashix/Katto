@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.0 — importação OFX em Dados e privacidade
+
+- Move a ação de importar OFX do Extrato para Dados e privacidade. Ao concluir a revisão, o app abre o Extrato no mês do lançamento importado mais recente.
+
 ## 0.34.0 — Extrato mais direto e saldo bancário no Resumo
 
 - Remove o gráfico diário do Extrato. Os lançamentos continuam agrupados por data, com a escolha do dia em Filtros.

@@ -333,8 +333,6 @@ fun Ledger(
     bankIssue: String?,
     bankDates: Map<String, String>,
     onRefreshBanks: () -> Unit,
-    onImport: () -> Unit,
-    importing: Boolean,
     projection: ProjectionFilter?,
     onClearProjection: () -> Unit,
     onCards: () -> Unit,
@@ -406,8 +404,6 @@ fun Ledger(
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onImport, enabled = !importing) { Text(if (importing) "Lendo OFX…" else "Importar OFX") }
                 }
                 LedgerBankStatus(bankPhase, bankIssue, bankDates, onRefreshBanks)
                 Spacer(Modifier.height(Space.xs))
@@ -436,7 +432,7 @@ fun Ledger(
         }
         if (visibleGroups.isEmpty()) item {
             if (hasFilters) EmptyState("Nenhum lançamento encontrado", "Os filtros aplicados não retornaram lançamentos.", "Limpar filtros", clear)
-            else EmptyState("Nenhum lançamento neste mês", "Use o botão + ou importe um extrato OFX para adicionar lançamentos.")
+            else EmptyState("Nenhum lançamento neste mês", "Use o botão + para registrar uma receita ou despesa.")
         }
         ledgerDays(visibleGroups, s, { pending(it, bills) }, onEntry)
     }
@@ -905,7 +901,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         }
     }
 }
-@Composable fun SettingsScreen(onBackup:()->Unit,onRestore:()->Unit,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
+@Composable fun SettingsScreen(onBackup:()->Unit,onRestore:()->Unit,onImportOfx:()->Unit,importingOfx:Boolean,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
         item{Text("Seus dados, sob seu controle.",style=MaterialTheme.typography.headlineSmall)}
         item{Text("Os registros manuais ficam na área privada do aplicativo. Open Finance usa sua conta e um servidor protegido para consultar as instituições autorizadas. Desinstalar o app apaga os dados locais. O Katto não tem anúncios.")}
@@ -915,6 +911,16 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
         item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("upload"),null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
         item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
+        item{HorizontalDivider()}
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Heading("Importação de extratos")
+                Text("Revise os lançamentos de um arquivo OFX antes de salvar no aparelho.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onImportOfx, enabled = !importingOfx, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (importingOfx) "Lendo OFX…" else "Importar OFX")
+                }
+            }
+        }
         item{HorizontalDivider()}
         item{Heading("Lembretes de vencimento")}
         item{Text("Receba avisos sobre contas vencidas ou que vencem nos próximos três dias. Os avisos não mostram valores na tela bloqueada. A verificação é diária, com horário flexível.")}

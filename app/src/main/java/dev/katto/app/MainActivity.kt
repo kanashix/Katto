@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
     fun backFromPage() {
         page = when (page) {
             "Notificações" -> notificationsFrom
-            "Revisar OFX" -> { ofxReview = null; "Extrato" }
+            "Revisar OFX" -> { ofxReview = null; "Dados e privacidade" }
             else -> "Planejar"
         }
     }
@@ -354,7 +354,6 @@ class MainActivity : ComponentActivity() {
                 "Extrato" -> Ledger(
                     combined, month, bankPhase, bankSyncError ?: bankReadError,
                     bankState?.bank?.let(::confirmedBankDates).orEmpty(), ::refreshBanks,
-                    onImport={ ofxPicker.launch(arrayOf("*/*")) }, importing=ofxBusy,
                     projection=projectionFilter, onClearProjection={ projectionFilter=null },
                     onCards={ page="Cartões" },
                 ) {
@@ -363,7 +362,7 @@ class MainActivity : ComponentActivity() {
                 }
                 "Revisar OFX" -> {
                     val review = ofxReview
-                    if (review == null) LaunchedEffect(Unit) { page = "Extrato" }
+                    if (review == null) LaunchedEffect(Unit) { page = "Dados e privacidade" }
                     else OfxReviewScreen(review, s.categories, busy, ofxError) { entries ->
                         ofxError = null
                         var imported = 0
@@ -383,7 +382,7 @@ class MainActivity : ComponentActivity() {
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
                 "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}})
-                "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
+                "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},onImportOfx={ofxPicker.launch(arrayOf("*/*"))},importingOfx=ofxBusy,notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
                 "Open Finance" -> OpenFinanceScreen(combined, loginStatus, onLoginStatusConsumed) {
                     selectedEntry = it
                     dialog = "bank-detail"
