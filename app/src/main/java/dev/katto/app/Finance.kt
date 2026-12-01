@@ -120,7 +120,6 @@ data class Snapshot(
     val goals: List<Goal> = emptyList(), val investments: List<Investment> = emptyList(),
     val dashboard: DashboardLayout = DashboardLayout(),
     val bankBalance: Long? = null,
-    val bankSyncedAt: String? = null,
     val duplicateReviews: List<DuplicateReview> = emptyList(),
 )
 

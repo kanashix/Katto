@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.33.0
+## APK Android atual — 0.34.0
 
-[Baixar APK](downloads/Katto-0.33.0.apk) · [Google Drive](https://drive.google.com/file/d/11o3jDJ6zMOMPPp4mnZkKE0kOlCKE2dQi/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.34.0.apk) · [Google Drive](https://drive.google.com/file/d/1NSKRk4fDNXFsGbXmdcqxN2sMSXAAeBD8/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 O Open Finance identifica parcelas de cartão e recebimentos de salário quando há dados disponíveis. O Extrato concilia lançamentos manuais quando encontra uma correspondência única. Etiquetas de recorrência ajudam a identificar contas de aluguel, internet e celular.
 
@@ -20,8 +20,8 @@ Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas l
 
 | Módulo | Comportamento implementado |
 | --- | --- |
-| Resumo | Saldo realizado hoje, saldo projetado, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
-| Extrato | Movimentos manuais e Open Finance em uma lista; filtros por origem e categoria a revisar, atualização bancária e correção de categoria com regras locais. |
+| Resumo | Saldo manual realizado, saldo projetado e saldo bancário em um cartão separado no topo, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
+| Extrato | Lançamentos agrupados por data, busca e filtros, importação OFX, status bancário compacto e revisão de categorias. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
 | Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |

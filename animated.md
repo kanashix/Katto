@@ -72,3 +72,8 @@ O calendário mantém a confirmação explícita e devolve o foco ao controle de
 ## Notificações de duplicatas — Android 0.28.0
 
 A confirmação aparece abaixo do título ao salvar a decisão. A entrada usa opacidade e deslocamento vertical de 8 dp em 220 ms, com a curva padrão do Katto no deslocamento. O Compose respeita a escala de duração de animações do Android. O título e os dados do Extrato não são animados. Desfazer restaura a decisão mais recente, enquanto o aviso estiver disponível. Se os lançamentos ou a categoria já mudaram, o app informa a situação e mantém os dados atuais. Referência de decisão reversível: [Slack no acervo 60fps](https://60fps.design/shots/slack-swipe-cards-to-read-unread-interaction).
+
+
+## Extrato e status bancário — 0.34.0
+
+O Extrato apresenta os lançamentos agrupados por data. O status bancário e o botão Atualizar dividem uma faixa compacta. O texto de status é anunciado na mudança de estado e o horário permanece disponível durante a consulta ou após uma falha. A atualização visual é imediata, como nas abas existentes.

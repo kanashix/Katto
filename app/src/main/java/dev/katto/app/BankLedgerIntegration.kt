@@ -121,7 +121,6 @@ object BankLedgerIntegration {
             categories = categories,
             bankBalance = bank.accounts.filter { it.type == "BANK" && it.currency == "BRL" }
                 .takeIf { it.isNotEmpty() }?.sumOf { it.balanceMinor },
-            bankSyncedAt = bank.syncedAt,
             duplicateReviews = reviews,
         )
     }

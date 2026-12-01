@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 — Extrato mais direto e saldo bancário no Resumo
+
+- Remove o gráfico diário do Extrato. Os lançamentos continuam agrupados por data, com a escolha do dia em Filtros.
+- Compacta o status bancário e coloca a ação de atualização na mesma linha. Horário, falhas e detalhes por conexão continuam disponíveis.
+- Mostra o saldo bancário no início do Resumo, em um cartão próprio logo abaixo do caixa manual.
+
 ## Serviço Open Finance
 
 - Permite vincular administrativamente uma conexão pessoal existente do MeuPluggy à conta Katto autorizada. O desligamento remove o vínculo no Katto e preserva a conexão original na Pluggy.

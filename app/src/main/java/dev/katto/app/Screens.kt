@@ -129,6 +129,14 @@ fun Overview(
                 }
             }
         }
+        s.bankBalance?.let { value ->
+            item(key = "bank-balance") {
+                KattoPanel {
+                    AccountSummaryRow("Saldo bancário", money(value), kattoIconVector("bank"),
+                        supportingText = "Contas conectadas · BRL") { navigate("Open Finance") }
+                }
+            }
+        }
         if (s.entries.isEmpty()) item {
             EmptyState("Comece pelo seu saldo", "Cadastre o saldo inicial como uma receita recebida e adicione as próximas contas.", "Adicionar lançamento", onAdd)
         }
@@ -146,8 +154,6 @@ fun Overview(
                                 HorizontalDivider()
                                 AccountSummaryRow("Investimentos", money(s.investments.sumOf { it.current }), kattoIconVector("trend")) { navigate("Investimentos") }
                             }
-                            s.bankBalance?.let { value -> AccountSummaryRow("Saldos bancários · BRL",money(value),kattoIconVector("bank")) { navigate("Open Finance") } }
-                            Text(if(s.bankSyncedAt!=null) "Os saldos bancários são exibidos separadamente do caixa manual para evitar duplicação. Consulte a data da sincronização no extrato." else "Conecte uma instituição em Open Finance para atualizar o extrato automaticamente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     "upcoming" -> Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -171,11 +177,14 @@ fun Overview(
 }
 
 @Composable
-fun AccountSummaryRow(title: String, value: String, icon: ImageVector, onClick: () -> Unit) {
+fun AccountSummaryRow(title: String, value: String, icon: ImageVector, supportingText: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Text(value, style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(value, style = MaterialTheme.typography.titleSmall.withTabularDigits())
         Icon(kattoIconVector("right"), null, modifier = Modifier.size(Space.md))
     }
 }
@@ -336,6 +345,7 @@ fun Ledger(
     var filter by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
     var category by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
     var filtersOpen by remember { mutableStateOf(false) }
+    var choosingDay by remember { mutableStateOf(false) }
     var categoriesOpen by remember { mutableStateOf(false) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val groups = remember(s.entries, m, search, direction, filter, category, projection, bills) {
@@ -356,11 +366,12 @@ fun Ledger(
                 }
         })
     }
-    var selectedDay by remember(m, search, direction, filter, category, projection) { mutableStateOf<LocalDate?>(null) }
-    val visibleGroups = selectedDay?.let { groups.filterKeys { key -> key == it.toString() } } ?: groups
+    var selectedDay by remember(m, search, direction, filter, category, projection) { mutableStateOf<String?>(null) }
+    val visibleGroups = selectedDay?.let { day -> groups.filterKeys { it == day } } ?: groups
     val count = visibleGroups.values.sumOf { it.size }
     val hasFilters = search.isNotBlank() || direction != 0 || filter != null || category != null || selectedDay != null || projection != null
     val clear = { search = ""; direction = 0; filter = null; category = null; selectedDay = null; onClearProjection() }
+    fun closeFilters() { filtersOpen = false; choosingDay = false }
     LazyColumn(contentPadding = contentPadding) {
         item(key = "ledger-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -370,9 +381,20 @@ fun Ledger(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         TextButton(onClick = { filtersOpen = true }) { Text("Filtros") }
-                        DropdownMenu(expanded = filtersOpen, onDismissRequest = { filtersOpen = false }) {
-                            (ledgerFilters + "OFX").forEach { label ->
-                                DropdownMenuItem(text = { Text(label) }, onClick = { filter = label; filtersOpen = false })
+                        DropdownMenu(expanded = filtersOpen, onDismissRequest = ::closeFilters) {
+                            if (choosingDay) {
+                                DropdownMenuItem(text = { Text("Voltar aos filtros") }, onClick = { choosingDay = false })
+                                groups.keys.forEach { day ->
+                                    DropdownMenuItem(text = { Text(LocalDate.parse(day).displayDate()) },
+                                        onClick = { selectedDay = day; closeFilters() })
+                                }
+                            } else {
+                                (ledgerFilters + "OFX").forEach { label ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { filter = label; closeFilters() })
+                                }
+                                if (projection == null && groups.isNotEmpty()) {
+                                    DropdownMenuItem(text = { Text("Filtrar por dia") }, onClick = { choosingDay = true })
+                                }
                             }
                         }
                     }
@@ -391,10 +413,6 @@ fun Ledger(
                 Spacer(Modifier.height(Space.xs))
             }
         }
-        if (groups.isNotEmpty() && direction != 1 && projection == null) item(key = "ledger-day-chart") {
-            LedgerDayChart(m, groups, selectedDay, { selectedDay = it })
-            Spacer(Modifier.height(Space.md))
-        }
         item(key = "ledger-active-filters") {
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 if (hasFilters) Row(
@@ -405,7 +423,7 @@ fun Ledger(
                     if (direction != 0) LedgerFilterChip(ledgerDirections[direction]) { direction = 0 }
                     filter?.let { LedgerFilterChip(it) { filter = null } }
                     category?.let { LedgerFilterChip(categoryName(s, it)) { category = null } }
-                    selectedDay?.let { LedgerFilterChip(it.displayDate()) { selectedDay = null } }
+                    selectedDay?.let { LedgerFilterChip(LocalDate.parse(it).displayDate()) { selectedDay = null } }
                     projection?.let { LedgerFilterChip(it.label, onClearProjection) }
                 }
                 projection?.takeIf { it.invoices > 0 }?.let {
@@ -436,99 +454,44 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<S
     var details by rememberSaveable { mutableStateOf(false) }
     val oldest = remember(dates) { dates.values.mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.minOrNull() }
     val clock = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(ZoneId.systemDefault())
-    KattoPanel {
-        Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text("Extrato bancário", style = MaterialTheme.typography.titleSmall)
-            val status = when {
-                phase != null -> "Atualizando…"
-                issue != null -> "Falha na atualização"
-                oldest != null -> "Atualizado"
-                else -> "Sem atualização confirmada"
+    val status = when {
+        phase != null -> "Atualizando…"
+        issue != null -> "Falha na atualização"
+        oldest != null -> "Atualizado"
+        else -> "Sem atualização confirmada"
+    }
+    Surface(Modifier.fillMaxWidth(), shape = ShapeTokens.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text("Extrato bancário · $status", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.labelLarge)
+                    if (oldest != null) Text(
+                        if (dates.size > 1) "Conexão mais antiga · ${clock.format(oldest)}" else "Última atualização · ${clock.format(oldest)}",
+                        style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = refresh, enabled = phase == null,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "Atualizar bancos" }) { Text("Atualizar") }
             }
-            Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
-            if (oldest != null) Text(
-                if (dates.size > 1) "Dados de todas as conexões desde ${clock.format(oldest)}" else "Última atualização em ${clock.format(oldest)}",
-                style = MaterialTheme.typography.bodySmall.withTabularDigits(),
-            )
-            (phase?.label ?: issue)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            TextButton(onClick = refresh, enabled = phase == null) { Text("Atualizar bancos") }
+            issue?.takeIf { phase == null }?.let {
+                Text(it, Modifier.padding(bottom = Space.sm), style = MaterialTheme.typography.bodySmall)
+            }
             if (dates.size > 1) {
-                TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar horários por conexão" else "Ver horários por conexão") }
+                TextButton(onClick = { details = !details },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                    Text(if (details) "Ocultar horários" else "Ver horários por conexão")
+                }
                 if (details) dates.forEach { (name, time) ->
                     runCatching { Instant.parse(time) }.getOrNull()?.let {
-                        Text("$name · ${clock.format(it)}", style = MaterialTheme.typography.bodySmall.withTabularDigits())
+                        Text("$name · ${clock.format(it)}", Modifier.padding(bottom = Space.xs),
+                            style = MaterialTheme.typography.bodySmall.withTabularDigits())
                     }
                 }
             }
         }
-    }
-}
-
-internal fun ledgerDailyExpenses(groups: Map<String, List<Entry>>): Map<String, Long> =
-    groups.mapValues { (_, rows) ->
-        rows.filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankCurrency == "BRL") }
-            .sumOf { it.amount }
-    }
-
-@Composable
-private fun LedgerDayChart(
-    month: YearMonth,
-    groups: Map<String, List<Entry>>,
-    selected: LocalDate?,
-    onSelect: (LocalDate?) -> Unit,
-) {
-    val amounts = remember(groups) { ledgerDailyExpenses(groups) }
-    var start by remember(month) {
-        val latest = groups.keys.firstOrNull()?.let(LocalDate::parse)?.dayOfMonth ?: 1
-        mutableIntStateOf((latest - 1) / 7 * 7 + 1)
-    }
-    val end = minOf(start + 6, month.lengthOfMonth())
-    val days = (start..end).map(month::atDay)
-    val scale = amounts.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-    val colors = MaterialTheme.colorScheme
-    KattoPanel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Gastos por dia", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { onSelect(null) }, enabled = selected != null) { Text("Ver mês") }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { start -= 7; onSelect(null) }, enabled = start > 1) {
-                Icon(kattoIconVector("left"), "Dias anteriores")
-            }
-            Text("${month.atDay(start).displayDate().take(5)} a ${month.atDay(end).displayDate().take(5)}", style = MaterialTheme.typography.bodyMedium.withTabularDigits())
-            IconButton(onClick = { start += 7; onSelect(null) }, enabled = end < month.lengthOfMonth()) {
-                Icon(kattoIconVector("right"), "Próximos dias")
-            }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
-            days.forEach { date ->
-                val value = amounts[date.toString()] ?: 0L
-                val active = selected == date
-                val fill = if (active) colors.primary else colors.onSurfaceVariant
-                Column(
-                    modifier = Modifier.width(Space.xxl).clip(ShapeTokens.small)
-                        .background(if (active) colors.surface else colors.surfaceContainerLow)
-                        .selectable(selected = active, role = Role.RadioButton, onClick = { onSelect(date) })
-                        .semantics { contentDescription = "${date.displayDate()}, ${money(value)} em despesas" }
-                        .padding(vertical = Space.xs),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    Box(Modifier.height(Space.xxl).width(Space.lg), contentAlignment = Alignment.BottomCenter) {
-                        Box(Modifier.fillMaxWidth().height(maxOf(Space.xs, Space.xxl * (value.toFloat() / scale)))
-                            .background(fill, ShapeTokens.micro))
-                    }
-                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelMedium.withTabularDigits(),
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
-        }
-        Text(
-            selected?.let { "${it.displayDate()} · ${money(amounts[it.toString()] ?: 0L)} em despesas" }
-                ?: "Selecione um dia para ver seus lançamentos.",
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodySmall.withTabularDigits(),
-        )
     }
 }
 

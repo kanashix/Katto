@@ -16,13 +16,6 @@ class BankReviewTest {
         assertEquals(emptyMap<String, List<Entry>>(), ledgerDayGroups(emptyList()))
     }
 
-    @Test fun `daily expenses use the displayed group and never add transfers or foreign currency`() {
-        val bank = example.copy(bankAccountId = "bank", bankCurrency = "BRL", amount = 350)
-        val nextDay = example.copy(date = "2026-11-25", kind = "income")
-        val rows = listOf(example, bank, bank.copy(bankCurrency = "USD"), example.copy(kind = "transfer"), nextDay)
-        assertEquals(mapOf(nextDay.date to 0L, example.date to 1350L), ledgerDailyExpenses(ledgerDayGroups(rows)))
-    }
-
     @Test fun `review is scoped to current bank accounts and never includes manual rows`() {
         val visible = example.copy(bankAccountId = "current")
         val other = example.copy(bankAccountId = "other")
