@@ -451,10 +451,10 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<S
     val oldest = remember(dates) { dates.values.mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.minOrNull() }
     val clock = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(ZoneId.systemDefault())
     val status = when {
-        phase != null -> "Atualizando…"
-        issue != null -> "Falha na atualização"
-        oldest != null -> "Atualizado"
-        else -> "Sem atualização confirmada"
+        phase != null -> "Sincronizando…"
+        issue != null -> "Falha na sincronização"
+        oldest != null -> "Cópia sincronizada"
+        else -> "Sem dados sincronizados"
     }
     Surface(Modifier.fillMaxWidth(), shape = ShapeTokens.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
@@ -464,13 +464,13 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<S
                     Text("Extrato bancário · $status", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.labelLarge)
                     if (oldest != null) Text(
-                        if (dates.size > 1) "Conexão mais antiga · ${clock.format(oldest)}" else "Última atualização · ${clock.format(oldest)}",
+                        if (dates.size > 1) "Dados do banco mais antigo · ${clock.format(oldest)}" else "Dados do banco · ${clock.format(oldest)}",
                         style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 TextButton(onClick = refresh, enabled = phase == null,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "Atualizar bancos" }) { Text("Atualizar") }
+                    modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "Sincronizar extrato bancário" }) { Text("Sincronizar") }
             }
             issue?.takeIf { phase == null }?.let {
                 Text(it, Modifier.padding(bottom = Space.sm), style = MaterialTheme.typography.bodySmall)

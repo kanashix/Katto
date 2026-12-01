@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.0 — área segura da navegação e sincronização bancária
+
+- Respeita a área reservada à navegação do Android por gestos ou botões.
+- Distingue a sincronização da cópia no aparelho da data dos dados recebidos do banco.
+
 ## 0.35.0 — importação OFX em Dados e privacidade
 
 - Move a ação de importar OFX do Extrato para Dados e privacidade. Ao concluir a revisão, o app abre o Extrato no mês do lançamento importado mais recente.

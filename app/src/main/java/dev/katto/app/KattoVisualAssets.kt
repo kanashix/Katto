@@ -149,7 +149,7 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
 @Composable fun KattoExpandableNavigation(tabs:List<String>, selected:String, onSelect:(String)->Unit) {
     val names=mapOf("Resumo" to "dashboard","Extrato" to "receipt","Agenda" to "calendar","Planejar" to "pig")
     Surface(color=MaterialTheme.colorScheme.surface, modifier=Modifier.fillMaxWidth(),tonalElevation=0.dp) {
-        Row(Modifier.fillMaxWidth().padding(Space.sm).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(50)).padding(Space.xs),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(Space.sm).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(50)).padding(Space.xs),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 val active=selected==tab
                 Row(Modifier.heightIn(min=48.dp).widthIn(min=48.dp).background(if(active) MaterialTheme.colorScheme.primary else Color.Transparent,RoundedCornerShape(50)).selectable(selected=active,role=Role.Tab){onSelect(tab)}.semantics { contentDescription=tab }.padding(horizontal=Space.sm),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
