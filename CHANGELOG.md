@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0 — notificações de duplicatas
+
+- O sino abre a comparação entre movimentos do Open Finance e lançamentos manuais que podem representar a mesma operação.
+- Confirmar faz o Extrato mostrar uma linha e preserva os dois registros de origem. Manter os dois guarda a decisão para as próximas sincronizações.
+- As conciliações automáticas também aparecem nessa tela e podem ser confirmadas ou separadas.
+
 ## 0.26.0 — parcelas e conciliação no Open Finance
 
 - Cartões e Extrato mostram a parcela atual, as restantes e o mês estimado da última cobrança quando o banco fornece os dados.

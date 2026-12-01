@@ -5,6 +5,10 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
+data class DuplicatePair(val bank: BankTransactionKey, val manualId: String)
+
+data class DuplicateReview(val pair: DuplicatePair, val bank: Entry, val manual: Entry, val automatic: Boolean)
+
 object BankLedgerIntegration {
     private fun matchDate(entry: Entry): LocalDate {
         val originalDate = entry.purchaseDate.takeIf { entry.cardId.isNotEmpty() && it.isNotEmpty() }
@@ -37,7 +41,6 @@ object BankLedgerIntegration {
     private val genericNames = setOf("pix", "ted", "debito", "credito", "transferencia", "pagamento", "compra")
 
     private fun canAutoLink(bank: Entry, manual: Entry, rule: Recurring?): Boolean {
-        if (!canLink(bank, manual)) return false
         if (bank.bankInstallment != null && manual.cardId.isEmpty()) return false
         val name = movementName(bank.title)
         if (name.length >= 4 && name !in genericNames && name == movementName(manual.title)) return true
@@ -51,7 +54,13 @@ object BankLedgerIntegration {
     private data class MatchKey(val kind: String, val amount: Long, val date: LocalDate)
     private fun matchKey(entry: Entry, date: LocalDate = matchDate(entry)) = MatchKey(entry.kind, entry.amount, date)
 
-    fun combine(manual: Snapshot, bank: BankSnapshot, overrides: Map<BankTransactionKey, String>, links: Map<BankTransactionKey, String>): Snapshot {
+    fun combine(
+        manual: Snapshot,
+        bank: BankSnapshot,
+        overrides: Map<BankTransactionKey, String>,
+        links: Map<BankTransactionKey, String>,
+        dismissed: Set<DuplicatePair> = emptySet(),
+    ): Snapshot {
         val categories = (manual.categories + BankLedger.categories).distinctBy { it.id }
         val manualById = manual.entries.associateBy { it.id }
         val rules = manual.recurring.associateBy { it.id }
@@ -63,17 +72,36 @@ object BankLedgerIntegration {
             if (linked != null && canLink(bankEntry, linked) && used.add(linked.id)) assigned[bankEntry.id] = linked
         }
         val eligible = manual.entries.filter { it.id !in used && it.kind in setOf("income", "expense") }.groupBy { matchKey(it) }
-        val candidates = projected.asSequence()
-            .filter { it.id !in assigned && BankLedger.transactionKey(it) !in overrides }
-            .associate { entry ->
-                val date = matchDate(entry)
-                entry.id to (-3L..3L).flatMap { shift -> eligible[matchKey(entry, date.plusDays(shift))].orEmpty() }
-                    .filter { canAutoLink(entry, it, ruleFor(it, rules)) }
-            }
-        val occurrence = candidates.values.flatten().groupingBy { it.id }.eachCount()
-        candidates.forEach { (id, options) ->
-            options.singleOrNull()?.takeIf { occurrence[it.id] == 1 }?.let { assigned[id] = it }
+        val pairs = projected.asSequence().filter { it.id !in assigned }.mapNotNull { entry ->
+            val key = BankLedger.transactionKey(entry) ?: return@mapNotNull null
+            val date = matchDate(entry)
+            val candidates = (-3L..3L).flatMap { shift -> eligible[matchKey(entry, date.plusDays(shift))].orEmpty() }
+                .filter { canLink(entry, it) && DuplicatePair(key, it.id) !in dismissed }
+            if (candidates.isEmpty()) null else Triple(entry, key, candidates)
+        }.toList()
+        val automaticCandidates = pairs.filter { it.second !in overrides }.associate { (entry, _, candidates) ->
+            entry.id to candidates.filter { canAutoLink(entry, it, ruleFor(it, rules)) }
         }
+        val occurrences = automaticCandidates.values.asSequence().flatten().groupingBy { it.id }.eachCount()
+        val automatic = HashSet<String>()
+        automaticCandidates.forEach { (id, options) ->
+            options.singleOrNull()?.takeIf { occurrences[it.id] == 1 }?.let {
+                assigned[id] = it
+                automatic.add(id)
+                used.add(it.id)
+            }
+        }
+        val reviews = pairs.flatMap { (entry, key, candidates) ->
+            if (entry.id in automatic) {
+                val match = assigned.getValue(entry.id)
+                listOf(DuplicateReview(DuplicatePair(key, match.id), entry, match, automatic = true))
+            } else {
+                candidates.filter { it.id !in used }.map {
+                    DuplicateReview(DuplicatePair(key, it.id), entry, it, automatic = false)
+                }
+            }
+        }.sortedWith(compareBy<DuplicateReview> { it.automatic }.thenByDescending { it.bank.date }
+            .thenBy { it.bank.id }.thenBy { it.manual.id })
         val matchedManual = HashMap<String, Entry>()
         val imported = projected.map { entry ->
             val linked = assigned[entry.id] ?: return@map entry
@@ -93,6 +121,7 @@ object BankLedgerIntegration {
             bankBalance = bank.accounts.filter { it.type == "BANK" && it.currency == "BRL" }
                 .takeIf { it.isNotEmpty() }?.sumOf { it.balanceMinor },
             bankSyncedAt = bank.syncedAt,
+            duplicateReviews = reviews,
         )
     }
 

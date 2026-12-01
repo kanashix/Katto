@@ -102,9 +102,8 @@ class MainActivity : ComponentActivity() {
     val bankStore = remember { OpenFinanceStore(context) }
     val bankPlugin = remember { PluggyPlugin(context) }
     val bankRevision by OpenFinanceStore.changes.collectAsState()
-    var bankSnapshot by remember { mutableStateOf(BankSnapshot()) }
-    var bankOverrides by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
-    var bankLinks by remember { mutableStateOf<Map<BankTransactionKey,String>>(emptyMap()) }
+    var bankState by remember { mutableStateOf<OpenFinanceStore.LedgerState?>(null) }
+    var bankReadError by remember { mutableStateOf<String?>(null) }
     var bankPhase by remember { mutableStateOf<BankSyncPhase?>(null) }
     var bankNotice by remember { mutableStateOf<String?>(null) }
     var bankResume by remember { mutableIntStateOf(0) }
@@ -114,20 +113,25 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(bankRevision) {
         try {
             val loaded = withContext(Dispatchers.IO) { bankStore.pruneInvalidLinks(store.read());bankStore.ledgerState() }
-            bankSnapshot=loaded.first;bankOverrides=loaded.second;bankLinks=loaded.third;loadedBankRevision=bankRevision
+            bankState=loaded;loadedBankRevision=bankRevision;bankReadError=null
         } catch(cancelled: CancellationException) { throw cancelled }
-        catch(_: Exception) { bankNotice="Não foi possível abrir o extrato bancário. Tente atualizar novamente." }
+        catch(_: Exception) {
+            bankReadError="Não foi possível abrir o extrato bancário. Tente atualizar novamente."
+            bankNotice=bankReadError
+        }
     }
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<Snapshot?>(null) }
-    LaunchedEffect(snapshot,bankSnapshot,bankOverrides,bankLinks,loadedBankRevision) {
+    LaunchedEffect(snapshot,bankState,loadedBankRevision) {
+        val state=bankState ?: return@LaunchedEffect
         snapshot?.let { manual ->
             val revision=loadedBankRevision
-            ledgerSnapshot=withContext(Dispatchers.IO) { BankLedgerIntegration.combine(manual,bankSnapshot,bankOverrides,bankLinks) }
+            ledgerSnapshot=withContext(Dispatchers.IO) { BankLedgerIntegration.combine(manual,state.bank,state.overrides,state.links,state.dismissed) }
             ledgerRevision=revision
         }
     }
     var page by rememberSaveable { mutableStateOf("Resumo") }
+    var notificationsFrom by rememberSaveable { mutableStateOf("Resumo") }
     var handledFinanceReturn by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(financeReturn) {
         if (financeReturn > 0 && financeReturn != handledFinanceReturn) page = "Open Finance"
@@ -251,10 +255,19 @@ class MainActivity : ComponentActivity() {
         if(allowed) { Reminders.configure(context,true); notificationsEnabled=true; message("Avisos diários ativados.") } else message("Notificações desativadas. Você pode ativá-las nas configurações do Android.")
     }
     val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
-    BackHandler(page !in tabs) { page="Planejar" }
+    fun backFromPage() { page = if (page == "Notificações") notificationsFrom else "Planejar" }
+    val reviewState = ledgerSnapshot?.takeIf { ledgerRevision == bankRevision && bankReadError == null }
+    val pendingDuplicates = reviewState?.duplicateReviews?.count { !it.automatic } ?: 0
+    BackHandler(page !in tabs) { backFromPage() }
     Scaffold(
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={page="Planejar"}) { Icon(kattoIconVector("back"),"Voltar para Planejar") } }, actions={
+        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
             KattoThemeToggle()
+            if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
+                val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
+                BadgedBox(badge={ if (pendingDuplicates > 0) Badge { Text(if (pendingDuplicates > 99) "99+" else pendingDuplicates.toString()) } }) {
+                    Icon(kattoIconVector("bell"),description)
+                }
+            }
             IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
         bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") {page=it} },
@@ -285,6 +298,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
             when(page) {
+                "Notificações" -> DuplicateNotifications(
+                    reviews=reviewState?.duplicateReviews.orEmpty(),
+                    ready=reviewState != null,
+                    error=bankReadError,
+                    busy=busy,
+                ) { pair, duplicate ->
+                    mutate(afterSuccess={message(if(duplicate) "Lançamentos conciliados." else "Os dois lançamentos foram mantidos.")}) {
+                        bankStore.reviewDuplicate(store.read(),pair,duplicate)
+                    }
+                }
                 "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
                 "Extrato" -> Ledger(combined,month,bankPhase,bankNotice,::refreshBanks) { selectedEntry=s.entries.firstOrNull { entry -> entry.id == it.id } ?: it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
@@ -338,13 +361,15 @@ class MainActivity : ComponentActivity() {
             "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> saveForm{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))}}
             "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->saveForm{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))}}
             "bank-detail" -> selectedEntry?.let { entry ->
-                BankEntryDetail(entry,ledgerSnapshot ?: s,s,bankLinks.values.toSet(),{dialog=""}) { category,similar,manualId ->
+                BankEntryDetail(entry,ledgerSnapshot ?: s,s,bankState?.links?.values?.toSet().orEmpty(),{dialog=""}) { category,similar,manualId ->
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) {
                                 val key=BankLedger.transactionKey(entry) ?: error("Movimentação inválida.")
                                 if(manualId!=null) require(store.read().entries.any { it.id==manualId && BankLedgerIntegration.canLink(entry,it) }) { "O registro manual mudou. Abra o movimento novamente." }
-                                bankStore.classify(key,category,similar,manualId)
+                                if (manualId == null && entry.bankManualEntryId.isNotEmpty()) {
+                                    bankStore.reviewDuplicate(store.read(),DuplicatePair(key,entry.bankManualEntryId),duplicate=false)
+                                } else bankStore.classify(key,category,similar,manualId)
                             }
                             dialog="";message("Classificação salva.")
                         } catch(cancelled: CancellationException) { throw cancelled }

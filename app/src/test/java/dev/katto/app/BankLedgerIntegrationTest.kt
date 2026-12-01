@@ -65,6 +65,60 @@ class BankLedgerIntegrationTest {
         assertEquals(0L,Finance.balance(view.entries))
         assertEquals(0L,Finance.projected(view.entries))
     }
+    @Test fun `review keeps both visible until a user confirms the pair`() {
+        val movement = tx(description = "Débito no mercado")
+        val bank = snapshot(movement)
+        val manual = Entry("manual", "Compra da semana", 1000, "expense", "2026-11-20", "food", paid = true)
+        val local = Snapshot(entries = listOf(manual), categories = FinanceStore.defaultCategories())
+        val pair = DuplicatePair(BankTransactionKey(account.id, movement.id), manual.id)
+        store().use { store ->
+            fun view(): Snapshot {
+                val state = store.ledgerState()
+                return BankLedgerIntegration.combine(local, state.bank, state.overrides, state.links, state.dismissed)
+            }
+            store.replace(bank)
+            assertFalse(view().duplicateReviews.single().automatic)
+            assertEquals(pair, view().duplicateReviews.single().pair)
+            assertEquals(2, BankLedgerIntegration.visibleEntries(view().entries).size)
+            store.reviewDuplicate(local, pair, duplicate = true)
+            store.replace(bank)
+            assertTrue(view().duplicateReviews.isEmpty())
+            assertEquals(1, BankLedgerIntegration.visibleEntries(view().entries).size)
+            assertEquals(pair.manualId, store.manualLinks()[pair.bank])
+            assertEquals(2, view().entries.size)
+            store.reviewDuplicate(local, pair, duplicate = false)
+            assertTrue(view().duplicateReviews.isEmpty())
+            assertEquals(2, BankLedgerIntegration.visibleEntries(view().entries).size)
+        }
+    }
+
+    @Test fun `rejecting an automatic match survives sync and leaves other matches reviewable`() {
+        val movement = tx()
+        val localEntry = Entry("manual", "Mercado", 1000, "expense", "2026-11-20", "food", paid = true)
+        val local = Snapshot(entries = listOf(localEntry), categories = FinanceStore.defaultCategories())
+        val pair = DuplicatePair(BankTransactionKey(account.id, movement.id), localEntry.id)
+        store().use { store ->
+            fun view(snapshot: Snapshot): Snapshot {
+                val state = store.ledgerState()
+                return BankLedgerIntegration.combine(snapshot, state.bank, state.overrides, state.links, state.dismissed)
+            }
+            store.replace(snapshot(movement))
+            assertTrue(view(local).duplicateReviews.single().automatic)
+            assertEquals(1, BankLedgerIntegration.visibleEntries(view(local).entries).size)
+            store.reviewDuplicate(local, pair, duplicate = false)
+            store.replace(snapshot(movement))
+            assertTrue(view(local).duplicateReviews.isEmpty())
+            assertEquals(2, BankLedgerIntegration.visibleEntries(view(local).entries).size)
+            val another = localEntry.copy(id = "another", title = "Compras do mês")
+            val pending = view(local.copy(entries = listOf(localEntry, another))).duplicateReviews.single()
+            assertEquals("another", pending.manual.id)
+            assertFalse(pending.automatic)
+            assertThrows(IllegalArgumentException::class.java) {
+                store.reviewDuplicate(local, pair, duplicate = true)
+            }
+        }
+    }
+
     @Test fun `cache version one migrates without deleting bank records`() {
         val context: android.content.Context = RuntimeEnvironment.getApplication()
         context.deleteDatabase("katto-open-finance.db")
@@ -81,7 +135,7 @@ class BankLedgerIntegrationTest {
         }
         OpenFinanceStore(context).use { store ->
             assertEquals(1,store.read().transactions.size)
-            assertEquals(2,store.readableDatabase.version)
+            assertEquals(3,store.readableDatabase.version)
             store.classify(BankTransactionKey(account.id,tx().id),"food")
             assertEquals("food",store.classifications(store.read())[BankTransactionKey(account.id,tx().id)])
         }

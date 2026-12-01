@@ -118,6 +118,7 @@ data class Snapshot(
     val dashboard: DashboardLayout = DashboardLayout(),
     val bankBalance: Long? = null,
     val bankSyncedAt: String? = null,
+    val duplicateReviews: List<DuplicateReview> = emptyList(),
 )
 
 /** Valores em centavos de BRL. Nenhuma função depende de saldo ou cotação remotos. */

@@ -12,7 +12,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /** Separate private bank cache; snapshots are committed only after every page. */
-class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext,"katto-open-finance.db",null,2) {
+class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext,"katto-open-finance.db",null,3) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     companion object {
         private val revisions = MutableStateFlow(0L)
@@ -24,16 +24,21 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
         db.execSQL("CREATE UNIQUE INDEX one_manual_link ON classifications(manual_id) WHERE manual_id IS NOT NULL")
         db.execSQL("CREATE TABLE category_rules (id TEXT PRIMARY KEY NOT NULL, category_id TEXT NOT NULL)")
     }
+    private fun createDuplicateDismissals(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE duplicate_dismissals (account_id TEXT NOT NULL, transaction_id TEXT NOT NULL, manual_id TEXT NOT NULL, PRIMARY KEY(account_id,transaction_id,manual_id))")
+    }
     override fun onCreate(db: SQLiteDatabase) {
         createClassifications(db)
+        createDuplicateDismissals(db)
         db.execSQL("CREATE TABLE connections (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE accounts (id TEXT PRIMARY KEY NOT NULL, connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE transactions (id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, body TEXT NOT NULL, PRIMARY KEY(account_id,id))")
         db.execSQL("CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion == 1 && newVersion == 2)
-        createClassifications(db)
+        require(oldVersion in 1..2 && newVersion == 3)
+        if (oldVersion == 1) createClassifications(db)
+        createDuplicateDismissals(db)
     }
     @Synchronized fun read(): BankSnapshot {
         val db = readableDatabase
@@ -54,6 +59,7 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             snapshot.accounts.forEach { item -> db.insertOrThrow("accounts",null,ContentValues().apply { put("id",item.id);put("connection_id",item.connectionId);put("body",BankJson.accountJson(item).toString()) }) }
             snapshot.transactions.forEach { item -> db.insertOrThrow("transactions",null,ContentValues().apply { put("id",item.id);put("account_id",item.accountId);put("body",BankJson.transactionJson(item).toString()) }) }
             db.execSQL("DELETE FROM classifications WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=classifications.account_id AND t.id=classifications.transaction_id)")
+            db.execSQL("DELETE FROM duplicate_dismissals WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=duplicate_dismissals.account_id AND t.id=duplicate_dismissals.transaction_id)")
             snapshot.syncedAt?.let { value -> db.insertOrThrow("metadata",null,ContentValues().apply { put("id","syncedAt");put("value",value) }) }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -64,6 +70,7 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
         db.beginTransaction()
         try {
             db.execSQL("DELETE FROM classifications WHERE account_id IN (SELECT id FROM accounts WHERE connection_id=?)",arrayOf(id))
+            db.execSQL("DELETE FROM duplicate_dismissals WHERE account_id IN (SELECT id FROM accounts WHERE connection_id=?)",arrayOf(id))
             db.delete("connections","id = ?",arrayOf(id))
             if(db.rawQuery("SELECT 1 FROM accounts LIMIT 1",null).use { !it.moveToFirst() }) db.delete("category_rules",null,null)
             db.setTransactionSuccessful()
@@ -75,6 +82,7 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
         try {
             writableDatabase.delete("classifications",null,null)
             writableDatabase.delete("category_rules",null,null)
+            writableDatabase.delete("duplicate_dismissals",null,null)
             replace(BankSnapshot())
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
@@ -95,14 +103,51 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
         return result
     }
     @Synchronized fun manualLinks(): Map<BankTransactionKey,String> = readableDatabase.rawQuery("SELECT account_id,transaction_id,manual_id FROM classifications WHERE manual_id IS NOT NULL",null).use { c -> buildMap { while(c.moveToNext())put(BankTransactionKey(c.getString(0),c.getString(1)),c.getString(2)) } }
-    @Synchronized fun ledgerState(): Triple<BankSnapshot,Map<BankTransactionKey,String>,Map<BankTransactionKey,String>> {
+    data class LedgerState(
+        val bank: BankSnapshot,
+        val overrides: Map<BankTransactionKey, String>,
+        val links: Map<BankTransactionKey, String>,
+        val dismissed: Set<DuplicatePair>,
+    )
+
+    private fun dismissedDuplicates(): Set<DuplicatePair> =
+        readableDatabase.rawQuery("SELECT account_id,transaction_id,manual_id FROM duplicate_dismissals", null).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) add(DuplicatePair(BankTransactionKey(cursor.getString(0),cursor.getString(1)),cursor.getString(2)))
+            }
+        }
+
+    @Synchronized fun ledgerState(): LedgerState {
         val db=readableDatabase
         db.beginTransaction()
         try {
             val snapshot=read()
-            return Triple(snapshot,classifications(snapshot),manualLinks()).also { db.setTransactionSuccessful() }
+            return LedgerState(snapshot,classifications(snapshot),manualLinks(),dismissedDuplicates()).also { db.setTransactionSuccessful() }
         } finally { db.endTransaction() }
     }
+    @Synchronized fun reviewDuplicate(manual: Snapshot, pair: DuplicatePair, duplicate: Boolean) {
+        val state = ledgerState()
+        val review = BankLedgerIntegration.combine(manual, state.bank, state.overrides, state.links, state.dismissed)
+            .duplicateReviews.firstOrNull { it.pair == pair }
+        require(review != null || !duplicate && state.links[pair.bank] == pair.manualId) {
+            "Os lançamentos mudaram. Confira as notificações novamente."
+        }
+        if (duplicate) {
+            classify(pair.bank, requireNotNull(review).manual.category, manualId = pair.manualId)
+            return
+        }
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val args = arrayOf(pair.bank.accountId, pair.bank.transactionId, pair.manualId)
+            db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=? AND manual_id=?", args)
+            db.execSQL("INSERT OR IGNORE INTO duplicate_dismissals(account_id,transaction_id,manual_id) VALUES(?,?,?)", args)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+    }
+
     @Synchronized fun pruneInvalidLinks(manual: Snapshot) {
         val db=writableDatabase
         var altered=false
