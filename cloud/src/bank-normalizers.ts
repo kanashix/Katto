@@ -26,6 +26,12 @@ export interface BankTransaction {
   category?: string;
   /** Institution operation code. A payment rail alone does not imply ownership. */
   operationType?: string;
+  installments?: {
+    number?: number;
+    total?: number;
+    purchaseDate?: string;
+    billMonth?: string;
+  };
 }
 
 export interface TransactionsPage { results: BankTransaction[]; nextAfter: string | null }
@@ -145,6 +151,36 @@ export function normalizeAccounts(value: unknown, itemId: string): BankAccount[]
   return accounts;
 }
 
+function installmentDetails(value: unknown): BankTransaction['installments'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const metadata = value as Record<string, unknown>;
+  const paymentType = metadata.paymentType;
+  if (paymentType === 'SINGLE' || paymentType === 'A_VISTA' || metadata.otherCreditsType || metadata.feeType) return undefined;
+  const total = metadata.totalInstallments;
+  const number = metadata.installmentNumber;
+  const validTotal = typeof total === 'number' && Number.isInteger(total) && total >= 2 && total <= 360;
+  if (!validTotal && paymentType !== 'INSTALLMENT' && paymentType !== 'A_PRAZO') return undefined;
+  const validNumber = validTotal && typeof number === 'number' && Number.isInteger(number) && number >= 1 && number <= total;
+  let purchaseDate: string | undefined;
+  try {
+    if (typeof metadata.purchaseDate === 'string') {
+      const date = metadata.purchaseDate;
+      if (date.length !== 10) timestamp(date);
+      purchaseDate = civilDate(date.slice(0, 10));
+    }
+  } catch {
+    // An invalid optional date must not discard a valid bank movement.
+  }
+  const forecast = metadata.billForecastDate;
+  const billMonth = typeof forecast === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(forecast) ? forecast : undefined;
+  return {
+    ...(validNumber ? { number } : {}),
+    ...(validTotal ? { total } : {}),
+    ...(purchaseDate ? { purchaseDate } : {}),
+    ...(billMonth ? { billMonth } : {}),
+  };
+}
+
 export function normalizeTransactionsPage(value: unknown, accountId: string, fallbackCurrency?: string): TransactionsPage {
   if (fallbackCurrency !== undefined) currency(fallbackCurrency);
   const page = record(value);
@@ -161,6 +197,7 @@ export function normalizeTransactionsPage(value: unknown, accountId: string, fal
     const category = /^\p{L}[\p{L}\p{M}0-9 &'’.,/()–-]*$/u.test(label) ? label : undefined;
     const operationType = typeof transaction.operationType === 'string' && OPERATION_TYPES.has(transaction.operationType)
       ? transaction.operationType : undefined;
+    const installments = transaction.type === 'DEBIT' ? installmentDetails(transaction.creditCardMetadata) : undefined;
     return {
       id: id(transaction.id), accountId, description: text(transaction.description, 1_024),
       amountMinor: Math.abs(amountMinor(transaction.amount)),
@@ -172,6 +209,7 @@ export function normalizeTransactionsPage(value: unknown, accountId: string, fal
       ...(categoryId ? { categoryId } : {}),
       ...(category ? { category } : {}),
       ...(operationType ? { operationType } : {}),
+      ...(installments ? { installments } : {}),
     };
   });
   if (new Set(results.map(transaction => transaction.id)).size !== results.length) return invalid();

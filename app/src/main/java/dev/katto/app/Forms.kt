@@ -207,13 +207,27 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
     }
 }
 
-@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int)->Unit) {
+@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int,RecurringTag?)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
-    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { readMoneyInput(amount) }, kind, category, atField("Dia do mês") { validDay(day) })}) {
-        if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it})
+    var tag by remember { mutableStateOf<RecurringTag?>(null) }
+    var selectingTag by remember { mutableStateOf(false) }
+    val suggestedTag = RecurringTag.detect(kind,title)
+    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { readMoneyInput(amount) }, kind, category, atField("Dia do mês") { validDay(day) }, tag ?: suggestedTag)}) {
+        if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it;tag=null})
         if(subscription)SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
         Field("Descrição",title,{title=it});MoneyField("Valor mensal em reais",amount) { amount=it };Field("Dia do mês",day,{day=it},true)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
+        Box {
+            OutlinedButton(onClick={selectingTag=true}) {
+                Text((tag ?: suggestedTag)?.label?.let { "Etiqueta · $it" } ?: "Escolher etiqueta")
+            }
+            DropdownMenu(expanded=selectingTag,onDismissRequest={selectingTag=false}) {
+                DropdownMenuItem(text={Text("Identificar pelo nome")},onClick={tag=null;selectingTag=false})
+                RecurringTag.entries.filter { it.accepts(kind) }.forEach { option ->
+                    DropdownMenuItem(text={Text(option.label)},onClick={tag=option;selectingTag=false})
+                }
+            }
+        }
         Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
     }
 }

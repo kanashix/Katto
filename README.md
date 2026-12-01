@@ -2,11 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.25.0
+## APK Android atual — 0.26.0
 
-[Baixar APK](downloads/Katto-0.25.0.apk) · [Google Drive](https://drive.google.com/file/d/1zhrVkjk4ky06l8x_YKkwcahti0LWUum1/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.26.0.apk) · [Google Drive](https://drive.google.com/file/d/11eADHPoUcQjCOvjR-Ek_iq4CGC9e07Cr/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
-Digite apenas números nos valores. Por exemplo, 1234 aparece como 12,34. O Android usa [Figtree](DESIGN.md#typography) com dígitos tabulares no Extrato.
+O Open Finance identifica parcelas de cartão e recebimentos de salário quando há dados disponíveis. O Extrato concilia lançamentos manuais quando encontra uma correspondência única. Etiquetas de recorrência ajudam a identificar contas de aluguel, internet e celular.
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 

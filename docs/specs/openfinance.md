@@ -71,3 +71,12 @@ Fontes: [Pluggy Connect](https://docs.pluggy.ai/docs/pluggy-connect), [webhooks]
 ## Atualização do extrato no Android
 
 Leitura ao retomar o app com intervalo mínimo de cinco minutos, botão Atualizar bancos e WorkManager horário sob rede/bateria. O usuário pode desligar a atualização automática. Um mutex serializa sync/desconexão; geração de identidade impede retorno antigo de repor cache removido ou de outro usuário. Views observam revisões do cache e projetam fora da UI thread. Saldo bancário reportado é exibido separado do caixa manual; transações bancárias não são somadas novamente a esse saldo. Despesas confirmadas BRL entram nos gráficos, exceto cópias reconciliadas; pendentes e outras moedas permanecem visíveis no extrato.
+
+
+## Parcelas e conciliação
+
+O Worker repassa número, total, data da compra e mês previsto da fatura quando enviados pela Pluggy. O cache local aceita snapshots antigos sem esses campos. O mês da última parcela é estimado somando as parcelas restantes ao mês de cobrança conhecido. Nenhuma parcela futura é criada pelo Katto a partir desses dados.
+
+O app classifica salários quando há categoria específica, código de folha ou descrição explícita em uma entrada compatível. Recebimentos confirmados do mês aparecem em Recorrências, sem gerar uma previsão mensal. Etiquetas de serviços e moradia podem ser cadastradas numa recorrência ou inferidas pelo nome.
+
+O cruzamento exige mesmo tipo e valor em reais, janela de até três dias e descrição compatível ou etiqueta de uma recorrência. Parcelas manuais exigem data original, número e total coincidentes. Uma correspondência ambígua permanece para revisão. O Extrato geral mostra uma linha por par conciliado, com os registros manuais ainda acessíveis pelo filtro Manuais. A opção Manter separados grava a decisão no cache local de classificações.

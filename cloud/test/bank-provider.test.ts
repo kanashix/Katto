@@ -226,3 +226,21 @@ test('DELETE handles empty 200 and 204 results without decoding or leaking the b
     assert.deepEqual(calls[1], { url: `https://api.pluggy.ai/items/${ITEM}`, method: 'DELETE' });
   }
 });
+
+test('card installments expose only valid dates and counts, never card or financing details', async () => {
+  const read = async (metadata: object) => {
+    const { reader } = fakeProvider({ next: null, results: [transaction({ creditCardMetadata: metadata })] });
+    return (await reader.fetchTransactionsPage(ACCOUNT)).results[0].installments;
+  };
+  assert.deepEqual(await read({
+    installmentNumber: 2, totalInstallments: 6, purchaseDate: '2026-10-20T00:00:00.000Z',
+    billForecastDate: '2026-11', cardNumber: 'not-returned', totalAmount: 500.00, billId: ITEM,
+  }), { number: 2, total: 6, purchaseDate: '2026-10-20', billMonth: '2026-11' });
+  assert.deepEqual(await read({
+    paymentType: 'INSTALLMENT', installmentNumber: 9, totalInstallments: 3,
+    billForecastDate: '2026-99', purchaseDate: '2026-02-31',
+  }), { total: 3 });
+  assert.deepEqual(await read({ paymentType: 'A_PRAZO' }), {});
+  assert.equal(await read({ paymentType: 'SINGLE', totalInstallments: 4 }), undefined);
+  assert.equal(await read({ otherCreditsType: 'BILL_INSTALLMENT', installmentNumber: 2, totalInstallments: 6 }), undefined);
+});

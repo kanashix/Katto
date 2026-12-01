@@ -90,26 +90,42 @@ object BankLedger {
             }
             val providerCategory = providerCategory(transaction)
             val creditOnCard = incoming && account.type == "CREDIT"
+            val installment = transaction.installments.takeIf {
+                !incoming && account.type == "CREDIT" && operation !in setOf("OPERACOES_CREDITO_CONTRATADAS_CARTAO", "TARIFA")
+            }
             val categoryDirection = when {
                 fixedMovement == CARD_PAYMENT || creditOnCard && providerCategory == CARD_PAYMENT -> BankCategoryDirection.PAYMENT
                 fixedMovement == REFUND || creditOnCard -> BankCategoryDirection.ADJUSTMENT
                 incoming -> BankCategoryDirection.CREDIT
                 else -> BankCategoryDirection.DEBIT
             }
+            val kindForTags = if (incoming) "income" else "expense"
+            val tag = when {
+                fixedMovement != null || creditOnCard -> null
+                incoming && (operation in salaryOperations || providerCategory == "bank-salary") -> RecurringTag.SALARY
+                providerCategory in movementCategories -> null
+                incoming && providerCategory != null && providerCategory != "income" -> null
+                incoming && operation == "RENDIMENTO_APLIC_FINANCEIRA" -> null
+                else -> RecurringTag.detect(kindForTags, transaction.category.orEmpty(), transaction.description)
+            }
             val suggested = when {
                 fixedMovement != null -> fixedMovement
                 creditOnCard -> providerCategory?.takeIf { it in movementCategories } ?: CARD_CREDIT
                 incoming && operation == "RENDIMENTO_APLIC_FINANCEIRA" -> "bank-yield"
-                incoming && operation in salaryOperations -> "bank-salary"
+                tag == RecurringTag.SALARY -> tag.category
                 !incoming && (operation in feeOperations || providerCategory == "bank-fees") -> "bank-fees"
                 operation == "RESGATE_APLIC_FINANCEIRA" -> INVESTMENTS
                 operation == "OPERACAO_CREDITO" -> LOANS
                 providerCategory in movementCategories -> providerCategory
                 incoming -> providerCategory?.takeIf { available[it]?.group == "income" }
-                else -> providerCategory?.takeIf { available[it]?.group != "income" }
+                else -> providerCategory?.takeIf { available[it]?.group != "income" } ?: tag?.category
             }?.takeIf { it in available }
             val override = overrides[key]?.takeIf { id -> available[id]?.let { isAllowed(it, categoryDirection) } == true }
-            val category = override ?: suggested ?: if (incoming) REVIEW_INCOME else REVIEW_EXPENSE
+            val category = override ?: suggested ?: when {
+                installment != null && fixedMovement == null -> "bank-shopping"
+                incoming -> REVIEW_INCOME
+                else -> REVIEW_EXPENSE
+            }
             val transfer = fixedMovement != null || creditOnCard || category in movementCategories
             Entry(
                 id = entryId(key),
@@ -125,10 +141,19 @@ object BankLedger {
                 paid = transaction.status == "POSTED",
                 transferIn = transfer && incoming,
                 bankAccountId = account.id,
+                bankIsCard = account.type == "CREDIT",
+                bankInstallment = installment.takeIf { !transfer },
+                recurringTag = when {
+                    transfer -> null
+                    incoming && category == "bank-salary" -> RecurringTag.SALARY
+                    tag == RecurringTag.SALARY -> null
+                    else -> tag
+                },
                 bankCurrency = transaction.currency,
                 bankStatus = transaction.status,
                 bankCategoryDirection = categoryDirection,
-                bankNeedsReview = category in reviewCategories || (override == null && category in setOf(REFUND, CARD_CREDIT)),
+                bankNeedsReview = category in reviewCategories ||
+                    override == null && (category in setOf(REFUND, CARD_CREDIT) || installment != null && suggested == null),
             )
         }
     }

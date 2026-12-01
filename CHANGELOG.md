@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0 — parcelas e conciliação no Open Finance
+
+- Cartões e Extrato mostram a parcela atual, as restantes e o mês estimado da última cobrança quando o banco fornece os dados.
+- Recebimentos identificados como salário aparecem no Extrato e em Recorrências. O app só mostra pagamentos confirmados nessa seção.
+- A conciliação automática reúne movimentos do banco e registros manuais com uma correspondência única. Etiquetas como aluguel, internet e plano de celular ajudam a reconhecer recorrências. Possíveis duplicatas sem identificação segura continuam disponíveis para revisão.
+
 ## 0.25.0 — centavos na digitação
 
 - Os campos monetários do Android colocam a vírgula automaticamente. Digitar 1234 preenche 12,34. Valores existentes abrem com os centavos já preenchidos.

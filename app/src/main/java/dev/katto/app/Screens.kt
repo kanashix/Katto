@@ -213,7 +213,8 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
         val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
         val style = LocalTextStyle.current
-        Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Vinculado ao manual" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}", style = if (tabularDigits) style.withTabularDigits() else style)
+        val label = listOfNotNull(e.recurringTag?.label, e.bankInstallment?.summary(e.date)).joinToString(" · ")
+        Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Conciliado" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}${if(label.isNotEmpty()) "\n$label" else ""}", style = if (tabularDigits) style.withTabularDigits() else style)
     },leadingContent={
         Box(if (showDate) Modifier else Modifier.width(Space.xxl), contentAlignment = Alignment.Center) {
             if(service!=null) SubscriptionBadge(service)
@@ -229,7 +230,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     })
 }
 private val ledgerDirections = listOf("Todos", "Receitas", "Despesas")
-private val ledgerFilters = listOf("Pendentes", "Revisar categoria", "Bancários", "Manuais")
+private val ledgerFilters = listOf("Pendentes", "Parceladas", "Revisar categoria", "Bancários", "Manuais")
 
 internal fun ledgerDayGroups(entries: List<Entry>): Map<String, List<Entry>> =
     entries.sortedByDescending { it.date }.groupBy { it.date }
@@ -285,11 +286,13 @@ fun Ledger(s: Snapshot, m: YearMonth, bankPhase: BankSyncPhase? = null, bankNoti
     var filtersOpen by remember { mutableStateOf(false) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val groups = remember(s.entries, m, search, direction, filter, bills) {
-        ledgerDayGroups(s.entries.filter { entry ->
+        val visible = if (filter == "Manuais") s.entries else BankLedgerIntegration.visibleEntries(s.entries)
+        ledgerDayGroups(visible.filter { entry ->
             inMonth(entry, m) && entry.title.contains(search, true) &&
                 (direction == 0 || entry.kind == if (direction == 1) "income" else "expense") &&
                 when (filter) {
                     "Pendentes" -> pending(entry, bills)
+                    "Parceladas" -> entry.installmentCount > 1 || entry.bankInstallment != null
                     "Revisar categoria" -> entry.bankNeedsReview
                     "Bancários" -> entry.bankAccountId.isNotEmpty()
                     "Manuais" -> entry.bankAccountId.isEmpty()
@@ -471,12 +474,19 @@ fun CardsScreen(
     onCustomize: (Card) -> Unit,
     onPurchase: (Card) -> Unit,
     onPay: (Card) -> Unit,
+    onBankEntry: (Entry) -> Unit,
 ) {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var pay by remember { mutableStateOf<Card?>(null) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val invoices = remember(s.entries, m, bills) { Finance.cardInvoices(s.entries, m, bills) }
     val dueFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
+    val bankInstallments = remember(s.entries, m) {
+        s.entries.filter { entry ->
+            val plan = entry.bankInstallment ?: return@filter false
+            (plan.billMonth ?: entry.date.take(7)) == m.toString()
+        }
+    }
 
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item {
@@ -488,7 +498,7 @@ fun CardsScreen(
                 }
             }
         }
-        if (s.cards.isEmpty()) {
+        if (s.cards.isEmpty() && bankInstallments.isEmpty()) {
             item { EmptyState("Seus cartões", "Cadastre um cartão para acompanhar faturas e parcelas.") }
         }
         items(s.cards, key = { it.id }) { card ->
@@ -501,6 +511,12 @@ fun CardsScreen(
                     detailId = card.id
                 },
             )
+        }
+        if (bankInstallments.isNotEmpty()) {
+            item { Heading("Parcelas do Open Finance") }
+            items(bankInstallments, key = { it.id }) { entry ->
+                EntryRow(entry, s, tabularDigits = true) { onBankEntry(entry) }
+            }
         }
     }
 
@@ -597,8 +613,18 @@ fun CardsScreen(
 }
 
 
-@Composable fun RecurringScreen(s:Snapshot,subscriptions:Boolean,onAdd:()->Unit,onDelete:(Recurring)->Unit) {
+@Composable fun RecurringScreen(
+    s: Snapshot,
+    subscriptions: Boolean,
+    month: YearMonth,
+    onBankEntry: (Entry) -> Unit,
+    onAdd: () -> Unit,
+    onDelete: (Recurring) -> Unit,
+) {
     val rules=s.recurring.filter{it.subscription==subscriptions}
+    val salaries = remember(s.entries, month, subscriptions) {
+        if (subscriptions) emptyList() else BankLedgerIntegration.detectedSalaries(s.entries, month)
+    }
     var remove by remember{mutableStateOf<Recurring?>(null)}
     var catalogSearch by remember { mutableStateOf("") }
     var catalogExpanded by remember { mutableStateOf(false) }
@@ -606,8 +632,15 @@ fun CardsScreen(
         item{FilledTonalButton(onClick=onAdd){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
         if(subscriptions)item{Stat("Custo mensal cadastrado",rules.sumOf{it.amount})}
         item{Text("As ocorrências são geradas ao abrir o mês. Novos registros começam neste mês e permanecem pendentes até você confirmar.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-        if(rules.isEmpty())item{EmptyState("Nenhuma ${if(subscriptions)"assinatura" else "recorrência"} cadastrada","Registre o valor e o dia do mês. Dias 29, 30 e 31 se ajustam ao último dia em meses curtos.")}
-        items(rules,key={it.id}){r->ListItem(leadingContent={if(subscriptions) SubscriptionBadge(subscriptionFor(r.title,r.category,r.kind,true)) else KattoIcon("repeat")},headlineContent={Text(r.title)},supportingContent={Text("Dia ${r.day} · ${categoryName(s,r.category)}\n${if(r.kind=="income")"Receita" else "Despesa"} · ${money(r.amount)} por mês")},trailingContent={IconButton(onClick={remove=r}){Icon(kattoIconVector("delete"),"Encerrar ${r.title}")}})}
+        if(rules.isEmpty() && salaries.isEmpty())item{EmptyState("Nenhuma ${if(subscriptions)"assinatura" else "recorrência"} cadastrada","Registre o valor e o dia do mês. Dias 29, 30 e 31 se ajustam ao último dia em meses curtos.")}
+        items(rules,key={it.id}){r->ListItem(leadingContent={if(subscriptions) SubscriptionBadge(subscriptionFor(r.title,r.category,r.kind,true)) else KattoIcon("repeat")},headlineContent={Text(r.title)},supportingContent={Text("Dia ${r.day} · ${categoryName(s,r.category)}${(r.tag ?: RecurringTag.detect(r.kind,r.title))?.label?.let { " · $it" }.orEmpty()}\n${if(r.kind=="income")"Receita" else "Despesa"} · ${money(r.amount)} por mês")},trailingContent={IconButton(onClick={remove=r}){Icon(kattoIconVector("delete"),"Encerrar ${r.title}")}})}
+        if (salaries.isNotEmpty()) {
+            item {
+                Heading("Salários detectados")
+                Text("Recebimentos confirmados no mês atual. Para planejar próximos meses, adicione uma recorrência.", style=MaterialTheme.typography.bodySmall)
+            }
+            items(salaries,key={it.id}) { entry -> EntryRow(entry,s) { onBankEntry(entry) } }
+        }
         if(subscriptions) {
             item { HorizontalDivider() }
             item { Text("Catálogo de assinaturas",style=MaterialTheme.typography.titleLarge) }

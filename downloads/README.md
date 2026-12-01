@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.25.0
+# APK Android — versão atual 0.26.0
+
+[Baixar APK](Katto-0.26.0.apk) · [Google Drive](https://drive.google.com/file/d/11eADHPoUcQjCOvjR-Ek_iq4CGC9e07Cr/view?usp=drivesdk).
+
+- `dev.katto.app`, código 27, minSdk 26 e targetSdk 35.
+- 7.672.754 bytes. SHA-256 `91acf7d8068962511b9e6ce5d6843d0dd3fd58021cacb67a6528b66633c31cf4`.
+- Passaram 145 testes do Android, 139 testes do Worker e os testes de runtime. O lint do Android apontou zero erros e três avisos preexistentes. O APK está alinhado e mantém o certificado da versão 0.25.0.
+- O APK abriu no emulador Android 15. A importação de parcelas, salários e a conciliação foram verificadas com dados bancários simulados.
+
+## 0.25.0
 
 [Baixar APK](Katto-0.25.0.apk) · [Google Drive](https://drive.google.com/file/d/1zhrVkjk4ky06l8x_YKkwcahti0LWUum1/view?usp=drivesdk).
 

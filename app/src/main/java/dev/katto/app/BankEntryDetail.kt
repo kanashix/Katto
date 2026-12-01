@@ -20,11 +20,16 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
         Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
             Text("${entry.title}\n${bankMoney(entry.amount,entry.bankCurrency)} · ${entry.date}")
             Text("Open Finance · ${if(entry.paid) "Confirmado pelo banco" else "Pendente no banco"}",style=MaterialTheme.typography.bodySmall)
+            entry.recurringTag?.let { Text(it.label,style=MaterialTheme.typography.labelLarge) }
+            entry.bankInstallment?.let { installment ->
+                Text(installment.summary(entry.date),style=MaterialTheme.typography.bodyMedium.withTabularDigits())
+                installment.purchaseDate?.let { Text("Compra em ${java.time.LocalDate.parse(it).displayDate()}") }
+            }
             if(entry.bankManualEntryId.isNotEmpty()) {
-                Text("Vinculado ao registro manual. Este movimento não é somado novamente nos gráficos; a categoria segue o registro manual.")
-                TextButton(onClick={onSave(entry.category,false,null)}) { Text("Desvincular registro manual") }
+                Text("O Extrato exibe uma única linha para este movimento. O registro manual e a categoria continuam no histórico.")
+                TextButton(onClick={onSave(entry.category,false,null)}) { Text("Manter separados") }
             } else if(linking) {
-                Text("Escolha o registro que já representa esta movimentação. Ele será mantido e a cópia bancária não será somada novamente nos gráficos.")
+                Text("Escolha o registro que já representa esta movimentação. O Extrato passa a mostrar uma única linha.")
                 LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
                     items(candidates,key={it.id}) { candidate -> TextButton(onClick={onSave(candidate.category,false,candidate.id)}) { Text("${candidate.title} · ${candidate.date} · ${money(candidate.amount)}") } }
                 }

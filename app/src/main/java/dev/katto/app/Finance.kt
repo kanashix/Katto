@@ -29,6 +29,9 @@ data class Entry(
     val bankManualEntryId: String = "",
     val bankCategoryDirection: BankCategoryDirection? = null,
     val purchaseDate: String = "",
+    val bankIsCard: Boolean = false,
+    val bankInstallment: BankInstallment? = null,
+    val recurringTag: RecurringTag? = null,
 )
 
 data class Category(
@@ -97,6 +100,7 @@ data class Recurring(
     val id: String = identifier(), val title: String, val amount: Long, val kind: String,
     val category: String, val day: Int, val subscription: Boolean = false,
     val startMonth: String = YearMonth.now().toString(),
+    val tag: RecurringTag? = null,
 )
 data class Goal(
     val id: String = identifier(),
@@ -160,6 +164,7 @@ object Finance {
         require(r.amount in 1..MAX_AMOUNT && r.day in 1..31) { "Valor ou dia inválido." }
         require(r.kind in setOf("income", "expense")) { "Tipo de recorrência inválido." }
         require(!r.subscription || r.kind == "expense") { "Assinatura deve ser uma despesa." }
+        require(r.tag == null || r.tag.accepts(r.kind)) { "Etiqueta incompatível com o tipo de recorrência." }
         YearMonth.parse(r.startMonth)
     }
     fun validate(g: Goal) {

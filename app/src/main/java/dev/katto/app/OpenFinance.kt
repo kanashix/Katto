@@ -24,7 +24,7 @@ import java.time.LocalDate
 /** Bank records have their own cache; they never become manual Entries implicitly. */
 data class BankConnection(val id: String, val institutionName: String, val status: String, val executionStatus: String?, val errorCode: String?, val lastUpdatedAt: String?)
 data class BankAccount(val id: String, val connectionId: String, val name: String, val type: String, val subtype: String?, val currency: String, val balanceMinor: Long)
-data class BankTransaction(val id: String, val accountId: String, val description: String, val amountMinor: Long, val direction: String, val status: String, val currency: String, val occurredOn: String, val updatedAt: String, val categoryId: String? = null, val category: String? = null, val operationType: String? = null)
+data class BankTransaction(val id: String, val accountId: String, val description: String, val amountMinor: Long, val direction: String, val status: String, val currency: String, val occurredOn: String, val updatedAt: String, val categoryId: String? = null, val category: String? = null, val operationType: String? = null, val installments: BankInstallment? = null)
 data class BankSnapshot(val connections: List<BankConnection> = emptyList(), val accounts: List<BankAccount> = emptyList(), val transactions: List<BankTransaction> = emptyList(), val syncedAt: String? = null)
 data class DeviceSession(val accessToken: String, val deviceId: String, val expiresAt: String) {
     override fun toString() = "DeviceSession(deviceId=$deviceId, expiresAt=$expiresAt)"
@@ -209,11 +209,21 @@ object BankJson {
     }
     fun connection(o: JSONObject) = BankConnection(id(text(o,"id")),text(o,"institutionName",160),text(o,"status",80),optional(o,"executionStatus",80),optional(o,"errorCode",100),optional(o,"lastUpdatedAt",80)?.let(::timestamp))
     fun account(o: JSONObject) = BankAccount(id(text(o,"id")),id(text(o,"connectionId")),label(o,"name",240),text(o,"type",20).also { require(it in setOf("BANK","CREDIT")) },optional(o,"subtype",80),currency(text(o,"currency",3)),minor(o,"balanceMinor"))
-    fun transaction(o: JSONObject) = BankTransaction(id(text(o,"id")),id(text(o,"accountId")),label(o,"description",1024),minor(o,"amountMinor",true),text(o,"direction",10).also { require(it in setOf("DEBIT","CREDIT")) },text(o,"status",10).also { require(it in setOf("PENDING","POSTED")) },currency(text(o,"currency",3)),date(text(o,"occurredOn",10)),timestamp(text(o,"updatedAt",80)),optional(o,"categoryId",9)?.takeIf { it.matches(Regex("[0-9]{8,9}")) },optional(o,"category",120),optional(o,"operationType",80))
+    fun transaction(o: JSONObject) = BankTransaction(id(text(o,"id")),id(text(o,"accountId")),label(o,"description",1024),minor(o,"amountMinor",true),text(o,"direction",10).also { require(it in setOf("DEBIT","CREDIT")) },text(o,"status",10).also { require(it in setOf("PENDING","POSTED")) },currency(text(o,"currency",3)),date(text(o,"occurredOn",10)),timestamp(text(o,"updatedAt",80)),optional(o,"categoryId",9)?.takeIf { it.matches(Regex("[0-9]{8,9}")) },optional(o,"category",120),optional(o,"operationType",80),o.optJSONObject("installments")?.let(::installments))
+    private fun installments(o: JSONObject): BankInstallment {
+        val total = (o.opt("total") as? Int)?.takeIf { it in 2..360 }
+        val number = (o.opt("number") as? Int)?.takeIf { total != null && it in 1..total }
+        val purchase = (o.opt("purchaseDate") as? String)?.let { runCatching { date(it) }.getOrNull() }
+        val month = (o.opt("billMonth") as? String)?.takeIf { it.matches(Regex("[0-9]{4}-(0[1-9]|1[0-2])")) }
+        return BankInstallment(number, total, purchase, month)
+    }
     fun session(o: JSONObject) = DeviceSession(text(o,"accessToken",512).also { require(it.matches(Regex("[A-Za-z0-9_-]{32,512}"))) },id(text(o,"deviceId")),timestamp(text(o,"expiresAt",80)))
     fun connectionJson(v: BankConnection) = JSONObject().put("id",v.id).put("institutionName",v.institutionName).put("status",v.status).put("executionStatus",v.executionStatus ?: JSONObject.NULL).put("errorCode",v.errorCode ?: JSONObject.NULL).put("lastUpdatedAt",v.lastUpdatedAt ?: JSONObject.NULL)
     fun accountJson(v: BankAccount) = JSONObject().put("id",v.id).put("connectionId",v.connectionId).put("name",v.name).put("type",v.type).put("subtype",v.subtype ?: JSONObject.NULL).put("currency",v.currency).put("balanceMinor",v.balanceMinor)
     fun transactionJson(v: BankTransaction) = JSONObject().put("id",v.id).put("accountId",v.accountId).put("description",v.description).put("amountMinor",v.amountMinor).put("direction",v.direction).put("status",v.status).put("currency",v.currency).put("occurredOn",v.occurredOn).put("updatedAt",v.updatedAt).put("categoryId",v.categoryId ?: JSONObject.NULL).put("category",v.category ?: JSONObject.NULL).put("operationType",v.operationType ?: JSONObject.NULL)
+        .put("installments",v.installments?.let {
+            JSONObject().put("number",it.number).put("total",it.total).put("purchaseDate",it.purchaseDate).put("billMonth",it.billMonth)
+        })
     fun validate(snapshot: BankSnapshot) {
         require(snapshot.connections.size <= MAX_CONNECTIONS && snapshot.accounts.size <= 100 && snapshot.transactions.size <= 50_000)
         require(snapshot.connections.distinctBy { it.id }.size == snapshot.connections.size)

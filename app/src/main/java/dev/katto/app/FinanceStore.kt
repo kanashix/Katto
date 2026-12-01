@@ -400,8 +400,8 @@ private object Json {
         require(value is String) { "Campo $key deve ser texto." }
         return value
     }
-    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth)
-    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"))
+    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth).put("tag", r.tag?.name)
+    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"), RecurringTag.fromKey(j.optString("tag")))
     fun goal(g: Goal) = JSONObject()
         .put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
         .put("targetDate", g.targetDate).put("archived", g.archived)
