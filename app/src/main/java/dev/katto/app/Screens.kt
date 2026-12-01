@@ -476,18 +476,30 @@ private fun MenuRow(title: String, icon: ImageVector, detail: String? = null, on
     )
 }
 
-@Composable fun Planner(navigate: (String) -> Unit) {
-    LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
-        item{Text("Dê um destino ao seu dinheiro.",style=MaterialTheme.typography.headlineSmall)}
-        item{MenuRow("Cartões",kattoIconVector("card")){navigate("Cartões")}}
-        item{MenuRow("Recorrências",kattoIconVector("repeat")){navigate("Recorrências")}}
-        item{MenuRow("Assinaturas",kattoIconVector("repeat")){navigate("Assinaturas")}}
-        item{HorizontalDivider()}
-        item{MenuRow("Cofrinhos",kattoIconVector("pig")){navigate("Cofrinhos")}}
-        item{MenuRow("Investimentos",kattoIconVector("trend")){navigate("Investimentos")}}
-        item{HorizontalDivider()}
-        item{MenuRow("Categorias",kattoIconVector("grid")){navigate("Categorias")}}
-        item{MenuRow("Dados e privacidade",kattoIconVector("shield")){navigate("Dados e privacidade")}}
+@Composable
+fun Planner(navigate: (String) -> Unit) {
+    val rowSpacing = Arrangement.spacedBy(Space.md)
+    LazyColumn(contentPadding = contentPadding, verticalArrangement = rowSpacing) {
+        item { Text("Dê um destino ao seu dinheiro.", style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Column(verticalArrangement = rowSpacing) {
+                    MenuRow("Cartões", kattoIconVector("card")) { navigate("Cartões") }
+                    MenuRow("Recorrências", kattoIconVector("repeat")) { navigate("Recorrências") }
+                    MenuRow("Assinaturas", kattoIconVector("repeat")) { navigate("Assinaturas") }
+                }
+                HorizontalDivider()
+                Column(verticalArrangement = rowSpacing) {
+                    MenuRow("Cofrinhos", kattoIconVector("pig")) { navigate("Cofrinhos") }
+                    MenuRow("Investimentos", kattoIconVector("trend")) { navigate("Investimentos") }
+                }
+                HorizontalDivider()
+                Column(verticalArrangement = rowSpacing) {
+                    MenuRow("Categorias", kattoIconVector("grid")) { navigate("Categorias") }
+                    MenuRow("Dados e privacidade", kattoIconVector("shield")) { navigate("Dados e privacidade") }
+                }
+            }
+        }
     }
 }
 

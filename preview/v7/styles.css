@@ -376,6 +376,7 @@ body[data-theme="dark"] .surface-action{border-color:var(--olive)}
 .surface-action:hover{background:var(--bg)}
 .account-row{min-height:72px;padding:var(--space-3);gap:var(--space-3)}
 .account-row-compact{min-height:calc(var(--space-6) + var(--space-2));padding-block:var(--space-1)}
+.screen>.planner-group+.planner-group{margin-top:var(--space-3)}
 .account-row+.account-row,.category-row+.category-row{border-top:var(--stroke-default) solid var(--bg)}
 .account-row .label{font-size:13px;font-weight:500}
 .account-row .amount{font-size:14px;font-weight:700}

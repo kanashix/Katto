@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0 — grupos de Planejar
+
+- Reduz o espaço entre os grupos de Planejar no Android e na prévia web, mantendo a altura das linhas e a separação visual.
+
 ## 0.30.0 — linhas compactas em Planejar
 
 - As linhas de Planejar ocupam menos espaço no Android e na prévia web, com os mesmos títulos, ícones e grupos.
