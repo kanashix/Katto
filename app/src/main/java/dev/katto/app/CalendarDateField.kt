@@ -48,11 +48,13 @@ internal fun goalDateAllowed(date: LocalDate, today: LocalDate, previous: LocalD
 internal enum class CalendarContext(val label: String) {
     ENTRY("Data prevista"),
     PURCHASE("Data da compra"),
-    GOAL("Data do objetivo");
+    GOAL("Data do objetivo"),
+    ANNUAL_SUBSCRIPTION("Primeiro vencimento");
 
     fun guidance(today: LocalDate, previous: LocalDate?): String = when (this) {
         ENTRY -> "Escolha a data do lançamento, mesmo que já tenha passado."
         PURCHASE -> "Compras anteriores também podem ser registradas."
+        ANNUAL_SUBSCRIPTION -> "Mês e dia serão usados nas próximas cobranças anuais."
         GOAL -> if (previous != null && previous < today) {
             "Mantenha ${previous.displayDate()} ou escolha hoje ou uma data futura."
         } else "Escolha hoje ou uma data futura."

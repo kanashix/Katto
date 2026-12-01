@@ -41,6 +41,7 @@ object BankLedgerIntegration {
     private val genericNames = setOf("pix", "ted", "debito", "credito", "transferencia", "pagamento", "compra")
 
     private fun canAutoLink(bank: Entry, manual: Entry, rule: Recurring?): Boolean {
+        if (manual.id.startsWith("ofx:")) return false
         if (bank.bankInstallment != null && manual.cardId.isEmpty()) return false
         val name = movementName(bank.title)
         if (name.length >= 4 && name !in genericNames && name == movementName(manual.title)) return true

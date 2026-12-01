@@ -22,10 +22,28 @@ import java.time.Instant
 import java.time.LocalDate
 
 /** Bank records have their own cache; they never become manual Entries implicitly. */
-data class BankConnection(val id: String, val institutionName: String, val status: String, val executionStatus: String?, val errorCode: String?, val lastUpdatedAt: String?)
+data class BankConnection(val id: String, val institutionName: String, val status: String, val executionStatus: String?, val errorCode: String?, val lastUpdatedAt: String?, val dataUpdatedAt: String? = null)
 data class BankAccount(val id: String, val connectionId: String, val name: String, val type: String, val subtype: String?, val currency: String, val balanceMinor: Long)
 data class BankTransaction(val id: String, val accountId: String, val description: String, val amountMinor: Long, val direction: String, val status: String, val currency: String, val occurredOn: String, val updatedAt: String, val categoryId: String? = null, val category: String? = null, val operationType: String? = null, val installments: BankInstallment? = null)
 data class BankSnapshot(val connections: List<BankConnection> = emptyList(), val accounts: List<BankAccount> = emptyList(), val transactions: List<BankTransaction> = emptyList(), val syncedAt: String? = null)
+
+internal fun confirmedBankDates(snapshot: BankSnapshot): Map<String, String> {
+    val accountConnections = snapshot.accounts.mapTo(HashSet(), BankAccount::connectionId)
+    val connections = snapshot.connections.filter { it.id in accountConnections && it.status != "DISCONNECT_PENDING" }
+    val repeatedNames = connections.groupingBy(BankConnection::institutionName).eachCount()
+    val sequence = HashMap<String, Int>()
+    return buildMap {
+        connections.forEach { connection ->
+            val name = connection.institutionName
+            val number = (sequence[name] ?: 0) + 1
+            sequence[name] = number
+            connection.dataUpdatedAt?.let { time ->
+                put(if (repeatedNames.getValue(name) > 1) "$name ($number)" else name, time)
+            }
+        }
+    }
+}
+
 data class DeviceSession(val accessToken: String, val deviceId: String, val expiresAt: String) {
     override fun toString() = "DeviceSession(deviceId=$deviceId, expiresAt=$expiresAt)"
 }
@@ -207,7 +225,7 @@ object BankJson {
         require(array.length() <= max) { "A quantidade de dados excedeu o limite de sincronização." }
         return (0 until array.length()).map { array.getJSONObject(it) }
     }
-    fun connection(o: JSONObject) = BankConnection(id(text(o,"id")),text(o,"institutionName",160),text(o,"status",80),optional(o,"executionStatus",80),optional(o,"errorCode",100),optional(o,"lastUpdatedAt",80)?.let(::timestamp))
+    fun connection(o: JSONObject) = BankConnection(id(text(o,"id")),text(o,"institutionName",160),text(o,"status",80),optional(o,"executionStatus",80),optional(o,"errorCode",100),optional(o,"lastUpdatedAt",80)?.let(::timestamp),optional(o,"dataUpdatedAt",80)?.let(::timestamp))
     fun account(o: JSONObject) = BankAccount(id(text(o,"id")),id(text(o,"connectionId")),label(o,"name",240),text(o,"type",20).also { require(it in setOf("BANK","CREDIT")) },optional(o,"subtype",80),currency(text(o,"currency",3)),minor(o,"balanceMinor"))
     fun transaction(o: JSONObject) = BankTransaction(id(text(o,"id")),id(text(o,"accountId")),label(o,"description",1024),minor(o,"amountMinor",true),text(o,"direction",10).also { require(it in setOf("DEBIT","CREDIT")) },text(o,"status",10).also { require(it in setOf("PENDING","POSTED")) },currency(text(o,"currency",3)),date(text(o,"occurredOn",10)),timestamp(text(o,"updatedAt",80)),optional(o,"categoryId",9)?.takeIf { it.matches(Regex("[0-9]{8,9}")) },optional(o,"category",120),optional(o,"operationType",80),o.optJSONObject("installments")?.let(::installments))
     private fun installments(o: JSONObject): BankInstallment {
@@ -218,7 +236,7 @@ object BankJson {
         return BankInstallment(number, total, purchase, month)
     }
     fun session(o: JSONObject) = DeviceSession(text(o,"accessToken",512).also { require(it.matches(Regex("[A-Za-z0-9_-]{32,512}"))) },id(text(o,"deviceId")),timestamp(text(o,"expiresAt",80)))
-    fun connectionJson(v: BankConnection) = JSONObject().put("id",v.id).put("institutionName",v.institutionName).put("status",v.status).put("executionStatus",v.executionStatus ?: JSONObject.NULL).put("errorCode",v.errorCode ?: JSONObject.NULL).put("lastUpdatedAt",v.lastUpdatedAt ?: JSONObject.NULL)
+    fun connectionJson(v: BankConnection) = JSONObject().put("id",v.id).put("institutionName",v.institutionName).put("status",v.status).put("executionStatus",v.executionStatus ?: JSONObject.NULL).put("errorCode",v.errorCode ?: JSONObject.NULL).put("lastUpdatedAt",v.lastUpdatedAt ?: JSONObject.NULL).put("dataUpdatedAt",v.dataUpdatedAt ?: JSONObject.NULL)
     fun accountJson(v: BankAccount) = JSONObject().put("id",v.id).put("connectionId",v.connectionId).put("name",v.name).put("type",v.type).put("subtype",v.subtype ?: JSONObject.NULL).put("currency",v.currency).put("balanceMinor",v.balanceMinor)
     fun transactionJson(v: BankTransaction) = JSONObject().put("id",v.id).put("accountId",v.accountId).put("description",v.description).put("amountMinor",v.amountMinor).put("direction",v.direction).put("status",v.status).put("currency",v.currency).put("occurredOn",v.occurredOn).put("updatedAt",v.updatedAt).put("categoryId",v.categoryId ?: JSONObject.NULL).put("category",v.category ?: JSONObject.NULL).put("operationType",v.operationType ?: JSONObject.NULL)
         .put("installments",v.installments?.let {
@@ -411,6 +429,7 @@ class PluggyPlugin(
         val connections = BankJson.array(request("GET","/api/open-finance/connections",expected=expected),"connections",BankJson.MAX_CONNECTIONS).map(BankJson::connection)
         onPhase(BankSyncPhase.TRANSACTIONS)
         val accounts = ArrayList<BankAccount>()
+        val verifiedDates = HashMap<String, String>()
         val transactions = LinkedHashMap<Pair<String,String>,BankTransaction>()
         for(connection in connections) {
             if (connection.status == "DISCONNECT_PENDING") continue
@@ -421,6 +440,7 @@ class PluggyPlugin(
             val fetched = BankJson.array(accountResponse, "accounts", 100).map(BankJson::account)
             require(fetched.all { it.connectionId == connection.id }) { "Conta bancária não corresponde à conexão." }
             accounts += fetched
+            if (fetched.isNotEmpty()) verifiedDates[connection.id] = snapshotVersion
             require(accounts.size <= 100) { "O número de contas excedeu o limite de sincronização." }
             for(account in fetched) {
                 var cursor: String? = null
@@ -447,7 +467,8 @@ class PluggyPlugin(
         }
         currentCoroutineContext().ensureActive()
         onPhase(BankSyncPhase.SAVING)
-        val snapshot = BankSnapshot(connections,accounts,transactions.values.toList(),Instant.now().toString())
+        val verifiedConnections = connections.map { it.copy(dataUpdatedAt = verifiedDates[it.id]) }
+        val snapshot = BankSnapshot(verifiedConnections,accounts,transactions.values.toList(),Instant.now().toString())
         change(expected) { cache.replace(snapshot) }
         SyncResult(snapshot.transactions.size)
     } }

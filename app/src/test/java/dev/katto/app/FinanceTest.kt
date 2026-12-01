@@ -12,6 +12,27 @@ class FinanceTest {
     private fun expense(amount: Long, paid: Boolean = false, cardId: String = "", date: String = "2026-11-05") = Entry(title = "Compra", amount = amount, kind = "expense", date = date, category = "food", paid = paid, cardId = cardId)
     private fun payment(amount: Long, date: String, month: String = "2026-11") = Entry(title = "Fatura", amount = amount, kind = "transfer", date = date, category = "card-payment", paid = true, cardId = card.id, invoiceMonth = month)
 
+    @Test fun projectionExplainsTheSameTotalBeforeAndAfterAnInvoicePayment() {
+        val today = LocalDate.of(2026, 12, 1)
+        val due = LocalDate.of(2026, 12, 18)
+        val starting = Entry(title = "Saldo inicial", amount = 200_000, kind = "income", date = today.toString(), category = "income", paid = true)
+        val salary = starting.copy(id = "salary", title = "Salário", amount = 150_000, date = due.toString(), paid = false)
+        val rent = Entry(title = "Aluguel", amount = 100_000, kind = "expense", date = due.toString(), category = "home")
+        val purchase = rent.copy(id = "purchase", amount = 30_000, cardId = "card")
+        val entries = listOf(starting, salary, rent, purchase)
+        val before = Finance.projection(entries, due, today)
+        assertEquals(200_000L, before.cash)
+        assertEquals(listOf(salary), before.incoming)
+        assertEquals(listOf(rent), before.outgoing)
+        assertEquals(130_000L, before.outgoingTotal)
+        assertEquals(220_000L, before.total)
+        val payment = Entry(title = "Pagamento", amount = 30_000, kind = "transfer", date = today.toString(), category = "card-payment", paid = true, cardId = "card", invoiceMonth = "2026-12")
+        val after = Finance.projection(entries + payment, due, today)
+        assertEquals(170_000L, after.cash)
+        assertTrue(after.invoices.isEmpty())
+        assertEquals(220_000L, after.total)
+    }
+
     @Test fun installmentsPreserveEveryCent() {
         assertEquals(listOf(334L, 333L, 333L), Finance.splitInstallments(1000, 3))
         for (total in listOf(1L, 29L, 1000L, 1_000_003L, Finance.MAX_AMOUNT)) {

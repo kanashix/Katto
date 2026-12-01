@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0 — extrato local e previsões
+
+- Importa OFX em reais no aparelho com revisão de linhas e categorias antes de salvar. A reimportação preserva lançamentos distintos de mesmo valor.
+- Mostra a conta do saldo projetado e abre os lançamentos previstos. A fatura paga deixa a previsão. Se o pagamento já veio do OFX, é possível usar o débito existente.
+- Mostra custo anual e média mensal de assinaturas. Cobranças anuais entram no mês do vencimento.
+- Exibe filtros no Extrato, com remoção individual, e a última atualização bancária confirmada, com estados textuais de sincronização.
+
 ## 0.32.0 — cabeçalho de Planejar
 
 - Aproxima o primeiro grupo do cabeçalho de Planejar no Android e na prévia web, preservando as linhas e os separadores.

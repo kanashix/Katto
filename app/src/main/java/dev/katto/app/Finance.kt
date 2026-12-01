@@ -101,7 +101,10 @@ data class Recurring(
     val category: String, val day: Int, val subscription: Boolean = false,
     val startMonth: String = YearMonth.now().toString(),
     val tag: RecurringTag? = null,
-)
+    val annual: Boolean = false,
+) {
+    val annualCost: Long get() = if (annual) amount else amount * 12
+}
 data class Goal(
     val id: String = identifier(),
     val name: String,
@@ -164,6 +167,7 @@ object Finance {
         require(r.id.length <= 140) { "Identificador de recorrência muito longo." }
         require(r.amount in 1..MAX_AMOUNT && r.day in 1..31) { "Valor ou dia inválido." }
         require(r.kind in setOf("income", "expense")) { "Tipo de recorrência inválido." }
+        require(!r.annual || r.subscription) { "A frequência anual está disponível para assinaturas." }
         require(!r.subscription || r.kind == "expense") { "Assinatura deve ser uma despesa." }
         require(r.tag == null || r.tag.accepts(r.kind)) { "Etiqueta incompatível com o tipo de recorrência." }
         YearMonth.parse(r.startMonth)
@@ -192,21 +196,47 @@ object Finance {
             else -> 0L
         } }
 
-    /** Caixa projetado até o horizonte, incluindo atrasados e faturas sem contar a compra duas vezes. */
-    fun projected(entries: List<Entry>, through: LocalDate = YearMonth.now().atEndOfMonth()): Long {
-        val due = entries.filter { it.bankAccountId.isEmpty() && !LocalDate.parse(it.date).isAfter(through) }
-        val pendingCash = due.filter { it.cardId.isEmpty() && (!it.paid || cashDate(it).isAfter(through)) }.sumOf {
-            when (it.kind) { "income" -> it.amount; "expense" -> -it.amount; "transfer" -> if (it.transferIn) it.amount else -it.amount; else -> 0L }
-        }
-        val pendingBills = outstandingBills(entries, through).values.sum()
-        return balance(entries, through) + pendingCash - pendingBills
+    data class Projection(
+        val cashDate: LocalDate,
+        val cash: Long,
+        val incoming: List<Entry>,
+        val outgoing: List<Entry>,
+        val invoices: Map<Pair<String, YearMonth>, Long>,
+    ) {
+        val incomingTotal: Long get() = incoming.sumOf(Entry::amount)
+        val outgoingTotal: Long get() = outgoing.sumOf(Entry::amount) + invoices.values.sum()
+        val total: Long get() = cash + incomingTotal - outgoingTotal
     }
+
+    fun projection(entries: List<Entry>, through: LocalDate, today: LocalDate = LocalDate.now()): Projection {
+        val cutoff = minOf(today, through)
+        val forecast = entries.filter { entry ->
+            entry.bankAccountId.isEmpty() && when {
+                entry.paid && !cashDate(entry).isAfter(through) ->
+                    cashDate(entry).isAfter(cutoff) && (entry.kind != "expense" || entry.cardId.isEmpty())
+                entry.cardId.isEmpty() -> !LocalDate.parse(entry.date).isAfter(through)
+                else -> false
+            }
+        }
+        val (incoming, outgoing) = forecast.partition { it.kind == "income" || it.kind == "transfer" && it.transferIn }
+        return Projection(cutoff, balance(entries, cutoff), incoming, outgoing, outstandingBills(entries, through))
+    }
+
+    fun projected(entries: List<Entry>, through: LocalDate = YearMonth.now().atEndOfMonth()): Long =
+        projection(entries, through).total
 
     /** Gastos por competência do lançamento/parcela; pagamentos de fatura são transferências. */
     fun spendingByCategory(entries: List<Entry>, month: YearMonth): Map<String, Long> = entries
         .filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankStatus == "POSTED" && it.bankCurrency == "BRL" && it.bankManualEntryId.isEmpty()) && YearMonth.from(LocalDate.parse(it.date)) == month }
         .groupBy { it.category }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
         .toList().sortedByDescending { it.second }.toMap()
+
+    internal fun ofxInvoicePayments(entries: List<Entry>, amount: Long, today: LocalDate = LocalDate.now()): List<Entry> =
+        if (amount <= 0) emptyList() else entries.filter { entry ->
+            entry.id.startsWith("ofx:") && entry.kind == "expense" && entry.paid &&
+                entry.cardId.isEmpty() && entry.amount == amount &&
+                cashDate(entry) in today.minusDays(7)..today
+        }
 
     fun billTotal(entries: List<Entry>, cardId: String, month: YearMonth): Long = entries
         .filter { it.cardId == cardId && it.kind == "expense" && YearMonth.from(LocalDate.parse(it.date)) == month }.sumOf { it.amount }
@@ -338,7 +368,8 @@ object Finance {
 
     fun recurringEntry(rule: Recurring, month: YearMonth): Entry? {
         validate(rule)
-        if (month < YearMonth.parse(rule.startMonth)) return null
+        val start = YearMonth.parse(rule.startMonth)
+        if (month < start || rule.annual && month.month != start.month) return null
         return Entry(id = "recurring:${rule.id}:$month", title = rule.title, amount = rule.amount, kind = rule.kind, date = dayInMonth(month, rule.day).toString(), category = rule.category).also(::validate)
     }
 }

@@ -172,6 +172,15 @@ class OpenFinanceTest {
         expectFailure { BankJson.transaction(BankJson.transactionJson(bankTransaction).put("status", "\nPOSTED")) }
     }
 
+    @Test fun cachedBankDateComesFromVerifiedSnapshotAndSurvivesRefreshFailure() = runBlocking {
+        PluggyPlugin(sessions, cache, transport(listOf(transaction))).sync()
+        val before = cache.read()
+        assertEquals(mapOf(connection.institutionName to bankVersion), confirmedBankDates(before))
+        assertNotEquals(before.syncedAt, before.connections.single().dataUpdatedAt)
+        expectFailure { runBlocking { PluggyPlugin(sessions, cache, transport(listOf(transaction.copy(accountId = "invalid")))).sync() } }
+        assertEquals(before, cache.read())
+    }
+
     @Test fun completeConnectionListFromTheWorkerCanBeCached() = runBlocking {
         val listed = (1..BankJson.MAX_CONNECTIONS).map { connection.copy(id = "connection-$it") }
         val fullList = object : OpenFinanceTransport {

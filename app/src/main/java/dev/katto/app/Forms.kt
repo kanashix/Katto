@@ -207,15 +207,30 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
     }
 }
 
-@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int,RecurringTag?)->Unit) {
+@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int,RecurringTag?,LocalDate?)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
     var tag by remember { mutableStateOf<RecurringTag?>(null) }
     var selectingTag by remember { mutableStateOf(false) }
+    var annual by remember { mutableStateOf(false) }
+    var firstDue by remember { mutableStateOf<LocalDate?>(null) }
     val suggestedTag = RecurringTag.detect(kind,title)
-    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{onSave(atField("Descrição") { validTitle(title) }, atField("Valor mensal em reais") { readMoneyInput(amount) }, kind, category, atField("Dia do mês") { validDay(day) }, tag ?: suggestedTag)}) {
+    val amountLabel = if (annual) "Valor anual em reais" else "Valor mensal em reais"
+    FormSheet(if(subscription)"Adicionar assinatura" else "Adicionar recorrência",onClose,{
+        val first = if (annual) atField(CalendarContext.ANNUAL_SUBSCRIPTION.label) {
+            requireNotNull(firstDue) { "Selecione o primeiro vencimento." }
+        } else null
+        onSave(atField("Descrição") { validTitle(title) }, atField(amountLabel) { readMoneyInput(amount) },
+            kind, category, first?.dayOfMonth ?: atField("Dia do mês") { validDay(day) }, tag ?: suggestedTag, first)
+    }) {
         if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it;tag=null})
-        if(subscription)SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
-        Field("Descrição",title,{title=it});MoneyField("Valor mensal em reais",amount) { amount=it };Field("Dia do mês",day,{day=it},true)
+        if(subscription) {
+            SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
+            Choices(listOf("monthly" to "Mensal", "annual" to "Anual"), if (annual) "annual" else "monthly") { annual = it == "annual" }
+        }
+        Field("Descrição",title,{title=it})
+        MoneyField(amountLabel,amount) { amount=it }
+        if (annual) CalendarDateField(CalendarContext.ANNUAL_SUBSCRIPTION, firstDue) { firstDue = it }
+        else Field("Dia do mês",day,{day=it},true)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
         Box {
             OutlinedButton(onClick={selectingTag=true}) {
@@ -228,7 +243,7 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
                 }
             }
         }
-        Text("Recorrência mensal. Para valores variáveis, encerre a regra anterior e crie uma nova. O histórico permanece preservado.",style=MaterialTheme.typography.bodySmall)
+        Text("Para mudar o valor, encerre a regra anterior e crie uma nova. Os lançamentos já registrados ficam no Extrato.",style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onDelete:(()->Unit)?=null,onSave:(String,Long,String)->Unit) {

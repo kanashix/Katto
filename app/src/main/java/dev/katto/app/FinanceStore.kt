@@ -60,10 +60,28 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
 
+    @Synchronized internal fun importedOfxIds(): Set<String> = transaction { db ->
+        buildSet {
+            for (table in listOf("entries", "deleted_occurrences")) {
+                db.rawQuery("SELECT id FROM $table WHERE id LIKE 'ofx:%'", null).use { cursor ->
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
+        }
+    }
+
+    @Synchronized internal fun importOfx(entries: List<Entry>): Int = transaction {
+        require(entries.all { it.id.startsWith("ofx:") && it.paid && it.cardId.isEmpty() && it.kind in setOf("income", "expense") })
+        val known = importedOfxIds()
+        val newEntries = entries.distinctBy(Entry::id).filterNot { it.id in known }
+        if (newEntries.isNotEmpty()) saveEntries(newEntries)
+        newEntries.size
+    }
+
     @Synchronized fun deleteEntry(id: String) = transaction { db ->
         require(read().entries.none { it.id == id && it.assetId.isNotEmpty() }) { "Use aporte ou resgate para ajustar transferências patrimoniais." }
         db.delete("entries", "id = ?", arrayOf(id))
-        if (id.startsWith("recurring:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
+        if (id.startsWith("recurring:") || id.startsWith("ofx:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
     }
     @Synchronized fun saveCategory(category: Category) {
         Finance.validate(category)
@@ -106,19 +124,20 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             Finance.validate(rule)
             val first = YearMonth.parse(rule.startMonth)
             if (month < first) return@forEach
-            val months = java.time.temporal.ChronoUnit.MONTHS.between(first, month) + 1
+            val interval = if (rule.annual) 12L else 1L
+            val count = java.time.temporal.ChronoUnit.MONTHS.between(first, month) / interval + 1
             val prefix = "recurring:${rule.id}:"
             val known = existing.count { id ->
                 if (!id.startsWith(prefix)) false else {
                     val occurrence = runCatching { YearMonth.parse(id.removePrefix(prefix)) }.getOrNull()
-                    occurrence != null && occurrence >= first && occurrence <= month
+                    occurrence != null && occurrence >= first && occurrence <= month && (!rule.annual || occurrence.month == first.month)
                 }
             }
-            require(months - known <= MAX_CATCH_UP_MONTHS) { "Há mais de $MAX_CATCH_UP_MONTHS meses sem registros em ${rule.title}. Revise a recorrência antes de avançar para $month." }
+            require(count - known <= MAX_CATCH_UP_MONTHS / interval) { "Há mais de $MAX_CATCH_UP_MONTHS meses sem registros em ${rule.title}. Revise a recorrência antes de avançar para $month." }
             // O limite considera meses faltantes; regras antigas já geradas continuam funcionando.
             // Uma lacuna exagerada falha antes de qualquer escrita, sem truncar silenciosamente.
-            for (offset in 0 until months) {
-                val occurrenceMonth = first.plusMonths(offset)
+            for (offset in 0 until count) {
+                val occurrenceMonth = first.plusMonths(offset * interval)
                 val id = "recurring:${rule.id}:$occurrenceMonth"
                 if (id !in existing) generated += Finance.recurringEntry(rule, occurrenceMonth)!!
             }
@@ -202,14 +221,22 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     /** Quitação atômica. Chamar duas vezes não cria um segundo pagamento. */
-    @Synchronized fun saveCardPayment(cardId: String, month: YearMonth, amount: Long? = null) = transaction {
+    @Synchronized fun saveCardPayment(cardId: String, month: YearMonth, amount: Long? = null, ofxId: String? = null) = transaction {
         val snapshot = read()
         val card = snapshot.cards.firstOrNull { it.id == cardId } ?: error("Cartão não encontrado.")
         val outstanding = Finance.billDue(snapshot.entries, cardId, month)
         if (outstanding == 0L) return@transaction
         val payment = amount ?: outstanding
         require(payment in 1..outstanding) { "Pagamento deve ser positivo e não exceder a fatura." }
-        saveEntry(Entry(title = transferTitle("Pagamento", card.name), amount = payment, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true, cardId = cardId, invoiceMonth = month.toString()))
+        val entry = if (ofxId == null) {
+            Entry(title = transferTitle("Pagamento", card.name), amount = payment, kind = "transfer",
+                date = java.time.LocalDate.now().toString(), category = "card-payment", paid = true)
+        } else {
+            requireNotNull(Finance.ofxInvoicePayments(snapshot.entries, payment).firstOrNull { it.id == ofxId }) {
+                "O lançamento OFX mudou. Confira o Extrato e tente novamente."
+            }.copy(kind = "transfer", category = "card-payment")
+        }
+        saveEntry(entry.copy(cardId = cardId, invoiceMonth = month.toString()))
     }
 
     @Synchronized fun exportBackup(): String = transaction {
@@ -277,7 +304,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         val investments = decoded.getValue("investments").map(Json::investment).onEach(Finance::validate)
         require(categories.isNotEmpty()) { "Backup deve conter ao menos uma categoria." }
         validateReferences(entries, rules, Snapshot(categories = categories, cards = cards, goals = goals, investments = investments))
-        decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").startsWith("recurring:")) { "Ocorrência excluída inválida." } }
+        decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").let { id -> id.startsWith("recurring:") || version >= 5 && id.startsWith("ofx:") }) { "Ocorrência excluída inválida." } }
         decoded.getValue("preferences").forEach { Json.dashboard(it) }
         return decoded
     }
@@ -339,7 +366,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
     companion object {
-        private const val BACKUP_VERSION = 4
+        private const val BACKUP_VERSION = 5
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
         private const val MAX_BACKUP_DEPTH = 16
@@ -400,8 +427,8 @@ private object Json {
         require(value is String) { "Campo $key deve ser texto." }
         return value
     }
-    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth).put("tag", r.tag?.name)
-    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"), RecurringTag.fromKey(j.optString("tag")))
+    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth).put("tag", r.tag?.name).apply { if (r.annual) put("annual", true) }
+    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"), RecurringTag.fromKey(j.optString("tag")), annual = j.has("annual") && bool(j, "annual"))
     fun goal(g: Goal) = JSONObject()
         .put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
         .put("targetDate", g.targetDate).put("archived", g.archived)

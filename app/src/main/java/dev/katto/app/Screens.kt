@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -69,10 +72,13 @@ fun Overview(
     onAdd: () -> Unit,
     widgets: List<String> = listOf("evolution", "accounts", "upcoming", "categories"),
     onCustomize: () -> Unit = {},
+    onProjectionEntries: (ProjectionFilter) -> Unit = {},
 ) {
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
-    val balance = Finance.balance(s.entries)
-    val projection = Finance.projected(s.entries, m.atEndOfMonth())
+    val today = LocalDate.now()
+    val balance = remember(s.entries, today) { Finance.balance(s.entries, today) }
+    val projection = remember(s.entries, m, today) { Finance.projection(s.entries, m.atEndOfMonth(), today) }
+    var showProjection by rememberSaveable { mutableStateOf(false) }
     val upcoming = s.entries.filter { inMonth(it, m) && !it.paid && it.kind != "transfer" && it.cardId.isEmpty() }.sortedBy { it.date }.take(3)
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item {
@@ -93,11 +99,33 @@ fun Overview(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                             Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
-                            Text(money(projection), style = MaterialTheme.typography.titleLarge)
+                            Text(money(projection.total), style = MaterialTheme.typography.titleLarge)
                         }
                         Icon(kattoIconVector("trend"), null)
                     }
-                    Text("Inclui receitas, compromissos e faturas cadastrados até o fim do mês.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { showProjection = !showProjection }, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimary)) {
+                        Text(if (showProjection) "Ocultar cálculo" else "Como foi calculado?", color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    if (showProjection) {
+                        val current = projection.cashDate == today
+                        val invoiceIds = s.entries.filter {
+                            it.kind == "expense" && it.cardId.isNotEmpty() && it.bankAccountId.isEmpty() &&
+                                (it.cardId to YearMonth.from(LocalDate.parse(it.date))) in projection.invoices &&
+                                !LocalDate.parse(it.date).isAfter(m.atEndOfMonth())
+                        }.map(Entry::id)
+                        ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash))
+                        ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}")
+                        if (projection.incoming.isNotEmpty()) TextButton(onClick = {
+                            onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
+                        }) { Text("Ver entradas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                        ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}")
+                        if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(onClick = {
+                            onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
+                                projection.invoices.values.sum()))
+                        }) { Text("Ver saídas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                        ProjectionAmount("Saldo projetado", money(projection.total))
+                        Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -278,69 +306,161 @@ internal fun LazyListScope.ledgerDays(
     }
 }
 
+data class ProjectionFilter(val label: String, val ids: Set<String>, val invoices: Long = 0)
+
 @Composable
-fun Ledger(s: Snapshot, m: YearMonth, bankPhase: BankSyncPhase? = null, bankNotice: String? = null, onRefreshBanks: () -> Unit = {}, onEntry: (Entry) -> Unit) {
-    var search by remember { mutableStateOf("") }
-    var direction by remember { mutableIntStateOf(0) }
-    var filter by remember { mutableStateOf<String?>(null) }
+private fun ProjectionAmount(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium.withTabularDigits())
+    }
+}
+
+@Composable
+fun Ledger(
+    s: Snapshot,
+    m: YearMonth,
+    bankPhase: BankSyncPhase?,
+    bankIssue: String?,
+    bankDates: Map<String, String>,
+    onRefreshBanks: () -> Unit,
+    onImport: () -> Unit,
+    importing: Boolean,
+    projection: ProjectionFilter?,
+    onClearProjection: () -> Unit,
+    onCards: () -> Unit,
+    onEntry: (Entry) -> Unit,
+) {
+    var search by rememberSaveable(projection?.label) { mutableStateOf("") }
+    var direction by rememberSaveable(projection?.label) { mutableIntStateOf(0) }
+    var filter by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
+    var category by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
     var filtersOpen by remember { mutableStateOf(false) }
+    var categoriesOpen by remember { mutableStateOf(false) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
-    val groups = remember(s.entries, m, search, direction, filter, bills) {
-        val visible = if (filter == "Manuais") s.entries else BankLedgerIntegration.visibleEntries(s.entries)
+    val groups = remember(s.entries, m, search, direction, filter, category, projection, bills) {
+        val visible = if (filter == "Manuais" || filter == "OFX" || projection != null) s.entries else BankLedgerIntegration.visibleEntries(s.entries)
         ledgerDayGroups(visible.filter { entry ->
-            inMonth(entry, m) && entry.title.contains(search, true) &&
+            (projection?.let { entry.id in it.ids } ?: inMonth(entry, m)) &&
+                entry.title.contains(search.trim(), true) &&
+                (category == null || entry.category == category) &&
                 (direction == 0 || entry.kind == if (direction == 1) "income" else "expense") &&
                 when (filter) {
                     "Pendentes" -> pending(entry, bills)
                     "Parceladas" -> entry.installmentCount > 1 || entry.bankInstallment != null
                     "Revisar categoria" -> entry.bankNeedsReview
                     "Bancários" -> entry.bankAccountId.isNotEmpty()
-                    "Manuais" -> entry.bankAccountId.isEmpty()
+                    "Manuais" -> entry.bankAccountId.isEmpty() && !entry.id.startsWith("ofx:")
+                    "OFX" -> entry.id.startsWith("ofx:")
                     else -> true
                 }
         })
     }
-    var selectedDay by remember(m, search, direction, filter) { mutableStateOf<LocalDate?>(null) }
+    var selectedDay by remember(m, search, direction, filter, category, projection) { mutableStateOf<LocalDate?>(null) }
     val visibleGroups = selectedDay?.let { groups.filterKeys { key -> key == it.toString() } } ?: groups
     val count = visibleGroups.values.sumOf { it.size }
+    val hasFilters = search.isNotBlank() || direction != 0 || filter != null || category != null || selectedDay != null || projection != null
+    val clear = { search = ""; direction = 0; filter = null; category = null; selectedDay = null; onClearProjection() }
     LazyColumn(contentPadding = contentPadding) {
         item(key = "ledger-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick = onRefreshBanks, enabled = bankPhase == null, modifier = Modifier.fillMaxWidth()) {
-                    Text("Atualizar bancos")
-                }
                 OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
                     leadingIcon = { Icon(kattoIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (count == 1) "1 lançamento" else "$count lançamentos", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.withTabularDigits())
                     Box {
-                        TextButton(onClick = { filtersOpen = true }) { Text(filter ?: "Filtros") }
+                        TextButton(onClick = { filtersOpen = true }) { Text("Filtros") }
                         DropdownMenu(expanded = filtersOpen, onDismissRequest = { filtersOpen = false }) {
-                            if (filter != null) DropdownMenuItem(text = { Text("Limpar filtro") }, onClick = { filter = null; filtersOpen = false })
-                            ledgerFilters.forEach { label ->
+                            (ledgerFilters + "OFX").forEach { label ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = { filter = label; filtersOpen = false })
                             }
                         }
                     }
+                    Box {
+                        TextButton(onClick = { categoriesOpen = true }) { Text("Categoria") }
+                        DropdownMenu(expanded = categoriesOpen, onDismissRequest = { categoriesOpen = false }) {
+                            s.categories.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.id; categoriesOpen = false })
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onImport, enabled = !importing) { Text(if (importing) "Lendo OFX…" else "Importar OFX") }
                 }
-                val syncMessage = bankPhase?.label ?: bankNotice
-                syncMessage?.let {
-                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall.withTabularDigits())
-                }
-                s.bankSyncedAt?.let { Text("Cópia bancária: ${it.take(10)} · atualização sujeita ao banco e ao Android", style = MaterialTheme.typography.bodySmall.withTabularDigits()) }
+                LedgerBankStatus(bankPhase, bankIssue, bankDates, onRefreshBanks)
                 Spacer(Modifier.height(Space.xs))
             }
         }
-        if (groups.isNotEmpty() && direction != 1) item(key = "ledger-day-chart") {
+        if (groups.isNotEmpty() && direction != 1 && projection == null) item(key = "ledger-day-chart") {
             LedgerDayChart(m, groups, selectedDay, { selectedDay = it })
             Spacer(Modifier.height(Space.md))
         }
+        item(key = "ledger-active-filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (hasFilters) Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    if (search.isNotBlank()) LedgerFilterChip("Busca: ${search.trim().take(40)}") { search = "" }
+                    if (direction != 0) LedgerFilterChip(ledgerDirections[direction]) { direction = 0 }
+                    filter?.let { LedgerFilterChip(it) { filter = null } }
+                    category?.let { LedgerFilterChip(categoryName(s, it)) { category = null } }
+                    selectedDay?.let { LedgerFilterChip(it.displayDate()) { selectedDay = null } }
+                    projection?.let { LedgerFilterChip(it.label, onClearProjection) }
+                }
+                projection?.takeIf { it.invoices > 0 }?.let {
+                    Text("Faturas em aberto: ${money(it.invoices)}. A lista mostra as compras. Pagamentos parciais reduzem o total devido.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onCards) { Text("Ver faturas em Cartões") }
+                }
+                Text(if (count == 1) "1 lançamento" else "$count lançamentos", style = MaterialTheme.typography.bodySmall.withTabularDigits())
+                Spacer(Modifier.height(Space.sm))
+            }
+        }
         if (visibleGroups.isEmpty()) item {
-            if (selectedDay != null) EmptyState("Nenhum lançamento nesse dia", "Escolha outro dia ou volte a ver o mês.")
-            else EmptyState("Nenhum lançamento encontrado", "Use o botão + para registrar uma receita ou despesa, ou ajuste os filtros.")
+            if (hasFilters) EmptyState("Nenhum lançamento encontrado", "Os filtros aplicados não retornaram lançamentos.", "Limpar filtros", clear)
+            else EmptyState("Nenhum lançamento neste mês", "Use o botão + ou importe um extrato OFX para adicionar lançamentos.")
         }
         ledgerDays(visibleGroups, s, { pending(it, bills) }, onEntry)
+    }
+}
+
+@Composable
+private fun LedgerFilterChip(label: String, clear: () -> Unit) {
+    InputChip(selected = true, onClick = clear, label = { Text(label) }, modifier = Modifier.semantics {
+        contentDescription = "Remover filtro $label"
+    })
+}
+
+@Composable
+private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<String, String>, refresh: () -> Unit) {
+    var details by rememberSaveable { mutableStateOf(false) }
+    val oldest = remember(dates) { dates.values.mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.minOrNull() }
+    val clock = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(ZoneId.systemDefault())
+    KattoPanel {
+        Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text("Extrato bancário", style = MaterialTheme.typography.titleSmall)
+            val status = when {
+                phase != null -> "Atualizando…"
+                issue != null -> "Falha na atualização"
+                oldest != null -> "Atualizado"
+                else -> "Sem atualização confirmada"
+            }
+            Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+            if (oldest != null) Text(
+                if (dates.size > 1) "Dados de todas as conexões desde ${clock.format(oldest)}" else "Última atualização em ${clock.format(oldest)}",
+                style = MaterialTheme.typography.bodySmall.withTabularDigits(),
+            )
+            (phase?.label ?: issue)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            TextButton(onClick = refresh, enabled = phase == null) { Text("Atualizar bancos") }
+            if (dates.size > 1) {
+                TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar horários por conexão" else "Ver horários por conexão") }
+                if (details) dates.forEach { (name, time) ->
+                    runCatching { Instant.parse(time) }.getOrNull()?.let {
+                        Text("$name · ${clock.format(it)}", style = MaterialTheme.typography.bodySmall.withTabularDigits())
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -511,7 +631,7 @@ fun CardsScreen(
     onAdd: () -> Unit,
     onCustomize: (Card) -> Unit,
     onPurchase: (Card) -> Unit,
-    onPay: (Card) -> Unit,
+    onPay: (Card, String?) -> Unit,
     onBankEntry: (Entry) -> Unit,
 ) {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -641,10 +761,33 @@ fun CardsScreen(
         }
     }
     pay?.let { card ->
+        val due = bills[card.id to m] ?: 0L
+        val matches = remember(s.entries, due) { Finance.ofxInvoicePayments(s.entries, due) }
+        var choice by remember(card.id) { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { pay = null }, title = { Text("Registrar pagamento?") },
-            text = { Text("A fatura de ${money(bills[card.id to m] ?: 0L)} será registrada como paga hoje. Isso reduz o saldo de caixa sem repetir a despesa.") },
-            confirmButton = { TextButton(onClick = { onPay(card); pay = null }) { Text("Confirmar pagamento") } },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    if (matches.isEmpty()) Text("Registre o pagamento de ${money(due)} com a data de hoje.")
+                    else {
+                        Text("Há débitos OFX recentes de ${money(due)}. Se um deles já pagou esta fatura, selecione-o para aproveitar o débito.")
+                        Column(Modifier.selectableGroup()) {
+                            val options = listOf(null to "Registrar um novo pagamento") + matches.map {
+                                it.id to "${it.title} · ${LocalDate.parse(it.date).displayDate()}"
+                            }
+                            options.forEach { (id, label) ->
+                                Row(Modifier.fillMaxWidth().selectable(choice == id, role = Role.RadioButton) { choice = id }
+                                    .heightIn(min = Space.xxl), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = choice == id, onClick = null)
+                                    Spacer(Modifier.width(Space.sm))
+                                    Text(label)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { onPay(card, choice); pay = null }) { Text("Confirmar pagamento") } },
             dismissButton = { TextButton(onClick = { pay = null }) { Text("Cancelar") } },
         )
     }
@@ -668,10 +811,35 @@ fun CardsScreen(
     var catalogExpanded by remember { mutableStateOf(false) }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item{FilledTonalButton(onClick=onAdd){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
-        if(subscriptions)item{Stat("Custo mensal cadastrado",rules.sumOf{it.amount})}
-        item{Text("As ocorrências são geradas ao abrir o mês. Novos registros começam neste mês e permanecem pendentes até você confirmar.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        if (subscriptions && rules.isNotEmpty()) item {
+            val total = rules.sumOf(Recurring::annualCost)
+            KattoPanel {
+                Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Stat("Custo anual estimado", total)
+                    Text("${money((total + 6) / 12)} por mês em média", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item{Text("As cobranças aparecem no mês do vencimento. O saldo realizado muda quando você confirma o lançamento.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(rules.isEmpty() && salaries.isEmpty())item{EmptyState("Nenhuma ${if(subscriptions)"assinatura" else "recorrência"} cadastrada","Registre o valor e o dia do mês. Dias 29, 30 e 31 se ajustam ao último dia em meses curtos.")}
-        items(rules,key={it.id}){r->ListItem(leadingContent={if(subscriptions) SubscriptionBadge(subscriptionFor(r.title,r.category,r.kind,true)) else KattoIcon("repeat")},headlineContent={Text(r.title)},supportingContent={Text("Dia ${r.day} · ${categoryName(s,r.category)}${(r.tag ?: RecurringTag.detect(r.kind,r.title))?.label?.let { " · $it" }.orEmpty()}\n${if(r.kind=="income")"Receita" else "Despesa"} · ${money(r.amount)} por mês")},trailingContent={IconButton(onClick={remove=r}){Icon(kattoIconVector("delete"),"Encerrar ${r.title}")}})}
+        items(rules, key = { it.id }) { rule ->
+            val label = if (rule.annual) {
+                val first = YearMonth.parse(rule.startMonth)
+                val next = if (month <= first) first else YearMonth.of(month.year, first.month).let {
+                    if (it < month) it.plusYears(1) else it
+                }
+                "Anual · ${Finance.dayInMonth(next, rule.day).displayDate()} · ${money(rule.amount)} por ano\n${money((rule.amount + 6) / 12)}/mês em média"
+            } else {
+                val type = if (rule.kind == "income") "Receita" else "Despesa"
+                "Dia ${rule.day} · $type · ${money(rule.amount)} por mês"
+            }
+            ListItem(
+                leadingContent = { if (subscriptions) SubscriptionBadge(subscriptionFor(rule.title,rule.category,rule.kind,true)) else KattoIcon("repeat") },
+                headlineContent = { Text(rule.title) },
+                supportingContent = { Text("$label\n${categoryName(s, rule.category)}${(rule.tag ?: RecurringTag.detect(rule.kind, rule.title))?.let { " · ${it.label}" }.orEmpty()}") },
+                trailingContent = { IconButton(onClick = { remove = rule }) { Icon(kattoIconVector("delete"), "Encerrar ${rule.title}") } },
+            )
+        }
         if (salaries.isNotEmpty()) {
             item {
                 Heading("Salários detectados")

@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
     var bankState by remember { mutableStateOf<OpenFinanceStore.LedgerState?>(null) }
     var bankReadError by remember { mutableStateOf<String?>(null) }
     var bankPhase by remember { mutableStateOf<BankSyncPhase?>(null) }
-    var bankNotice by remember { mutableStateOf<String?>(null) }
+    var bankSyncError by remember { mutableStateOf<String?>(null) }
     var bankResume by remember { mutableIntStateOf(0) }
     var loadedBankRevision by remember { mutableLongStateOf(-1L) }
     var ledgerRevision by remember { mutableLongStateOf(-1L) }
@@ -117,7 +117,6 @@ class MainActivity : ComponentActivity() {
         } catch(cancelled: CancellationException) { throw cancelled }
         catch(_: Exception) {
             bankReadError="Não foi possível abrir o extrato bancário. Tente atualizar novamente."
-            bankNotice=bankReadError
         }
     }
     val scope = rememberCoroutineScope()
@@ -138,6 +137,10 @@ class MainActivity : ComponentActivity() {
         handledFinanceReturn = financeReturn
     }
     var month by remember { mutableStateOf(YearMonth.now()) }
+    var projectionFilter by remember { mutableStateOf<ProjectionFilter?>(null) }
+    var ofxReview by remember { mutableStateOf<OfxReview?>(null) }
+    var ofxBusy by remember { mutableStateOf(false) }
+    var ofxError by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf("") }
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
     var selectedCard by remember { mutableStateOf<Card?>(null) }
@@ -158,13 +161,12 @@ class MainActivity : ComponentActivity() {
         if (bankPhase != null) return
         if (!bankPlugin.configured) { page = "Open Finance"; return }
         bankPhase = BankSyncPhase.CONNECTIONS
-        bankNotice = null
+        bankSyncError = null
         scope.launch {
             try {
-                val result = bankPlugin.sync { phase -> withContext(Dispatchers.Main) { bankPhase = phase } }
-                bankNotice = "Extrato bancário atualizado · ${result.imported} movimentos."
+                bankPlugin.sync { phase -> withContext(Dispatchers.Main) { bankPhase = phase } }
             } catch(cancelled: CancellationException) { throw cancelled }
-            catch(e: Exception) { bankNotice = bankFailure(e) }
+            catch(e: Exception) { bankSyncError = bankFailure(e) }
             finally { bankPhase = null }
         }
     }
@@ -191,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 } else committed.value?.let { current ->
                     try { withContext(Dispatchers.IO) { bankStore.pruneInvalidLinks(current) } }
                     catch(cancelled: CancellationException) { throw cancelled }
-                    catch(_: Exception) { bankNotice="Alteração salva. Não foi possível atualizar os vínculos bancários; tente atualizar o extrato." }
+                    catch(_: Exception) { message("Alteração salva. Não foi possível atualizar os vínculos bancários; tente atualizar o extrato.") }
                 }
             } catch(cancelled: CancellationException) { throw cancelled }
             catch(e: Exception) {
@@ -246,6 +248,28 @@ class MainActivity : ComponentActivity() {
             catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Falha ao ler backup.") }
         }
     }
+    val ofxPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            ofxBusy = true
+            ofxError = null
+            try {
+                val existing = ledgerSnapshot?.entries ?: snapshot?.entries.orEmpty()
+                ofxReview = withContext(Dispatchers.IO) {
+                    val rows = context.contentResolver.openInputStream(uri)?.use(OfxImport::read)
+                        ?: error("Não foi possível abrir o extrato.")
+                    val known = store.importedOfxIds()
+                    val name = runCatching {
+                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    }.getOrNull()?.take(160)?.ifBlank { "Arquivo OFX" } ?: "Arquivo OFX"
+                    OfxReview(rows, known, possibleOfxDuplicates(rows, existing, known), name)
+                }
+                page = "Revisar OFX"
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { message(error.message ?: "Não foi possível ler o extrato OFX.") }
+            finally { ofxBusy = false }
+        }
+    }
     var notificationsEnabled by remember { mutableStateOf(Reminders.enabled(context)) }
     var notificationsAllowed by remember { mutableStateOf(context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -255,14 +279,20 @@ class MainActivity : ComponentActivity() {
         if(allowed) { Reminders.configure(context,true); notificationsEnabled=true; message("Avisos diários ativados.") } else message("Notificações desativadas. Você pode ativá-las nas configurações do Android.")
     }
     val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
-    fun backFromPage() { page = if (page == "Notificações") notificationsFrom else "Planejar" }
+    fun backFromPage() {
+        page = when (page) {
+            "Notificações" -> notificationsFrom
+            "Revisar OFX" -> { ofxReview = null; "Extrato" }
+            else -> "Planejar"
+        }
+    }
     val reviewState = ledgerSnapshot?.takeIf { ledgerRevision == bankRevision && bankReadError == null }
     val latestReviews = ledgerSnapshot?.duplicateReviews.orEmpty()
     val pendingDuplicates = latestReviews.count { !it.automatic }
     var duplicateFeedback by remember { mutableStateOf<OpenFinanceStore.DuplicateUndo?>(null) }
-    BackHandler(page !in tabs) { backFromPage() }
+    BackHandler(page !in tabs) { if (page != "Revisar OFX" || !busy) backFromPage() }
     Scaffold(
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
+        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
             KattoThemeToggle()
             if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
                 val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
@@ -272,7 +302,7 @@ class MainActivity : ComponentActivity() {
             }
             IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
-        bottomBar={ KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") {page=it} },
+        bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;page=it } },
         floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(kattoIconVector("plus"),"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
@@ -293,8 +323,8 @@ class MainActivity : ComponentActivity() {
             if (page in listOf("Resumo", "Extrato", "Agenda", "Cartões")) {
                 MonthSelector(
                     month = month,
-                    prev = { month = month.minusMonths(1) },
-                    next = { month = month.plusMonths(1) },
+                    prev = { projectionFilter=null;month = month.minusMonths(1) },
+                    next = { projectionFilter=null;month = month.plusMonths(1) },
                     horizontalPadding = if (page == "Resumo") ScreenHorizontalPadding else Space.md,
                     tabularDigits = page == "Extrato",
                 )
@@ -318,11 +348,37 @@ class MainActivity : ComponentActivity() {
                         feedback = bankStore.reviewDuplicate(store.read(), pair, duplicate)
                     }
                 }
-                "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
-                "Extrato" -> Ledger(combined,month,bankPhase,bankNotice,::refreshBanks) { selectedEntry=s.entries.firstOrNull { entry -> entry.id == it.id } ?: it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
+                "Resumo" -> Overview(combined,month,{projectionFilter=null;page=it},{dialog="entry"},
+                    widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"},
+                    onProjectionEntries={projectionFilter=it;page="Extrato"})
+                "Extrato" -> Ledger(
+                    combined, month, bankPhase, bankSyncError ?: bankReadError,
+                    bankState?.bank?.let(::confirmedBankDates).orEmpty(), ::refreshBanks,
+                    onImport={ ofxPicker.launch(arrayOf("*/*")) }, importing=ofxBusy,
+                    projection=projectionFilter, onClearProjection={ projectionFilter=null },
+                    onCards={ page="Cartões" },
+                ) {
+                    selectedEntry=s.entries.firstOrNull { entry -> entry.id == it.id } ?: it
+                    dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
+                }
+                "Revisar OFX" -> {
+                    val review = ofxReview
+                    if (review == null) LaunchedEffect(Unit) { page = "Extrato" }
+                    else OfxReviewScreen(review, s.categories, busy, ofxError) { entries ->
+                        ofxError = null
+                        var imported = 0
+                        mutate(afterSuccess = {
+                            ofxReview = null
+                            projectionFilter = null
+                            month = YearMonth.from(LocalDate.parse(entries.maxOf(Entry::date)))
+                            page = "Extrato"
+                            message(if (imported == 1) "1 lançamento importado." else "$imported lançamentos importados.")
+                        }, onFailure = { ofxError = it }) { imported = store.importOfx(entries) }
+                    }
+                }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner { page=it }
-                "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } },onBankEntry={selectedEntry=it;dialog="bank-detail"})
+                "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"})
                 "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
@@ -354,8 +410,14 @@ class MainActivity : ComponentActivity() {
                     saveForm { store.updateCardAppearance(card.id, card.name, card.color, card.texture) }
                 }
             }
-            "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day,tag ->
-                val subscription=dialog=="subscription"; saveForm{store.saveRecurring(Recurring(title=title,amount=amount,kind=kind,category=category,day=day,subscription=subscription,tag=tag), generateThrough = month)}
+            "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day,tag,firstDue ->
+                val subscription = dialog == "subscription"
+                val start = firstDue?.let(YearMonth::from) ?: YearMonth.now()
+                saveForm {
+                    store.saveRecurring(Recurring(title=title, amount=amount, kind=kind, category=category,
+                        day=day, subscription=subscription, tag=tag, startMonth=start.toString(), annual=firstDue!=null),
+                        generateThrough = maxOf(month, YearMonth.now()))
+                }
             }
             "goal" -> GoalForm(initial=selectedGoal,planned=goalPlanned,onClose={dialog=""},onDelete=selectedGoal?.let { goal -> { saveForm{store.deleteGoal(goal.id)} } }) {name,target,date->
                 val editing=selectedGoal

@@ -2,15 +2,19 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.32.0
+## APK Android atual — 0.33.0
 
-[Baixar APK](downloads/Katto-0.32.0.apk) · [Google Drive](https://drive.google.com/file/d/1tDy_r3CYa5BvJ11BKwZkAV9YDk3XIOWm/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.33.0.apk) · [Google Drive](https://drive.google.com/file/d/11o3jDJ6zMOMPPp4mnZkKE0kOlCKE2dQi/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 O Open Finance identifica parcelas de cartão e recebimentos de salário quando há dados disponíveis. O Extrato concilia lançamentos manuais quando encontra uma correspondência única. Etiquetas de recorrência ajudam a identificar contas de aluguel, internet e celular.
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 
 Abra o sino no topo para revisar possíveis duplicatas entre lançamentos manuais e bancários. Confirme o vínculo para mostrar um lançamento no Extrato ou mantenha os dois. A decisão é preservada nas próximas sincronizações. Use **Desfazer** no aviso de confirmação para reabrir a revisão.
+
+No **Extrato**, use **Importar OFX** para revisar um arquivo em reais de uma conta corrente ou poupança e escolher quais linhas salvar no aparelho. O Katto usa o identificador do banco e da conta para reconhecer uma linha já importada. Sem identificador de transação, a proteção cobre a reimportação do arquivo idêntico. Extratos de cartão e arquivos com várias contas ficam fora desta versão.
+
+Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup v5 guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
 
 ## O que esta versão faz
 

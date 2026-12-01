@@ -27,6 +27,65 @@ class FinanceStoreTest {
     }
     @After fun cleanup() { store.close(); context.deleteDatabase("katto.db") }
 
+    @Test fun ofxImportIsIdempotentAcrossReopenAndBackupWhileKeepingEqualPurchases() {
+        val first = expense("ofx:first", 1890).copy(title = "Café", paid = true)
+        val second = first.copy(id = "ofx:second")
+        assertEquals(2, store.importOfx(listOf(first, second)))
+        store.close()
+        store = FinanceStore(context)
+        assertEquals(0, store.importOfx(listOf(first, second)))
+        assertEquals(setOf(first, second), store.read().entries.toSet())
+        store.deleteEntry(first.id)
+        val backup = store.exportBackup()
+        store.importBackup(backup)
+        assertEquals(0, store.importOfx(listOf(first, second)))
+        assertTrue(first.id in store.importedOfxIds())
+        assertEquals(listOf(second), store.read().entries)
+    }
+
+    @Test fun settlingAnInvoiceWithAnExistingOfxDebitKeepsOneCashMovement() {
+        val today = LocalDate.now()
+        val month = YearMonth.from(today)
+        val card = Card("test-card", "Cartão", 100_000, 10, 20)
+        store.saveCard(card)
+        val debit = expense("ofx:known-payment", 30_000).copy(paid = true)
+        store.importOfx(listOf(debit))
+        store.saveEntry(expense("card-purchase", 30_000).copy(cardId = card.id))
+        store.saveCardPayment(card.id, month, ofxId = debit.id)
+        val saved = store.read().entries
+        assertEquals("transfer", saved.single { it.id == debit.id }.kind)
+        assertEquals(0L, Finance.billDue(saved, card.id, month))
+        assertEquals(-30_000L, Finance.balance(saved))
+        assertEquals(0, store.importOfx(listOf(debit)))
+        val newRow = OfxRow("ofx:other", "Pagamento", today, -30_000, true)
+        assertTrue(newRow.id !in possibleOfxDuplicates(listOf(newRow), saved, emptySet()))
+        val manuallyRecorded = saved.single { it.id == debit.id }.copy(id = "manual-payment")
+        assertTrue(newRow.id in possibleOfxDuplicates(listOf(newRow), listOf(manuallyRecorded), emptySet()))
+    }
+
+    @Test fun annualSubscriptionGeneratesOnlyInItsMonthAndPreservesCadenceAfterRestore() {
+        val january = YearMonth.of(2026, 1)
+        val december = YearMonth.of(2026, 12)
+        val annual = Recurring("cloud", "Nuvem", 12_000, "expense", "subscriptions", 18, true, december.toString(), annual = true)
+        val monthly = Recurring("music", "Música", 3990, "expense", "subscriptions", 26, true, january.toString())
+        store.saveRecurring(annual)
+        store.saveRecurring(monthly)
+        store.generateMonth(december.minusMonths(1))
+        assertTrue(store.read().entries.none { it.id.startsWith("recurring:cloud:") })
+        store.generateMonth(december.plusMonths(1))
+        val annualEntry = store.read().entries.single { it.id.startsWith("recurring:cloud:") }
+        assertEquals("2026-12-18", annualEntry.date)
+        assertEquals(12_000L, annualEntry.amount)
+        assertEquals(1_000L, annual.annualCost / 12)
+        assertEquals(0L, Finance.balance(listOf(annualEntry), december.atEndOfMonth()))
+        store.saveEntry(annualEntry.copy(paid = true))
+        assertEquals(-12_000L, Finance.balance(store.read().entries))
+        store.importBackup(store.exportBackup())
+        assertEquals(setOf(annual, monthly), store.read().recurring.toSet())
+        store.generateMonth(december.plusYears(1))
+        assertEquals(setOf("2026-12-18", "2027-12-18"), store.read().entries.filter { it.id.startsWith("recurring:cloud:") }.map(Entry::date).toSet())
+    }
+
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
     private fun expectInvalid(action: () -> Unit) {
         try { action(); fail("A restauração deveria ser recusada.") } catch (_: IllegalArgumentException) { }
@@ -260,7 +319,7 @@ class FinanceStoreTest {
         assertEquals(after, store.read())
 
         val backup = store.exportBackup()
-        assertEquals(4, JSONObject(backup).getInt("version"))
+        assertEquals(5, JSONObject(backup).getInt("version"))
         store.importBackup(backup)
         assertEquals(after, store.read())
     }
@@ -506,13 +565,13 @@ class FinanceStoreTest {
         assertEquals(1, restored.entries.size)
     }
 
-    @Test fun versionFourRoundTripPreservesCategoryCardAndDashboardStyles() {
+    @Test fun backupRoundTripPreservesCategoryCardAndDashboardStyles() {
         store.saveCategory(store.read().categories.first { it.id == "food" }.copy(icon = "coffee", group = "lifestyle", color = "#654321"))
         store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#123456", texture = CardTexture.DIAGONAL))
         store.saveDashboardLayout(DashboardLayout().moved("categories", -1).moved("accounts", -1).toggled("evolution"))
         val expected = store.read()
         val backup = store.exportBackup()
-        assertEquals(4, JSONObject(backup).getInt("version"))
+        assertEquals(5, JSONObject(backup).getInt("version"))
         store.saveDashboardLayout(DashboardLayout())
         store.saveCategory(expected.categories.first { it.id == "food" }.copy(icon = "restaurant", group = "everyday"))
         store.importBackup(backup)
