@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0 — menu Planejar
+
+- Os atalhos de Planejar exibem apenas os títulos no Android e na prévia web.
+
 ## 0.28.0 — revisão de duplicatas e SVGs
 
 - Valores de duplicatas se alinham à direita e usam dígitos tabulares. Em telas estreitas ou com texto ampliado, ficam abaixo dos detalhes.

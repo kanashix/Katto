@@ -321,7 +321,7 @@ class MainActivity : ComponentActivity() {
                 "Resumo" -> Overview(combined,month,{page=it},{dialog="entry"},widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"})
                 "Extrato" -> Ledger(combined,month,bankPhase,bankNotice,::refreshBanks) { selectedEntry=s.entries.firstOrNull { entry -> entry.id == it.id } ?: it; dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail" }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
-                "Planejar" -> Planner(s) { page=it }
+                "Planejar" -> Planner { page=it }
                 "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth) } },onBankEntry={selectedEntry=it;dialog="bank-detail"})
                 "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})

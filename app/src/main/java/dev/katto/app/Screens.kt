@@ -449,19 +449,30 @@ private fun LedgerDayChart(
     }
 }
 
-@Composable fun MenuRow(title:String,detail:String,icon:ImageVector,onClick:()->Unit) {ListItem(modifier=Modifier.clickable(onClick=onClick),headlineContent={Text(title)},supportingContent={Text(detail)},leadingContent={Icon(icon,null)},trailingContent={Icon(kattoIconVector("right"),null)})}
-@Composable fun Planner(s:Snapshot,navigate:(String)->Unit) {
+@Composable
+private fun MenuRow(title: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) {
+    val supporting: (@Composable () -> Unit)? = if (detail == null) null else ({ Text(detail) })
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = { Text(title) },
+        supportingContent = supporting,
+        leadingContent = { Icon(icon, null) },
+        trailingContent = { Icon(kattoIconVector("right"), null) },
+    )
+}
+
+@Composable fun Planner(navigate: (String) -> Unit) {
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item{Text("Dê um destino ao seu dinheiro.",style=MaterialTheme.typography.headlineSmall)}
-        item{MenuRow("Cartões","${s.cards.size} cadastrados · faturas e parcelas",kattoIconVector("card")){navigate("Cartões")}}
-        item{MenuRow("Recorrências","Recebimentos e despesas fixas",kattoIconVector("repeat")){navigate("Recorrências")}}
-        item{MenuRow("Assinaturas","Renovações e custo mensal",kattoIconVector("repeat")){navigate("Assinaturas")}}
+        item{MenuRow("Cartões",kattoIconVector("card")){navigate("Cartões")}}
+        item{MenuRow("Recorrências",kattoIconVector("repeat")){navigate("Recorrências")}}
+        item{MenuRow("Assinaturas",kattoIconVector("repeat")){navigate("Assinaturas")}}
         item{HorizontalDivider()}
-        item{MenuRow("Cofrinhos","${money(s.goals.sumOf{it.saved})} guardados",kattoIconVector("pig")){navigate("Cofrinhos")}}
-        item{MenuRow("Investimentos","${money(s.investments.sumOf{it.current})} em posições manuais",kattoIconVector("trend")){navigate("Investimentos")}}
+        item{MenuRow("Cofrinhos",kattoIconVector("pig")){navigate("Cofrinhos")}}
+        item{MenuRow("Investimentos",kattoIconVector("trend")){navigate("Investimentos")}}
         item{HorizontalDivider()}
-        item{MenuRow("Categorias","Editar nomes, cores e ordem",kattoIconVector("grid")){navigate("Categorias")}}
-        item{MenuRow("Dados e privacidade","Backup, avisos e Open Finance",kattoIconVector("shield")){navigate("Dados e privacidade")}}
+        item{MenuRow("Categorias",kattoIconVector("grid")){navigate("Categorias")}}
+        item{MenuRow("Dados e privacidade",kattoIconVector("shield")){navigate("Dados e privacidade")}}
     }
 }
 
@@ -751,7 +762,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{Text("Receba avisos sobre contas vencidas ou que vencem nos próximos três dias. Os avisos não mostram valores na tela bloqueada. A verificação é diária, com horário flexível.")}
         item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
         item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
-        item{MenuRow("Open Finance","Contas e transações com Pluggy",kattoIconVector("bank"),onOpenFinance)}
+        item{MenuRow("Open Finance",kattoIconVector("bank"),"Contas e transações com Pluggy",onOpenFinance)}
         item{Text("Katto · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
     }
 }
