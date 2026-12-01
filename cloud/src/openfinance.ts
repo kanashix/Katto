@@ -6,6 +6,9 @@ import { timestamp } from './bank-normalizers';
 
 export const PUBLIC_ORIGIN = 'https://katto-pluggy-webhooks.katto-pluggy-cloud.workers.dev';
 type Provider = ReturnType<typeof createPluggyReader>;
+// This marker is set only by administrative linking of a pre-authorized personal Item.
+export const LINKED_MEUPLUGGY = 'linked-meupluggy';
+const MEUPLUGGY_CONNECTOR_ID = 200;
 interface Session {
   id: string; owner_id: string; device_id: string; provider_user_id: string;
   connection_id: string | null; state: string; expires_at: number;
@@ -55,10 +58,18 @@ async function body(request: Request, allowed: string[]): Promise<Record<string,
   } finally { clearTimeout(timer); }
 }
 
-function itemInfo(value: unknown) {
+function isUnassignedMeuPluggy(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const item = raw as { clientUserId?: unknown; connector?: { id?: unknown } };
+  return item.clientUserId == null && item.connector?.id === MEUPLUGGY_CONNECTOR_ID;
+}
+
+function itemInfo(value: unknown, allowLinkedMeuPluggy = false) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(502, 'INVALID_PROVIDER', 'Resposta bancária incompleta.');
   const item = value as Record<string, unknown>;
-  if (typeof item.id !== 'string' || !UUID_PATTERN.test(item.id) || typeof item.clientUserId !== 'string'
+  const userId = typeof item.clientUserId === 'string' && item.clientUserId !== LINKED_MEUPLUGGY
+    ? item.clientUserId : allowLinkedMeuPluggy && isUnassignedMeuPluggy(item) ? LINKED_MEUPLUGGY : null;
+  if (typeof item.id !== 'string' || !UUID_PATTERN.test(item.id) || userId === null
     || typeof item.status !== 'string' || !/^[A-Z][A-Z_0-9]{0,79}$/.test(item.status)) {
     return fail(502, 'INVALID_PROVIDER', 'Resposta bancária incompleta.');
   }
@@ -68,7 +79,7 @@ function itemInfo(value: unknown) {
   let updatedAt: string | null = null;
   try { updatedAt = timestamp(item.updatedAt); } catch { /* Incomplete Items cannot form snapshots. */ }
   const error = item.error && typeof item.error === 'object' ? item.error as Record<string, unknown> : {};
-  return { id: item.id.toLowerCase(), userId: item.clientUserId, status: item.status,
+  return { id: item.id.toLowerCase(), userId, status: item.status,
     execution: code(item.executionStatus), error: code(error.code), name, updatedAt };
 }
 
@@ -92,9 +103,9 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
   }
 
   // The tombstone blocks reads and webhooks while the remote delete is unresolved.
-  async function finishDisconnection(id: string, owner: string) {
+  async function finishDisconnection(id: string, owner: string, providerUserId: string) {
     try {
-      await provider.deleteItem(id);
+      if (providerUserId !== LINKED_MEUPLUGGY) await provider.deleteItem(id);
     } catch (error) {
       if (!(error instanceof ProviderError && error.code === 'provider_not_found')) throw error;
     }
@@ -107,15 +118,15 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
   }
 
   async function recoverDisconnections() {
-    const pending = await query(`SELECT id,owner_id FROM app_connections
+    const pending = await query(`SELECT id,owner_id,provider_user_id FROM app_connections
       WHERE client_id=? AND deleted_at IS NOT NULL AND status='KATTO_DISCONNECT_PENDING'
-      ORDER BY observed_at ASC LIMIT 5`, clientId).all<{ id: string; owner_id: string }>();
+      ORDER BY observed_at ASC LIMIT 5`, clientId).all<{ id: string; owner_id: string; provider_user_id: string }>();
     for (const row of pending.results) {
       // Rotate failures so a persistently unavailable item cannot block the rest.
       const attempt = await query(`UPDATE app_connections SET observed_at=?
         WHERE client_id=? AND id=? AND owner_id=? AND status='KATTO_DISCONNECT_PENDING'`, now(), clientId, row.id, row.owner_id).run();
       if (attempt.meta.changes !== 1) continue;
-      try { await finishDisconnection(row.id, row.owner_id); }
+      try { await finishDisconnection(row.id, row.owner_id, row.provider_user_id); }
       catch { /* Keep the tombstone for the next scheduled or manual attempt. */ }
     }
   }
@@ -178,10 +189,11 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
   }
 
   async function observeItem(raw: unknown): Promise<void> {
-    // Unrelated provider Items still pass through the original lifecycle inbox.
-    if (!raw || typeof raw !== 'object' || typeof (raw as Record<string, unknown>).clientUserId !== 'string'
-      || !(raw as {clientUserId: string}).clientUserId.startsWith('katto:')) return;
-    const item = itemInfo(raw);
+    if (!raw || typeof raw !== 'object') return;
+    const reference = (raw as Record<string, unknown>).clientUserId;
+    const linked = isUnassignedMeuPluggy(raw);
+    if (!linked && !(typeof reference === 'string' && reference.startsWith('katto:'))) return;
+    const item = itemInfo(raw, linked);
     const existing = await query(`SELECT owner_id,provider_user_id,deleted_at FROM app_connections
       WHERE client_id=? AND id=?`, clientId, item.id).first<Connection>();
     if (existing) {
@@ -215,7 +227,7 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
   }
 
   function requireCompleteItem(raw: unknown, row: Connection) {
-    const item = itemInfo(raw);
+    const item = itemInfo(raw, row.provider_user_id === LINKED_MEUPLUGGY);
     if (item.id !== row.id || item.userId !== row.provider_user_id) return fail(403, 'ITEM_NOT_OWNED', 'Autorização da conexão não corresponde.');
     const detail = (raw as Record<string, unknown>).statusDetail;
     const staleProduct = detail && typeof detail === 'object' && Object.values(detail).some(value =>
@@ -327,6 +339,9 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
         const data = await body(request, ['connectionId']);
         if (data.connectionId !== undefined && typeof data.connectionId !== 'string') return fail(400, 'INVALID_REQUEST', 'Conexão inválida.');
         const owned = typeof data.connectionId === 'string' ? await connection(data.connectionId, identity.ownerId) : null;
+        if (owned?.provider_user_id === LINKED_MEUPLUGGY) {
+          return fail(409, 'USE_MEUPLUGGY', 'Gerencie a autorização original no Meu Pluggy.');
+        }
         const id = crypto.randomUUID(), ticket = randomToken(), expiresAt = now() + 15 * 60_000;
         const providerUserId = owned?.provider_user_id ?? `katto:${identity.ownerId}:${id}`;
         await query(`INSERT INTO app_connect_sessions
@@ -358,14 +373,14 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
       if (ownedPath && request.method === 'DELETE') {
         const id = ownedPath[1].toLowerCase();
         const owner = identity.ownerId;
-        const row = UUID_PATTERN.test(id) ? await query('SELECT status,deleted_at FROM app_connections WHERE client_id=? AND id=? AND owner_id=?',
-          clientId, id, owner).first<{ status: string; deleted_at: number | null }>() : null;
+        const row = UUID_PATTERN.test(id) ? await query('SELECT status,deleted_at,provider_user_id FROM app_connections WHERE client_id=? AND id=? AND owner_id=?',
+          clientId, id, owner).first<{ status: string; deleted_at: number | null; provider_user_id: string }>() : null;
         if (!row) return fail(404, 'CONNECTION_NOT_FOUND', 'Conexão não encontrada.');
         if (row.deleted_at !== null && row.status === 'KATTO_DISCONNECTED') return json({ disconnected: true });
         const marked = await query(`UPDATE app_connections SET deleted_at=COALESCE(deleted_at,?),status='KATTO_DISCONNECT_PENDING',observed_at=?
           WHERE client_id=? AND id=? AND owner_id=? AND (deleted_at IS NULL OR status<>'KATTO_DISCONNECTED')`,
           now(), now(), clientId, id, owner).run();
-        if (marked.meta.changes === 1) await finishDisconnection(id, owner);
+        if (marked.meta.changes === 1) await finishDisconnection(id, owner, row.provider_user_id);
         return json({ disconnected: true });
       }
       const accountsPath = /^\/api\/open-finance\/connections\/([^/]+)\/accounts$/.exec(path);

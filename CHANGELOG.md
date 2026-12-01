@@ -1,5 +1,9 @@
 # Changelog
 
+## Serviço Open Finance
+
+- Permite vincular administrativamente uma conexão pessoal existente do MeuPluggy à conta Katto autorizada. O desligamento remove o vínculo no Katto e preserva a conexão original na Pluggy.
+
 ## 0.33.0 — extrato local e previsões
 
 - Importa OFX em reais no aparelho com revisão de linhas e categorias antes de salvar. A reimportação preserva lançamentos distintos de mesmo valor.

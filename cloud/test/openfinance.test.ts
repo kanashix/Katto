@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { DeviceAuthStore, randomToken, tokenHash } from '../src/device-auth';
-import { cleanupOpenFinance, createOpenFinanceApi } from '../src/openfinance';
+import { cleanupOpenFinance, createOpenFinanceApi, LINKED_MEUPLUGGY } from '../src/openfinance';
 import { ProviderError, type createPluggyReader } from '../src/provider';
 import type { BankAccount, TransactionsPage } from '../src/bank-normalizers';
 import type { Env } from '../src/types';
@@ -825,4 +825,36 @@ test('a revoked device cannot receive a delayed provider response', async (t) =>
   const response = await f.handle(`/api/open-finance/connections/${ITEM_A}/accounts`, 'GET', d.accessToken);
   assert.equal(response.status, 401);
   assert.equal(f.rows('SELECT * FROM app_authorized_accounts').length, 0);
+});
+
+test('existing personal MeuPluggy Item syncs only for its explicitly linked owner and detaches locally', async (t) => {
+  const f = fixture(t);
+  const owner = await f.device(OWNER_A), other = await f.device(OWNER_B);
+  const raw = f.item(ITEM_A, '', { clientUserId: null, connector: { id: 200, name: 'MeuPluggy' } });
+  const root = '/api/open-finance/connections';
+  const path = root + '/' + ITEM_A;
+  f.provider.items.set(ITEM_A, raw);
+  const stale = new Date(f.now() - 1000).toISOString();
+  await f.api.observeItem(raw);
+  assert.equal(f.rows('SELECT id FROM app_connections').length, 0);
+  f.sqlite.prepare(`INSERT INTO app_connections
+    (client_id,id,owner_id,provider_user_id,source_session,institution_name,status,provider_updated_at,observed_at)
+    VALUES (?,?,?,?,?,'MeuPluggy','UPDATED',?,?)`).run(CLIENT, ITEM_A, OWNER_A, LINKED_MEUPLUGGY, 'admin', stale, f.now());
+  await f.api.observeItem(raw);
+  assert.equal(f.row('SELECT execution_status FROM app_connections')?.execution_status, 'SUCCESS');
+  assert.equal((await f.handle(path + '/accounts', 'GET', other.accessToken)).status, 404);
+  f.provider.accounts.set(ITEM_A, [{ id: ACCOUNT_A, itemId: ITEM_A, name: 'Conta', currency: 'BRL', type: 'BANK', subtype: null, balanceMinor: 1000 }]);
+  const accounts = await f.handle(path + '/accounts', 'GET', owner.accessToken);
+  assert.equal(accounts.status, 200);
+  assert.equal((await accounts.json() as { accounts: unknown[] }).accounts.length, 1);
+  assert.equal((await f.handle(path + '/accounts/' + ACCOUNT_A + '/transactions', 'GET', owner.accessToken)).status, 200);
+  assert.equal((await f.handle('/api/open-finance/connect-sessions', 'POST', owner.accessToken, { connectionId: ITEM_A })).status, 409);
+  f.provider.items.set(ITEM_A, { ...raw, clientUserId: 'other-user' });
+  assert.equal((await f.handle(path + '/accounts', 'GET', owner.accessToken)).status, 403);
+  f.provider.items.set(ITEM_A, { ...raw, connector: {id: 1} });
+  assert.equal((await f.handle(path + '/accounts', 'GET', owner.accessToken)).status, 502);
+  assert.equal((await f.handle(path, 'DELETE', owner.accessToken)).status, 200);
+  assert(!f.provider.calls.some(call => call.operation === 'deleteItem'));
+  await f.api.observeItem(raw);
+  assert.equal((await f.handle(path + '/accounts', 'GET', owner.accessToken)).status, 404);
 });
