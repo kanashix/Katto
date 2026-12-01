@@ -479,7 +479,7 @@ private fun MenuRow(title: String, icon: ImageVector, detail: String? = null, on
 @Composable
 fun Planner(navigate: (String) -> Unit) {
     val rowSpacing = Arrangement.spacedBy(Space.md)
-    LazyColumn(contentPadding = contentPadding, verticalArrangement = rowSpacing) {
+    LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         item { Text("Dê um destino ao seu dinheiro.", style = MaterialTheme.typography.headlineSmall) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.0 — cabeçalho de Planejar
+
+- Aproxima o primeiro grupo do cabeçalho de Planejar no Android e na prévia web, preservando as linhas e os separadores.
+
 ## 0.31.0 — grupos de Planejar
 
 - Reduz o espaço entre os grupos de Planejar no Android e na prévia web, mantendo a altura das linhas e a separação visual.
