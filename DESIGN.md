@@ -219,3 +219,5 @@ Os cinco ajustes aprovados usam a mesma grade de 24 × 24 e transformam apenas o
 A lista usa a capa para identificar cada cartão pelo apelido, pela cor e por uma das quatro texturas (lisa, círculos, diagonais ou pontos). A arte ocupa uma região própria ao lado do texto para garantir a leitura da fatura e do vencimento. Ao tocar na capa, um painel reúne limite disponível, fechamento, parcelas e ações. Ele abre sobre a lista e preserva a posição dos cartões.
 
 O campo de nome existente funciona como apelido. A edição da capa mantém ID, limite, datas e vínculos de compras. A textura vai no JSON do cartão e do backup v4. Cartões e backups sem o campo usam capa lisa.
+
+<!-- Teste negativo isolado do GitHub Actions. Alteração intencional sem atualizar o arquivo auxiliar. -->
