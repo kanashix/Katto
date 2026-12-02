@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.39.0 — compras feitas no dia do fechamento
+
+- Compras feitas no dia do fechamento entram no próximo ciclo. O cadastro mostra o primeiro vencimento antes de salvar.
+- Corrige parcelamentos anteriores quando as datas correspondem à regra antiga e nenhuma fatura afetada tem pagamento registrado.
+
 ## 0.38.0 — Gastos pessoais e formas de pagamento de assinaturas
 
 - Adiciona Gastos pessoais à lista existente e desenhos próprios para Estudos, Café, Pets, Lazer e Outros.

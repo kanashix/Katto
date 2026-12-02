@@ -317,12 +317,12 @@ object Finance {
 
     fun cardOutstanding(entries: List<Entry>, cardId: String): Long = outstandingBills(entries.filter { it.cardId == cardId }).values.sum()
 
-    /** O primeiro vencimento respeita fechamento e meses curtos. No dia de fechamento entra na fatura atual. */
+    /** Compras a partir do dia de fechamento entram no próximo ciclo. */
     fun invoiceDueDate(purchaseDate: LocalDate, card: Card): LocalDate {
         validate(card)
         var closingMonth = YearMonth.from(purchaseDate)
         val close = dayInMonth(closingMonth, card.closingDay)
-        if (purchaseDate.isAfter(close)) closingMonth = closingMonth.plusMonths(1)
+        if (!purchaseDate.isBefore(close)) closingMonth = closingMonth.plusMonths(1)
         val dueMonth = if (card.dueDay <= card.closingDay) closingMonth.plusMonths(1) else closingMonth
         return dayInMonth(dueMonth, card.dueDay)
     }
@@ -357,6 +357,40 @@ object Finance {
                 purchaseDate = purchaseDate.toString(),
             ).also(::validate)
         }
+    }
+
+    /**
+     * Move only purchases whose stored dates match the old closing-day rule.
+     * Preserve an entire series if any affected invoice has a recorded payment.
+     */
+    internal fun closingDayCorrections(entries: List<Entry>, cards: List<Card>): List<Entry> {
+        val cardsById = cards.associateBy(Card::id)
+        val paidMonths = entries.asSequence()
+            .filter { it.cardId.isNotEmpty() && it.kind == "transfer" && it.paid }
+            .map { it.cardId to it.invoiceMonth }
+            .toHashSet()
+        return entries.asSequence()
+            .filter { it.cardId.isNotEmpty() && it.kind == "expense" && it.purchaseId.isNotEmpty() }
+            .groupBy { it.cardId to it.purchaseId }
+            .values.flatMap { series ->
+                val first = series.first()
+                val card = cardsById[first.cardId] ?: return@flatMap emptyList()
+                if (first.purchaseDate.isEmpty() || series.any {
+                    it.paid || it.purchaseDate != first.purchaseDate ||
+                        it.installmentCount != first.installmentCount || it.installment <= 0
+                } || series.distinctBy(Entry::installment).size != series.size) return@flatMap emptyList()
+                val purchase = LocalDate.parse(first.purchaseDate)
+                if (purchase != dayInMonth(YearMonth.from(purchase), card.closingDay)) return@flatMap emptyList()
+                val firstCorrectDueMonth = YearMonth.from(invoiceDueDate(purchase, card))
+                series.map { entry ->
+                    val next = firstCorrectDueMonth.plusMonths((entry.installment - 1).toLong())
+                    val previous = next.minusMonths(1)
+                    if (entry.date != dayInMonth(previous, card.dueDay).toString() ||
+                        (card.id to previous.toString()) in paidMonths || (card.id to next.toString()) in paidMonths
+                    ) return@flatMap emptyList()
+                    entry.copy(date = dayInMonth(next, card.dueDay).toString())
+                }
+            }
     }
 
     internal fun pendingInstallments(

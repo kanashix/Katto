@@ -163,6 +163,38 @@ class FinanceStoreTest {
         assertTrue(custom in store.read().categories)
     }
 
+    @Test fun closingDayRepairUpdatesUnpaidSeriesAcrossUpgradeAndRestoreOnlyOnce() {
+        val card = Card("closing-day", "Cartão", 0, 5, 10)
+        val paidCard = card.copy(id = "paid-card")
+        val futurePaidCard = card.copy(id = "future-paid-card")
+        listOf(card, paidCard, futurePaidCard).forEach(store::saveCard)
+        val date = LocalDate.of(2026, 11, 5)
+        val november = YearMonth.from(date)
+        fun oldSchedule(forCard: Card) = Finance.installmentEntries("Compra", 3000, 3, date, forCard, "food").map {
+            it.copy(date = LocalDate.parse(it.date).minusMonths(1).toString())
+        }
+        val unpaid = oldSchedule(card)
+        val protected = oldSchedule(paidCard)
+        val protectedByLaterInvoice = oldSchedule(futurePaidCard)
+        val older = unpaid[0].copy(id = "no-original-date", purchaseId = "legacy", purchaseDate = "", installmentCount = 1)
+        store.saveEntries(unpaid + protected + protectedByLaterInvoice + older)
+        store.saveCardPayment(paidCard.id, november)
+        store.saveCardPayment(futurePaidCard.id, november.plusMonths(2), amount = 500)
+        val oldBackup = store.exportBackup()
+        val oldSnapshot = store.read()
+        store.writableDatabase.version = 3
+        store.close()
+        store = FinanceStore(context)
+        val migrated = store.read().entries.associateBy(Entry::id)
+        assertEquals(listOf("2026-12-10", "2027-01-10", "2027-02-10"), unpaid.map { migrated.getValue(it.id).date })
+        (protected + protectedByLaterInvoice + older).forEach { assertEquals(it, migrated[it.id]) }
+        assertEquals(oldSnapshot.entries.filter { it.kind == "transfer" }.toSet(), migrated.values.filter { it.kind == "transfer" }.toSet())
+        store.importBackup(oldBackup)
+        assertEquals(migrated, store.read().entries.associateBy(Entry::id))
+        store.importBackup(store.exportBackup())
+        assertEquals(migrated, store.read().entries.associateBy(Entry::id))
+    }
+
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
     private fun expectInvalid(action: () -> Unit) {
         try { action(); fail("A restauração deveria ser recusada.") } catch (_: IllegalArgumentException) { }
@@ -612,7 +644,7 @@ class FinanceStoreTest {
         }
         store = FinanceStore(context)
         val restored = store.read()
-        assertEquals(3, store.readableDatabase.version)
+        assertEquals(4, store.readableDatabase.version)
         assertEquals(expectedEntries, restored.entries)
         assertEquals("#235A43", restored.cards.single().color)
         assertEquals("shopping-cart", restored.categories.single { it.id == "food" }.icon)

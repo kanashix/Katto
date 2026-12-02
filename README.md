@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.38.0
+## APK Android atual — 0.39.0
 
-[Baixar APK](downloads/Katto-0.38.0.apk) · [Google Drive](https://drive.google.com/file/d/1lY-VQX6rrJkeu5UbO0nOmVuASBgb5uwi/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.39.0.apk) · [Google Drive](https://drive.google.com/file/d/1zMxqx01ezbPDfbCr4TKVRVioxwBkr8s4/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 No Extrato, **Sincronizar** baixa os dados disponíveis na Pluggy. **Dados do banco** mostra o horário da última atualização da instituição confirmada na cópia local. As conexões espelhadas do Meu Pluggy seguem a atualização da conexão original.
 
@@ -19,6 +19,8 @@ Em **Dados e privacidade**, use **Importar OFX** para revisar um arquivo em reai
 Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup v5 guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
 
 Em **Assinaturas**, escolha **Cartão** ou **Pix** ao cadastrar. Toque em uma assinatura para alterar a forma de pagamento. Cadastros antigos ficam em **Forma de pagamento a definir** até receberem uma escolha. Esse agrupamento organiza as recorrências e usa o mesmo fluxo de confirmação de lançamentos do Extrato.
+
+Em **Cartões**, compras feitas a partir do dia de fechamento entram no próximo ciclo. A data original da compra permanece registrada, e o formulário mostra o primeiro vencimento antes de salvar. A atualização corrige parcelas antigas que correspondem à regra anterior quando as faturas afetadas estão sem pagamento registrado.
 
 ## O que esta versão faz
 

@@ -50,9 +50,21 @@ class FinanceTest {
         assertEquals(LocalDate.of(2028, 2, 29), Finance.dayInMonth(YearMonth.of(2028, 2), 31))
         assertEquals(LocalDate.of(2027, 2, 28), Finance.dayInMonth(YearMonth.of(2027, 2), 31))
     }
-    @Test fun closingDayBelongsToCurrentStatement() {
-        assertEquals(LocalDate.of(2026, 12, 5), Finance.invoiceDueDate(LocalDate.of(2026, 11, 20), card))
+    @Test fun closingDayBelongsToNextStatement() {
+        assertEquals(LocalDate.of(2026, 12, 5), Finance.invoiceDueDate(LocalDate.of(2026, 11, 19), card))
+        assertEquals(LocalDate.of(2027, 1, 5), Finance.invoiceDueDate(LocalDate.of(2026, 11, 20), card))
         assertEquals(LocalDate.of(2027, 1, 5), Finance.invoiceDueDate(LocalDate.of(2026, 11, 21), card))
+    }
+    @Test fun novemberClosingDayPurchaseStartsInDecemberAndKeepsOriginalDate() {
+        val sameMonthCard = card.copy(closingDay = 5, dueDay = 10)
+        val purchase = LocalDate.of(2026, 11, 5)
+        assertEquals(LocalDate.of(2026, 11, 10), Finance.invoiceDueDate(purchase.minusDays(1), sameMonthCard))
+        assertEquals(LocalDate.of(2026, 12, 10), Finance.invoiceDueDate(purchase.plusDays(1), sameMonthCard))
+        val rows = Finance.installmentEntries("Compra", 3000, 3, purchase, sameMonthCard, "food")
+        assertEquals(listOf("2026-12-10", "2027-01-10", "2027-02-10"), rows.map(Entry::date))
+        assertEquals(List(3) { "2026-11-05" }, rows.map(Entry::purchaseDate))
+        assertEquals(0L, Finance.billDue(rows, sameMonthCard.id, november))
+        assertEquals(1000L, Finance.billDue(rows, sameMonthCard.id, november.plusMonths(1)))
     }
     @Test fun dueDayAfterClosingStaysInSameMonth() {
         assertEquals(LocalDate.of(2026, 11, 25), Finance.invoiceDueDate(LocalDate.of(2026, 11, 3), card.copy(closingDay = 10, dueDay = 25)))

@@ -13,15 +13,16 @@ import java.io.StringReader
 import java.time.YearMonth
 
 /** Banco privado do aplicativo. Toda restauração é validada antes da transação destrutiva. */
-class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 3) {
+class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         TABLES.forEach { db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)") }
         defaultCategories().forEach { insert(db, "categories", it.id, Json.category(it)) }
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion in 1..2 && newVersion == 3) { "Migração de banco não implementada para $oldVersion → $newVersion." }
+        require(oldVersion in 1..3 && newVersion == 4) { "Migração de banco não implementada para $oldVersion → $newVersion." }
         if (oldVersion == 1) db.execSQL("CREATE TABLE preferences (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
-        ensurePersonalCategory(db)
+        if (oldVersion < 3) ensurePersonalCategory(db)
+        correctClosingDayPurchases(db)
     }
 
     private fun ensurePersonalCategory(db: SQLiteDatabase) {
@@ -29,6 +30,15 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         if (categories.any { it.id == personalCategory.id }) return
         val position = ((categories.maxOfOrNull(Category::position) ?: -1) + 1).coerceAtMost(100_000)
         insert(db, "categories", personalCategory.id, Json.category(personalCategory.copy(position = position)))
+    }
+
+    private fun correctClosingDayPurchases(db: SQLiteDatabase) {
+        val cards = rows("cards", db).map(Json::card)
+        if (cards.isEmpty()) return
+        val entries = rows("entries", db).map(Json::entry)
+        Finance.closingDayCorrections(entries, cards).forEach { entry ->
+            insert(db, "entries", entry.id, Json.entry(entry))
+        }
     }
 
     @Synchronized fun read(): Snapshot = transaction {
@@ -321,6 +331,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
                 decoded.getValue(table).forEach { insert(db, table, it.getString("id"), it) }
             }
             ensurePersonalCategory(db)
+            correctClosingDayPurchases(db)
         }
     }
 

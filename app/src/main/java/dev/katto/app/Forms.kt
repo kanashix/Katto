@@ -141,7 +141,8 @@ fun validDay(day:String)=day.toIntOrNull()?.also{require(it in 1..31){"O dia dev
         categoryError?.let { FieldIssueText(it) }
         if(fixedCard!=null) {
             Field("Quantidade de parcelas",count,{count=it},true)
-            Text("O primeiro vencimento será calculado pelo fechamento do cartão. O total será distribuído sem perder centavos.",style=MaterialTheme.typography.bodySmall)
+            val firstDue = Finance.invoiceDueDate(date, fixedCard)
+            Text("Primeiro vencimento em ${firstDue.displayDate()}. Compras a partir do fechamento entram na próxima fatura.", style = MaterialTheme.typography.bodySmall)
         } else Row(verticalAlignment=Alignment.CenterVertically) {Checkbox(paid,{paid=it});Text(if(kind=="income")"Já recebi este valor" else "Já paguei este valor")}
     }
 }
