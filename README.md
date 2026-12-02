@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.36.0
+## APK Android atual — 0.37.0
 
-[Baixar APK](downloads/Katto-0.36.0.apk) · [Google Drive](https://drive.google.com/file/d/1hNoHfJyCurnn0-DnuF0R9afqm2t8xluA/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.37.0.apk) · [Google Drive](https://drive.google.com/file/d/13oDRDPmQ-hoXA246H6b7NaAWgoKELR24/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 No Extrato, **Sincronizar** baixa os dados disponíveis na Pluggy. **Dados do banco** mostra o horário da última atualização da instituição confirmada na cópia local. As conexões espelhadas do Meu Pluggy seguem a atualização da conexão original.
 
@@ -26,7 +26,7 @@ Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas l
 | Extrato | Lançamentos agrupados por data, busca e filtros, status bancário compacto e revisão de categorias. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |
-| Cartões | Cadastro de limite/fechamento/vencimento e escolha de cor do cartão; compra em até 360 parcelas; faturas por mês, dívida total, limite disponível e parcelas em faturas ainda pendentes; quitação integral manual. |
+| Cartões | Capas personalizadas e compras em até 360 parcelas. Toque em uma parcela manual para editar descrição, valor ou categoria, ou para excluir apenas aquela parcela. Faturas com pagamento registrado preservam suas parcelas. Excluir cartão com histórico o arquiva e mantém as faturas acessíveis. |
 | Recorrências | Receitas/despesas mensais e assinaturas; geração idempotente ao abrir o mês; encerramento de novas gerações preservando histórico. |
 | Categorias | Criar, renomear, escolher ícone/cor/grupo e reordenar; identificadores estáveis preservam o histórico. |
 | Cofrinhos | Reservas sem prazo e Metas com data, barra animada, edição e cálculo mensal em centavos. Guardar/resgatar altera caixa e reserva atomicamente; planejar não movimenta dinheiro. |

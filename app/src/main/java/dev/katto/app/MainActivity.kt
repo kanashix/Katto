@@ -377,7 +377,7 @@ class MainActivity : ComponentActivity() {
                 }
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner { page=it }
-                "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"})
+                "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
                 "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
@@ -404,6 +404,21 @@ class MainActivity : ComponentActivity() {
                 saveForm{ if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) }
             }
             "card" -> CardForm(null, { dialog = "" }) { card -> saveForm { store.saveCard(card) } }
+            "remove-card" -> selectedCard?.let { card ->
+                val hasHistory = s.entries.any { it.cardId == card.id }
+                AlertDialog(
+                    onDismissRequest = { if (!busy) dialog = "" },
+                    title = { Text("Excluir ${card.name}?") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text(if (hasHistory) "O cartão sairá da lista de ativos. Parcelas, faturas e pagamentos ficarão em cartões arquivados." else "O cartão será removido da sua lista.")
+                            formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    },
+                    confirmButton = { TextButton(enabled = !busy, onClick = { saveForm { store.removeCard(card.id) } }) { Text("Excluir cartão") } },
+                    dismissButton = { TextButton(enabled = !busy, onClick = { dialog = "" }) { Text("Cancelar") } },
+                )
+            }
             "card-cover" -> selectedCard?.let { initial ->
                 CardForm(initial, { dialog = "" }) { card ->
                     saveForm { store.updateCardAppearance(card.id, card.name, card.color, card.texture) }
@@ -448,7 +463,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={saveForm{store.saveEntry(entry.copy(paid=!entry.paid))}},onDelete={saveForm{store.deleteEntry(entry.id)}},onUpdate={updated->saveForm{store.saveEntry(updated)}}) }
+            "detail" -> selectedEntry?.let { entry -> EntryDetail(entry,s,{dialog=""},onPaid={saveForm{store.saveEntry(entry.copy(paid=!entry.paid))}},onDelete={saveForm{store.deleteEntry(entry.id)}},onUpdate={updated->saveForm{
+                if (entry.cardId.isNotEmpty() && entry.kind == "expense") store.updateCardInstallment(entry.id, updated.title, updated.amount, updated.category)
+                else store.saveEntry(updated)
+            }}) }
         }
     }
     }

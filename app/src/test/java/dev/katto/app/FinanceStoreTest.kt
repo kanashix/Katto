@@ -86,6 +86,43 @@ class FinanceStoreTest {
         assertEquals(setOf("2026-12-18", "2027-12-18"), store.read().entries.filter { it.id.startsWith("recurring:cloud:") }.map(Entry::date).toSet())
     }
 
+    @Test fun editingAndDeletingOneCardInstallmentPreservesOtherDatesAfterRestore() {
+        val card = Card("card", "Cartão", 0, 5, 10)
+        store.saveCard(card)
+        val purchaseDate = LocalDate.of(2026, 1, 4)
+        val installments = Finance.installmentEntries("Compra", 9000, 3, purchaseDate, card, "food")
+        store.saveEntries(installments)
+        store.updateCardInstallment(installments[0].id, "Compra corrigida", 2800, "food")
+        store.deleteEntry(installments[1].id)
+        store.importBackup(store.exportBackup())
+        val entries = store.read().entries.associateBy(Entry::id)
+        assertEquals(installments[0].copy(title = "Compra corrigida", amount = 2800), entries[installments[0].id])
+        assertFalse(installments[1].id in entries)
+        assertEquals(installments[2], entries[installments[2].id])
+        assertEquals(2800L, Finance.billDue(entries.values.toList(), card.id, YearMonth.of(2026, 1)))
+    }
+
+    @Test fun archivedCardsKeepPaymentHistoryAndRejectNewPurchases() {
+        val card = Card("card", "Cartão", 0, 5, 10)
+        val unused = card.copy(id = "unused")
+        store.saveCard(card)
+        store.saveCard(unused)
+        val installments = Finance.installmentEntries("Compra", 9000, 3, LocalDate.of(2026, 1, 4), card, "food")
+        store.saveEntries(installments)
+        store.saveCardPayment(card.id, YearMonth.of(2026, 1), amount = 1000)
+        expectInvalid { store.updateCardInstallment(installments[0].id, "Alteração", 500, "food") }
+        expectInvalid { store.deleteEntry(installments[0].id) }
+        assertEquals(2000L, Finance.billDue(store.read().entries, card.id, YearMonth.of(2026, 1)))
+        store.removeCard(card.id)
+        store.removeCard(unused.id)
+        store.importBackup(store.exportBackup())
+        assertEquals(listOf(card.copy(archived = true)), store.read().cards)
+        assertEquals(4, store.read().entries.size)
+        expectInvalid { store.saveEntries(Finance.installmentEntries("Nova compra", 2000, 1, LocalDate.of(2026, 4, 1), card, "food")) }
+        store.saveCardPayment(card.id, YearMonth.of(2026, 1))
+        assertEquals(0L, Finance.billDue(store.read().entries, card.id, YearMonth.of(2026, 1)))
+    }
+
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
     private fun expectInvalid(action: () -> Unit) {
         try { action(); fail("A restauração deveria ser recusada.") } catch (_: IllegalArgumentException) { }

@@ -149,7 +149,6 @@ fun validDay(day:String)=day.toIntOrNull()?.also{require(it in 1..31){"O dia dev
 @Composable
 fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var limit by remember { mutableStateOf("") }
     var closing by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
     var color by remember { mutableStateOf(initial?.color ?: cardColorChoices.first().first) }
@@ -158,7 +157,7 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
         val nickname = atField("Apelido do cartão") { validTitle(name) }
         onSave(initial?.copy(name = nickname, color = color, texture = texture) ?: Card(
             name = nickname,
-            limit = atField("Limite em reais") { readMoneyInput(limit) },
+            limit = 0,
             closingDay = atField("Fechamento") { validDay(closing) },
             dueDay = atField("Vencimento") { validDay(due) },
             color = color,
@@ -176,7 +175,6 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
             }
         }
         if (initial == null) {
-            MoneyField("Limite em reais", limit) { limit = it }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 Column(Modifier.weight(1f)) { Field("Fechamento", closing, { closing = it }, true, "Dia do mês") }
                 Column(Modifier.weight(1f)) { Field("Vencimento", due, { due = it }, true, "Dia do mês") }
@@ -368,22 +366,56 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     val operation=LocalFormOperation.current
     val isAsset=e.assetId.isNotEmpty()
     val isCard=e.cardId.isNotEmpty()
+    val installment = isCard && e.kind == "expense"
+    val hasPayment = installment && Finance.hasInvoicePayment(s.entries, e)
+    if (editing && installment) {
+        CardInstallmentForm(e, s, onClose, onUpdate)
+        return
+    }
     val status = if (isCard && e.kind == "expense") {
         if (pending(e, s)) "Fatura pendente" else "Fatura paga"
     } else if (e.paid) "Realizado" else "Previsto"
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
-    AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if(deleting)"Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
+    AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if (deleting && installment) "Excluir parcela?" else if (deleting) "Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
         val dateLabel = if (isCard && e.kind == "expense") "Vencimento em " else ""
         Text("${money(e.amount)} · ${categoryName(s,e.category)}\n$dateLabel${LocalDate.parse(e.date).displayDate()} · $status")
         if (e.purchaseDate.isNotEmpty()) Text("Compra em ${LocalDate.parse(e.purchaseDate).displayDate()}")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
-        else if(deleting)Text("${if(e.installmentCount>1)"Apenas esta parcela será excluída." else "Este registro será excluído."} A ação não pode ser desfeita.")
+        else if(deleting)Text(if (installment) "Só esta parcela será excluída. As outras parcelas e seus vencimentos serão preservados." else "Este registro será excluído. A ação não pode ser desfeita.")
         else {
             if(!isCard) {OutlinedButton(enabled=!operation.busy,onClick=onPaid){Text(if(e.paid)"Marcar como pendente" else if(e.kind=="income")"Confirmar recebimento" else "Confirmar pagamento")};TextButton(enabled=!operation.busy,onClick={editing=true}){Text("Editar lançamento")}}
-            if(isCard && e.kind=="expense")Text("Gerencie o pagamento pela fatura na tela Cartões.")
-            TextButton(enabled=!operation.busy,onClick={deleting=true}){Text("Excluir registro",color=MaterialTheme.colorScheme.error)}
+            if (hasPayment) {
+                Text("Esta fatura já tem pagamento registrado.")
+            } else {
+                if (installment) TextButton(enabled = !operation.busy, onClick = { editing = true }) { Text("Editar parcela") }
+                TextButton(enabled = !operation.busy, onClick = { deleting = true }) {
+                    Text(if (installment) "Excluir parcela" else "Excluir registro", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     }},confirmButton={TextButton(enabled=!operation.busy,onClick={if(deleting)onDelete() else onClose()}){Text(if(deleting)"Excluir" else "Fechar")}},dismissButton={if(deleting)TextButton(enabled=!operation.busy,onClick={deleting=false}){Text("Cancelar")}})
+}
+
+
+@Composable
+private fun CardInstallmentForm(entry: Entry, snapshot: Snapshot, onClose: () -> Unit, onUpdate: (Entry) -> Unit) {
+    var title by remember(entry.id) { mutableStateOf(entry.title) }
+    var amount by remember(entry.id) { mutableStateOf(entry.amount.toString()) }
+    var category by remember(entry.id) { mutableStateOf(entry.category) }
+    val amountLabel = "Valor da parcela em reais"
+    FormSheet("Editar parcela", onClose, {
+        onUpdate(entry.copy(
+            title = atField("Descrição") { validTitle(title) },
+            amount = atField(amountLabel) { readMoneyInput(amount) },
+            category = category,
+        ))
+    }) {
+        Text("Vence em ${LocalDate.parse(entry.date).displayDate()}")
+        Field("Descrição", title, { title = it })
+        MoneyField(amountLabel, amount) { amount = it }
+        Text("Categoria", style = MaterialTheme.typography.labelLarge)
+        Choices(snapshot.categories.filter { it.group != "income" }.map { it.id to it.name }, category) { category = it }
+    }
 }

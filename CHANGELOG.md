@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.0 — gerenciamento de parcelas e cartões
+
+- Remove o limite do cadastro e dos detalhes do cartão e prioriza a lista de parcelas da fatura.
+- Permite editar e excluir parcelas manuais de faturas sem pagamento registrado.
+- Exclui cartões vazios e arquiva cartões com histórico, preservando faturas e pagamentos.
+
 ## 0.36.0 — área segura da navegação e sincronização bancária
 
 - Respeita a área reservada à navegação do Android por gestos ou botões.

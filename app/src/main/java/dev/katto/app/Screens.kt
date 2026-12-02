@@ -592,9 +592,13 @@ fun CardsScreen(
     onPurchase: (Card) -> Unit,
     onPay: (Card, String?) -> Unit,
     onBankEntry: (Entry) -> Unit,
+    onInstallment: (Entry) -> Unit,
+    onRemove: (Card) -> Unit,
 ) {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var pay by remember { mutableStateOf<Card?>(null) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val visibleCards = s.cards.filter { it.archived == showArchived }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val invoices = remember(s.entries, m, bills) { Finance.cardInvoices(s.entries, m, bills) }
     val dueFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
@@ -607,18 +611,21 @@ fun CardsScreen(
 
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FilledTonalButton(onClick = onAdd) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                if (!showArchived) FilledTonalButton(onClick = onAdd) {
                     Icon(kattoIconVector("plus"), null)
                     Spacer(Modifier.width(Space.sm))
                     Text("Adicionar cartão")
                 }
+                if (s.cards.any(Card::archived)) TextButton(onClick = { showArchived = !showArchived }) {
+                    Text(if (showArchived) "Ver cartões ativos" else "Ver cartões arquivados")
+                }
             }
         }
-        if (s.cards.isEmpty() && bankInstallments.isEmpty()) {
+        if (visibleCards.isEmpty() && bankInstallments.isEmpty() && !showArchived) {
             item { EmptyState("Seus cartões", "Cadastre um cartão para acompanhar faturas e parcelas.") }
         }
-        items(s.cards, key = { it.id }) { card ->
+        items(visibleCards, key = { it.id }) { card ->
             val dueDate = Finance.dayInMonth(m, card.dueDay).format(dueFormatter)
             val invoice = invoices[card.id]
             CardVisual(
@@ -629,7 +636,7 @@ fun CardsScreen(
                 },
             )
         }
-        if (bankInstallments.isNotEmpty()) {
+        if (!showArchived && bankInstallments.isNotEmpty()) {
             item { Heading("Parcelas do Open Finance") }
             items(bankInstallments, key = { it.id }) { entry ->
                 EntryRow(entry, s, tabularDigits = true) { onBankEntry(entry) }
@@ -637,10 +644,9 @@ fun CardsScreen(
         }
     }
 
-    s.cards.firstOrNull { it.id == detailId }?.let { card ->
+    visibleCards.firstOrNull { it.id == detailId }?.let { card ->
         val invoice = invoices[card.id]
         val due = invoice?.due ?: 0L
-        val outstanding = remember(bills, card.id) { bills.entries.sumOf { (key, total) -> if (key.first == card.id) total else 0L } }
         val remaining = remember(s.entries, bills) { Finance.pendingInstallments(s.entries, bills) }
         val purchases = invoice?.purchases.orEmpty()
         ModalBottomSheet(onDismissRequest = { detailId = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -673,31 +679,16 @@ fun CardsScreen(
                         }
                     }
                 }
-                item {
-                    KattoPanel {
-                        Text("Limite disponível", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(money((card.limit - outstanding).coerceAtLeast(0)), style = MaterialTheme.typography.titleLarge)
-                        LinearProgressIndicator(
-                            progress = { (outstanding.toFloat() / card.limit).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text("${money(outstanding)} comprometidos de ${money(card.limit)}, incluindo parcelas futuras.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        Button(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
-                        OutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (invoice?.status == InvoiceStatus.PAID) "Fatura paga" else "Pagar fatura")
-                        }
-                        TextButton(onClick = { detailId = null; onCustomize(card) }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar capa") }
-                    }
-                }
-                item { Heading("Nesta fatura") }
+                item { Heading("Parcelas nesta fatura") }
                 if (purchases.isEmpty()) item { Text("Nenhuma compra nesta fatura.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(purchases, key = { it.id }) { entry ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = Space.sm),
+                        Modifier.fillMaxWidth()
+                            .clickable(role = Role.Button, onClickLabel = "Abrir parcela de ${entry.title}") {
+                                detailId = null
+                                onInstallment(entry)
+                            }
+                            .heightIn(min = Space.xxl).padding(vertical = Space.sm),
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -714,6 +705,21 @@ fun CardsScreen(
                             Text("Parcela ${entry.installment} de ${entry.installmentCount} · ${remaining[entry.purchaseId] ?: 0} em faturas pendentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(money(entry.amount), style = MaterialTheme.typography.titleSmall)
+                        Icon(kattoIconVector("right"), null)
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        if (!card.archived) Button(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
+                        OutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (invoice?.status == InvoiceStatus.PAID) "Fatura paga" else "Pagar fatura")
+                        }
+                        if (!card.archived) {
+                            TextButton(onClick = { detailId = null; onCustomize(card) }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar capa") }
+                            TextButton(onClick = { detailId = null; onRemove(card) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Excluir cartão", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }

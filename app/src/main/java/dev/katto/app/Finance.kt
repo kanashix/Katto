@@ -40,7 +40,7 @@ data class Category(
 )
 data class Card(
     val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int,
-    val color: String = "#235A43", val texture: CardTexture = CardTexture.PLAIN,
+    val color: String = "#235A43", val texture: CardTexture = CardTexture.PLAIN, val archived: Boolean = false,
 )
 
 enum class CardTexture(val key: String, val label: String) {
@@ -157,7 +157,7 @@ object Finance {
     }
     fun validate(c: Card) {
         text(c.id); text(c.name)
-        require(c.limit in 1..MAX_AMOUNT) { "Limite inválido." }
+        require(c.limit in 0..MAX_AMOUNT) { "Limite inválido." }
         require(c.closingDay in 1..31 && c.dueDay in 1..31) { "Dia deve estar entre 1 e 31." }
         require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor do cartão inválida." }
     }
@@ -246,6 +246,9 @@ object Finance {
     }
 
     private fun cashDate(entry: Entry): LocalDate = LocalDate.parse(entry.settledOn.ifEmpty { entry.date })
+
+    internal fun hasInvoicePayment(entries: List<Entry>, entry: Entry): Boolean =
+        entries.any { it.cardId == entry.cardId && it.kind == "transfer" && it.paid && it.invoiceMonth == entry.date.take(7) }
 
     internal data class CardInvoice(val purchases: List<Entry>, val due: Long, val paidOn: LocalDate?) {
         val total = purchases.sumOf { it.amount }

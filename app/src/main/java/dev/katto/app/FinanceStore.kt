@@ -54,6 +54,10 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             Finance.validate(it)
         }
         validateReferences(normalized, emptyList(), before)
+        val archivedCards = before.cards.filter(Card::archived).mapTo(HashSet(), Card::id)
+        require(normalized.none { it.kind == "expense" && it.cardId in archivedCards && previousEntries[it.id]?.cardId != it.cardId }) {
+            "Este cartão está arquivado."
+        }
         normalized.forEach {
             insert(db, "entries", it.id, Json.entry(it))
             db.delete("deleted_occurrences", "id = ?", arrayOf(it.id))
@@ -78,8 +82,21 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         newEntries.size
     }
 
+    @Synchronized internal fun updateCardInstallment(id: String, title: String, amount: Long, category: String) = transaction {
+        val snapshot = read()
+        val installment = snapshot.entries.firstOrNull { it.id == id && it.cardId.isNotEmpty() && it.kind == "expense" }
+            ?: error("Parcela não encontrada.")
+        require(!Finance.hasInvoicePayment(snapshot.entries, installment)) { "A fatura desta parcela já tem pagamento registrado." }
+        saveEntry(installment.copy(title = title, amount = amount, category = category))
+    }
+
     @Synchronized fun deleteEntry(id: String) = transaction { db ->
-        require(read().entries.none { it.id == id && it.assetId.isNotEmpty() }) { "Use aporte ou resgate para ajustar transferências patrimoniais." }
+        val snapshot = read()
+        val entry = snapshot.entries.firstOrNull { it.id == id }
+        require(entry == null || entry.assetId.isEmpty()) { "Use aporte ou resgate para ajustar transferências patrimoniais." }
+        if (entry != null && entry.cardId.isNotEmpty() && entry.kind == "expense") {
+            require(!Finance.hasInvoicePayment(snapshot.entries, entry)) { "A fatura desta parcela já tem pagamento registrado." }
+        }
         db.delete("entries", "id = ?", arrayOf(id))
         if (id.startsWith("recurring:") || id.startsWith("ofx:")) insert(db, "deleted_occurrences", id, JSONObject().put("id", id))
     }
@@ -108,6 +125,16 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         Finance.validate(updated)
         insert(db, "cards", id, Json.card(updated))
     }
+    @Synchronized internal fun removeCard(id: String) = transaction { db ->
+        val snapshot = read()
+        val card = snapshot.cards.firstOrNull { it.id == id } ?: error("Cartão não encontrado.")
+        if (snapshot.entries.any { it.cardId == id }) {
+            insert(db, "cards", id, Json.card(card.copy(archived = true)))
+        } else {
+            db.delete("cards", "id = ?", arrayOf(id))
+        }
+    }
+
     @Synchronized fun saveRecurring(recurring: Recurring, generateThrough: YearMonth? = null) = transaction { db ->
         Finance.validate(recurring)
         validateReferences(emptyList(), listOf(recurring), read())
@@ -397,12 +424,13 @@ private object Json {
         val id = j.getString("id")
         return Category(id, j.getString("name"), j.getString("color"), integer(j, "position"), optionalString(j, "icon", CategoryStyles.defaultIcon(id)), optionalString(j, "group", CategoryStyles.defaultGroup(id)))
     }
-    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color).put("texture", c.texture.key)
+    fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color).put("texture", c.texture.key).put("archived", c.archived)
     fun card(j: JSONObject): Card {
         val texture = optionalString(j, "texture", CardTexture.PLAIN.key)
         return Card(
             j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"),
             optionalString(j, "color", "#235A43"), CardTexture.entries.firstOrNull { it.key == texture } ?: CardTexture.PLAIN,
+            archived = j.has("archived") && bool(j, "archived"),
         )
     }
     fun dashboard(layout: DashboardLayout): JSONObject = JSONObject().put("id", "dashboard").put("order", JSONArray(layout.order)).put("hidden", JSONArray(layout.hidden.sorted()))
