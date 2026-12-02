@@ -164,6 +164,11 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             ?: error("Assinatura não encontrada.")
         val updated = rule.copy(payment = payment)
         Finance.validate(updated)
+        if (rule.payment != null && rule.payment != payment) {
+            val occurrenceKey = "recurring:$id"
+            read().entries.filter { it.id.substringBeforeLast(':') == occurrenceKey && it.subscriptionPayment == null }
+                .forEach { entry -> insert(db, "entries", entry.id, Json.entry(entry.copy(subscriptionPayment = rule.payment))) }
+        }
         insert(db, "recurring", id, Json.recurring(updated))
     }
 
@@ -323,7 +328,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     @Synchronized fun importBackup(content: String) {
-        val decoded = validateBackup(content)
+        val (version, decoded) = validateBackup(content)
         // Nada é excluído até que todas as coleções tenham passado pela validação.
         transaction { db ->
             TABLES.forEach { table ->
@@ -331,11 +336,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
                 decoded.getValue(table).forEach { insert(db, table, it.getString("id"), it) }
             }
             ensurePersonalCategory(db)
-            correctClosingDayPurchases(db)
+            if (version < CLOSING_DAY_BACKUP_VERSION) correctClosingDayPurchases(db)
         }
     }
 
-    private fun validateBackup(content: String): Map<String, List<JSONObject>> {
+    private data class ValidatedBackup(val version: Int, val tables: Map<String, List<JSONObject>>)
+
+    private fun validateBackup(content: String): ValidatedBackup {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Backup excede 10 MB." }
         // Check the object with a streaming reader before materializing it.
         // The standard JSON grammar keeps container depth independent of text.
@@ -363,7 +370,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         validateReferences(entries, rules, Snapshot(categories = categories, cards = cards, goals = goals, investments = investments))
         decoded.getValue("deleted_occurrences").forEach { require(it.getString("id").let { id -> id.startsWith("recurring:") || version >= 5 && id.startsWith("ofx:") }) { "Ocorrência excluída inválida." } }
         decoded.getValue("preferences").forEach { Json.dashboard(it) }
-        return decoded
+        return ValidatedBackup(version, decoded)
     }
 
     private fun checkBackupStructure(content: String) {
@@ -423,7 +430,8 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
     companion object {
-        private const val BACKUP_VERSION = 5
+        private const val CLOSING_DAY_BACKUP_VERSION = 6
+        private const val BACKUP_VERSION = CLOSING_DAY_BACKUP_VERSION
         const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private const val MAX_ROWS = 100_000
         private const val MAX_BACKUP_DEPTH = 16
@@ -447,9 +455,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 /** Codificação explícita evita reflection, serialização de classes arbitrárias ou código executável. */
 private object Json {
     fun entry(e: Entry) = JSONObject().put("id", e.id).put("title", e.title).put("amount", e.amount).put("kind", e.kind).put("date", e.date).put("category", e.category).put("paid", e.paid).put("cardId", e.cardId).put("purchaseId", e.purchaseId).put("installment", e.installment).put("installmentCount", e.installmentCount).put("assetId", e.assetId).put("transferIn", e.transferIn).put("invoiceMonth", e.invoiceMonth).put("settledOn", e.settledOn)
-        .apply { if (e.purchaseDate.isNotEmpty()) put("purchaseDate", e.purchaseDate) }
+        .apply {
+            if (e.purchaseDate.isNotEmpty()) put("purchaseDate", e.purchaseDate)
+            e.subscriptionPayment?.let { put("subscriptionPayment", it.name) }
+        }
     fun entry(j: JSONObject) = Entry(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("date"), j.getString("category"), bool(j, "paid"), j.getString("cardId"), j.getString("purchaseId"), integer(j, "installment"), integer(j, "installmentCount"), j.getString("assetId"), bool(j, "transferIn"), j.getString("invoiceMonth"), j.getString("settledOn"),
         purchaseDate = optionalString(j, "purchaseDate", ""),
+        subscriptionPayment = optionalString(j, "subscriptionPayment", "").takeIf(String::isNotEmpty)?.let(SubscriptionPayment::valueOf),
     )
     fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position).put("icon", c.icon).put("group", c.group)
     fun category(j: JSONObject): Category {

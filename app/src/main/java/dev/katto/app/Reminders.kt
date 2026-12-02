@@ -49,7 +49,11 @@ object Reminders {
     }
 }
 
-internal fun hasDueReminder(store: FinanceStore, today: LocalDate): Boolean {
+internal fun hasDueReminder(
+    store: FinanceStore,
+    today: LocalDate,
+    bankState: () -> OpenFinanceStore.LedgerState? = { null },
+): Boolean {
     val horizon = today.plusDays(3)
     for (month in setOf(YearMonth.from(today), YearMonth.from(horizon))) {
         try {
@@ -60,8 +64,12 @@ internal fun hasDueReminder(store: FinanceStore, today: LocalDate): Boolean {
             // A regra inválida ou a lacuna de recorrência não bloqueia compromissos existentes.
         }
     }
-    val entries = store.read().entries
-    return entries.any { it.kind == "expense" && it.cardId.isEmpty() && !it.paid && !LocalDate.parse(it.date).isAfter(horizon) } ||
+    val manual = store.read()
+    val bank = bankState()
+    val entries = if (bank == null) manual.entries else
+        BankLedgerIntegration.combine(manual, bank.bank, bank.overrides, bank.links, bank.dismissed).entries
+    return entries.any { it.kind == "expense" && it.cardId.isEmpty() && it.bankAccountId.isEmpty() &&
+        !it.paid && !LocalDate.parse(it.date).isAfter(horizon) } ||
         Finance.outstandingBills(entries, horizon).isNotEmpty()
 }
 
@@ -73,7 +81,17 @@ class DueReminderWorker(context: Context, parameters: WorkerParameters) : Corout
         if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return@withContext Result.success()
         val today = LocalDate.now()
         try {
-            val pending = FinanceStore(applicationContext).use { hasDueReminder(it, today) }
+            val pending = FinanceStore(applicationContext).use { store ->
+                hasDueReminder(store, today) {
+                    try {
+                        OpenFinanceStore(applicationContext).use { it.ledgerState() }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: android.database.sqlite.SQLiteException) {
+                        null
+                    }
+                }
+            }
             currentCoroutineContext().ensureActive()
             if (!Reminders.enabled(applicationContext)) return@withContext Result.success()
             if (pending) {

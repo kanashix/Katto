@@ -331,6 +331,7 @@ fun Ledger(
     m: YearMonth,
     bankPhase: BankSyncPhase?,
     bankIssue: String?,
+    bankPartial: Boolean,
     bankDates: Map<String, String>,
     onRefreshBanks: () -> Unit,
     projection: ProjectionFilter?,
@@ -405,7 +406,7 @@ fun Ledger(
                         }
                     }
                 }
-                LedgerBankStatus(bankPhase, bankIssue, bankDates, onRefreshBanks)
+                LedgerBankStatus(bankPhase, bankPartial, bankIssue, bankDates, onRefreshBanks)
                 Spacer(Modifier.height(Space.xs))
             }
         }
@@ -446,12 +447,13 @@ private fun LedgerFilterChip(label: String, clear: () -> Unit) {
 }
 
 @Composable
-private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<String, String>, refresh: () -> Unit) {
+private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: String?, dates: Map<String, String>, refresh: () -> Unit) {
     var details by rememberSaveable { mutableStateOf(false) }
     val oldest = remember(dates) { dates.values.mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.minOrNull() }
     val clock = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(ZoneId.systemDefault())
     val status = when {
         phase != null -> "Sincronizando…"
+        partial -> "Sincronização parcial"
         issue != null -> "Falha na sincronização"
         oldest != null -> "Cópia sincronizada"
         else -> "Sem dados sincronizados"
@@ -495,9 +497,9 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, issue: String?, dates: Map<S
     var selected by remember(m){mutableIntStateOf(if(m==YearMonth.now()) LocalDate.now().dayOfMonth else 1)}
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val byDay = remember(s.entries, m) {
-        s.entries.filter { inMonth(it, m) }.groupBy { LocalDate.parse(it.date).dayOfMonth }
+        BankLedgerIntegration.agendaEntries(s.entries).filter { inMonth(it, m) }.groupBy { LocalDate.parse(it.date).dayOfMonth }
     }
-    val pendingDays = remember(byDay, bills) { byDay.filterValues { rows -> rows.any { pending(it, bills) } }.keys }
+    val pendingDays = remember(byDay, bills) { byDay.filterValues { rows -> rows.any { it.bankAccountId.isEmpty() && it.kind == "expense" && pending(it, bills) } }.keys }
     val rows = byDay[selected].orEmpty()
     val offset=m.atDay(1).dayOfWeek.value-1
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {

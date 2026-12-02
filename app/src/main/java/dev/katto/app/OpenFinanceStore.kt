@@ -9,12 +9,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** Separate private bank cache; snapshots are committed only after every page. */
-class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext,"katto-open-finance.db",null,3) {
+/** Private bank cache. Only verified connection copies and their refresh state enter the snapshot. */
+class OpenFinanceStore(
+    context: Context,
+    private val now: () -> Instant = Instant::now,
+) : SQLiteOpenHelper(context.applicationContext, "katto-open-finance.db", null, 4) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     companion object {
+        private const val FAILED_CONNECTION_PREFIX = "failedConnection:"
+        private val decisionTables = listOf("classifications", "duplicate_dismissals")
+        private const val MISSING_DECISION_RETENTION_DAYS = 30L
         private val revisions = MutableStateFlow(0L)
         val changes = revisions.asStateFlow()
         private fun changed() { revisions.update { it + 1 } }
@@ -34,19 +42,58 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
         db.execSQL("CREATE TABLE accounts (id TEXT PRIMARY KEY NOT NULL, connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE transactions (id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, body TEXT NOT NULL, PRIMARY KEY(account_id,id))")
         db.execSQL("CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        addDecisionRetention(db)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion in 1..2 && newVersion == 3)
+        require(oldVersion in 1..3 && newVersion == 4)
         if (oldVersion == 1) createClassifications(db)
-        createDuplicateDismissals(db)
+        if (oldVersion <= 2) createDuplicateDismissals(db)
+        addDecisionRetention(db)
+    }
+
+    private fun addDecisionRetention(db: SQLiteDatabase) {
+        for (table in decisionTables) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN connection_id TEXT")
+            db.execSQL("ALTER TABLE $table ADD COLUMN missing_since INTEGER")
+            db.execSQL("UPDATE $table SET connection_id=(SELECT a.connection_id FROM accounts a WHERE a.id=$table.account_id)")
+            db.delete(table, "connection_id IS NULL", null)
+        }
+    }
+
+    private fun refreshDecisions(db: SQLiteDatabase, connections: List<BankConnection>) {
+        val instant = now()
+        val cutoff = instant.minus(MISSING_DECISION_RETENTION_DAYS, ChronoUnit.DAYS).epochSecond.toString()
+        val pendingDisconnects = connections.filter { it.status == "DISCONNECT_PENDING" }
+        for (table in decisionTables) {
+            db.execSQL("DELETE FROM $table WHERE NOT EXISTS (SELECT 1 FROM connections c WHERE c.id=$table.connection_id)")
+            pendingDisconnects.forEach { db.delete(table, "connection_id=?", arrayOf(it.id)) }
+            db.execSQL("DELETE FROM $table WHERE EXISTS (SELECT 1 FROM accounts a WHERE a.id=$table.account_id AND a.connection_id!=$table.connection_id)")
+            db.delete(table, "missing_since<=?", arrayOf(cutoff))
+            val exists = "EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=$table.account_id AND t.id=$table.transaction_id)"
+            db.execSQL("UPDATE $table SET missing_since=NULL WHERE missing_since IS NOT NULL AND $exists")
+            db.execSQL(
+                "UPDATE $table SET missing_since=? WHERE missing_since IS NULL AND NOT $exists",
+                arrayOf(instant.epochSecond),
+            )
+        }
+        if (connections.none { it.status != "DISCONNECT_PENDING" }) db.delete("category_rules", null, null)
     }
     @Synchronized fun read(): BankSnapshot {
         val db = readableDatabase
         db.beginTransaction()
         try {
             fun rows(table: String): List<JSONObject> = db.rawQuery("SELECT body FROM $table",null).use { c -> buildList { while(c.moveToNext())add(JSONObject(c.getString(0))) } }
-            val syncedAt = db.rawQuery("SELECT value FROM metadata WHERE id='syncedAt'",null).use { if(it.moveToFirst()) it.getString(0) else null }
-            return BankSnapshot(rows("connections").map(BankJson::connection),rows("accounts").map(BankJson::account),rows("transactions").map(BankJson::transaction),syncedAt).also { db.setTransactionSuccessful() }
+            val metadata = db.rawQuery("SELECT id,value FROM metadata", null).use { cursor ->
+                buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) }
+            }
+            return BankSnapshot(
+                rows("connections").map(BankJson::connection),
+                rows("accounts").map(BankJson::account),
+                rows("transactions").map(BankJson::transaction),
+                syncedAt = metadata["syncedAt"],
+                failedConnectionIds = metadata.filterKeys { it.startsWith(FAILED_CONNECTION_PREFIX) }.values.toSet(),
+                syncAttemptedAt = metadata["syncAttemptedAt"],
+            ).also { db.setTransactionSuccessful() }
         } finally { db.endTransaction() }
     }
     @Synchronized fun replace(snapshot: BankSnapshot) {
@@ -58,21 +105,29 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             snapshot.connections.forEach { item -> db.insertOrThrow("connections",null,ContentValues().apply { put("id",item.id);put("body",BankJson.connectionJson(item).toString()) }) }
             snapshot.accounts.forEach { item -> db.insertOrThrow("accounts",null,ContentValues().apply { put("id",item.id);put("connection_id",item.connectionId);put("body",BankJson.accountJson(item).toString()) }) }
             snapshot.transactions.forEach { item -> db.insertOrThrow("transactions",null,ContentValues().apply { put("id",item.id);put("account_id",item.accountId);put("body",BankJson.transactionJson(item).toString()) }) }
-            db.execSQL("DELETE FROM classifications WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=classifications.account_id AND t.id=classifications.transaction_id)")
-            db.execSQL("DELETE FROM duplicate_dismissals WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id=duplicate_dismissals.account_id AND t.id=duplicate_dismissals.transaction_id)")
-            snapshot.syncedAt?.let { value -> db.insertOrThrow("metadata",null,ContentValues().apply { put("id","syncedAt");put("value",value) }) }
+            refreshDecisions(db, snapshot.connections)
+            snapshot.syncedAt?.let { writeMetadata(db, "syncedAt", it) }
+            snapshot.syncAttemptedAt?.let { writeMetadata(db, "syncAttemptedAt", it) }
+            snapshot.failedConnectionIds.forEach { writeMetadata(db, FAILED_CONNECTION_PREFIX + it, it) }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
         changed()
     }
+    private fun writeMetadata(db: SQLiteDatabase, key: String, value: String) {
+        db.insertOrThrow("metadata", null, ContentValues().apply {
+            put("id", key)
+            put("value", value)
+        })
+    }
+
     @Synchronized fun removeConnection(id: String) {
         val db=writableDatabase
         db.beginTransaction()
         try {
-            db.execSQL("DELETE FROM classifications WHERE account_id IN (SELECT id FROM accounts WHERE connection_id=?)",arrayOf(id))
-            db.execSQL("DELETE FROM duplicate_dismissals WHERE account_id IN (SELECT id FROM accounts WHERE connection_id=?)",arrayOf(id))
-            db.delete("connections","id = ?",arrayOf(id))
-            if(db.rawQuery("SELECT 1 FROM accounts LIMIT 1",null).use { !it.moveToFirst() }) db.delete("category_rules",null,null)
+            decisionTables.forEach { db.delete(it, "connection_id=?", arrayOf(id)) }
+            db.delete("connections", "id=?", arrayOf(id))
+            db.delete("metadata", "id=?", arrayOf(FAILED_CONNECTION_PREFIX + id))
+            if (db.rawQuery("SELECT 1 FROM connections LIMIT 1", null).use { !it.moveToFirst() }) db.delete("category_rules", null, null)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
         changed()
@@ -142,10 +197,17 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             if (cursor.moveToFirst()) Classification(cursor.getString(0), cursor.getString(1)) else null
         }
 
+    private fun connectionId(db: SQLiteDatabase, accountId: String): String =
+        db.rawQuery("SELECT connection_id FROM accounts WHERE id=?", arrayOf(accountId)).use {
+            check(it.moveToFirst()) { "A conta bancária não está disponível." }
+            it.getString(0)
+        }
+
     private fun saveClassification(db: SQLiteDatabase, key: BankTransactionKey, value: Classification?) {
         db.delete("classifications", "account_id=? AND transaction_id=?", arrayOf(key.accountId, key.transactionId))
         if (value != null) db.insertOrThrow("classifications", null, ContentValues().apply {
             put("account_id", key.accountId)
+            put("connection_id", connectionId(db, key.accountId))
             put("transaction_id", key.transactionId)
             put("category_id", value.category)
             put("manual_id", value.manualId)
@@ -171,7 +233,10 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
             } else {
                 val args = arrayOf(pair.bank.accountId, pair.bank.transactionId, pair.manualId)
                 db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=? AND manual_id=?", args)
-                db.execSQL("INSERT OR IGNORE INTO duplicate_dismissals(account_id,transaction_id,manual_id) VALUES(?,?,?)", args)
+                db.execSQL(
+                    "INSERT OR IGNORE INTO duplicate_dismissals(account_id,transaction_id,manual_id,connection_id) VALUES(?,?,?,?)",
+                    args + connectionId(db, pair.bank.accountId),
+                )
             }
             DuplicateUndo(pair, before, classification(db, pair.bank), duplicate).also { db.setTransactionSuccessful() }
         } finally { db.endTransaction() }
@@ -189,7 +254,8 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
                 .firstOrNull { BankLedger.transactionKey(it) == pair.bank }
             val manualEntry = manual.entries.firstOrNull { it.id == pair.manualId }
             require(
-                bankEntry != null && manualEntry != null && BankLedgerIntegration.canLink(bankEntry, manualEntry) &&
+                bankEntry != null && manualEntry != null &&
+                    BankLedgerIntegration.canLink(bankEntry, manualEntry, manual.recurring.associateBy { it.id }) &&
                     classification(db, pair.bank) == undo.after && (pair in state.dismissed) != undo.duplicate &&
                     (undo.before?.manualId == null || state.links.none { (key, id) -> key != pair.bank && id == undo.before.manualId })
             ) { "Os lançamentos mudaram. Confira o Extrato antes de revisar novamente." }
@@ -214,7 +280,17 @@ class OpenFinanceStore(context: Context) : SQLiteOpenHelper(context.applicationC
                 val bank=read()
                 val entries=BankLedger.project(bank,manual.categories+BankLedger.categories,classifications(bank)).associateBy { BankLedger.transactionKey(it) }
                 val manuals=manual.entries.associateBy { it.id }
-                val invalid=links.filter { (key,id) -> val b=entries[key];val m=manuals[id]; b==null || m==null || !BankLedgerIntegration.canLink(b,m) }.keys
+                val rules = manual.recurring.associateBy { it.id }
+                val presentKeys = bank.transactions.asSequence()
+                    .map { BankTransactionKey(it.accountId, it.id) }
+                    .filter { it in links }
+                    .toHashSet()
+                val invalid = links.filter { (key, id) ->
+                    val bankEntry = entries[key]
+                    val manualEntry = manuals[id]
+                    manualEntry == null ||
+                        key in presentKeys && (bankEntry == null || !BankLedgerIntegration.canLink(bankEntry, manualEntry, rules))
+                }.keys
                 invalid.forEach { key -> db.execSQL("UPDATE classifications SET manual_id=NULL WHERE account_id=? AND transaction_id=?",arrayOf(key.accountId,key.transactionId)) }
                 altered=invalid.isNotEmpty()
             }

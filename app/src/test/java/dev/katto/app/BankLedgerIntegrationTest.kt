@@ -183,10 +183,64 @@ class BankLedgerIntegrationTest {
         }
         OpenFinanceStore(context).use { store ->
             assertEquals(1,store.read().transactions.size)
-            assertEquals(3,store.readableDatabase.version)
+            assertEquals(4,store.readableDatabase.version)
             store.classify(BankTransactionKey(account.id,tx().id),"food")
             assertEquals("food",store.classifications(store.read())[BankTransactionKey(account.id,tx().id)])
         }
     }
 
+
+    @Test fun `subscriptions on Pix and card reconcile only with their payment method`() {
+        val card = account.copy(id = "card-account", type = "CREDIT", name = "Cartão")
+        val pixRule = Recurring("music", "Spotify", 1000, "expense", "subscriptions", 20, subscription = true, payment = SubscriptionPayment.PIX)
+        val manual = Entry("recurring:music:2026-11", "Spotify", 1000, "expense", "2026-11-20", "subscriptions")
+        val cardCharge = tx(description = "Spotify").copy(accountId = card.id)
+        val pixCharge = tx(id = "pix-charge", description = "Spotify")
+        val bank = snapshot(cardCharge, pixCharge).copy(accounts = listOf(account, card))
+        val local = Snapshot(entries = listOf(manual), categories = FinanceStore.defaultCategories(), recurring = listOf(pixRule))
+        fun check(payment: SubscriptionPayment, expectedBankAccount: String) {
+            val view = BankLedgerIntegration.combine(local.copy(recurring = listOf(pixRule.copy(payment = payment))), bank, emptyMap(), emptyMap())
+            assertEquals(2, BankLedgerIntegration.visibleEntries(view.entries).size)
+            assertEquals(expectedBankAccount, view.entries.single { it.bankManualEntryId == manual.id }.bankAccountId)
+            assertEquals(expectedBankAccount, view.duplicateReviews.single().pair.bank.accountId)
+        }
+        check(SubscriptionPayment.PIX, account.id)
+        check(SubscriptionPayment.CARD, card.id)
+    }
+
+    @Test fun `agenda keeps a card installment on its invoice date despite bank reconciliation`() {
+        val account = account.copy(type = "CREDIT")
+        val movement = tx().copy(occurredOn = "2026-11-05")
+        val manual = Entry("manual-card", movement.description, movement.amountMinor, "expense", "2026-12-10", "food",
+            cardId = "card", purchaseDate = movement.occurredOn)
+        val bank = snapshot(movement).copy(accounts = listOf(account))
+        val view = BankLedgerIntegration.combine(
+            Snapshot(entries = listOf(manual), categories = FinanceStore.defaultCategories()),
+            bank, emptyMap(), mapOf(BankTransactionKey(account.id, movement.id) to manual.id),
+        )
+        assertEquals(manual.id, view.entries.single { it.bankAccountId == account.id }.bankManualEntryId)
+        assertTrue(manual in BankLedgerIntegration.agendaEntries(view.entries))
+        assertEquals(manual.amount, Finance.billDue(view.entries, "card", java.time.YearMonth.of(2026, 12)))
+    }
+
+    @Test fun `a bank debit that confirms a local expense clears the due reminder until data is unavailable`() {
+        val due = java.time.LocalDate.parse("2026-11-20")
+        val movement = tx()
+        val manual = Entry("manual", movement.description, movement.amountMinor, "expense", due.toString(), "food")
+        val context = RuntimeEnvironment.getApplication()
+        FinanceStore(context).use { finance ->
+            store().use { bank ->
+                finance.saveEntry(manual)
+                assertTrue(hasDueReminder(finance, due))
+                bank.replace(snapshot(movement))
+                val state = bank.ledgerState()
+                assertFalse(hasDueReminder(finance, due) { state })
+                val visible = BankLedgerIntegration.agendaEntries(
+                    BankLedgerIntegration.combine(finance.read(), state.bank, state.overrides, state.links, state.dismissed).entries,
+                )
+                assertEquals(movement.id, BankLedger.transactionKey(visible.single())?.transactionId)
+                assertTrue(visible.single().paid)
+            }
+        }
+    }
 }

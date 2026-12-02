@@ -15,7 +15,8 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
     var similar by remember(entry.id) { mutableStateOf(false) }
     var linking by remember(entry.id) { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    val candidates = manual.entries.filter { BankLedgerIntegration.canLink(entry,it) && it.id !in usedManualIds }
+    val rules = remember(manual.recurring) { manual.recurring.associateBy(Recurring::id) }
+    val candidates = manual.entries.filter { BankLedgerIntegration.canLink(entry,it,rules) && it.id !in usedManualIds }
     AlertDialog(onDismissRequest=onClose,title={Text(if(linking) "Vincular registro manual" else "Categoria do movimento")},text={
         Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
             Text("${entry.title}\n${bankMoney(entry.amount,entry.bankCurrency)} · ${entry.date}")

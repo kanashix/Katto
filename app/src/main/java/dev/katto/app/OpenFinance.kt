@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -8,8 +9,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
@@ -18,6 +21,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import java.nio.charset.CodingErrorAction
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 
@@ -25,7 +29,14 @@ import java.time.LocalDate
 data class BankConnection(val id: String, val institutionName: String, val status: String, val executionStatus: String?, val errorCode: String?, val lastUpdatedAt: String?, val dataUpdatedAt: String? = null)
 data class BankAccount(val id: String, val connectionId: String, val name: String, val type: String, val subtype: String?, val currency: String, val balanceMinor: Long)
 data class BankTransaction(val id: String, val accountId: String, val description: String, val amountMinor: Long, val direction: String, val status: String, val currency: String, val occurredOn: String, val updatedAt: String, val categoryId: String? = null, val category: String? = null, val operationType: String? = null, val installments: BankInstallment? = null)
-data class BankSnapshot(val connections: List<BankConnection> = emptyList(), val accounts: List<BankAccount> = emptyList(), val transactions: List<BankTransaction> = emptyList(), val syncedAt: String? = null)
+data class BankSnapshot(
+    val connections: List<BankConnection> = emptyList(),
+    val accounts: List<BankAccount> = emptyList(),
+    val transactions: List<BankTransaction> = emptyList(),
+    val syncedAt: String? = null,
+    val failedConnectionIds: Set<String> = emptySet(),
+    val syncAttemptedAt: String? = null,
+)
 
 internal fun confirmedBankDates(snapshot: BankSnapshot): Map<String, String> {
     val accountConnections = snapshot.accounts.mapTo(HashSet(), BankAccount::connectionId)
@@ -102,7 +113,16 @@ enum class BankSyncPhase(val label: String) {
     SAVING("Salvando a cópia no aparelho…"),
 }
 
-data class SyncResult(val imported: Int, val skipped: Int = 0, val cursor: String? = null)
+data class BankSyncFailure(val connectionId: String, val institutionName: String)
+
+data class SyncResult(
+    val imported: Int,
+    val skipped: Int = 0,
+    val cursor: String? = null,
+    val failedConnections: List<BankSyncFailure> = emptyList(),
+) {
+    val partial: Boolean get() = failedConnections.isNotEmpty()
+}
 data class BankPage(val transactions: List<BankTransaction>, val nextCursor: String?)
 
 interface DeviceSessionStore {
@@ -195,6 +215,8 @@ class HttpsOpenFinanceTransport : OpenFinanceTransport {
 object BankJson {
     const val MAX_MONEY = Finance.MAX_AMOUNT
     const val MAX_CONNECTIONS = 100
+    const val MAX_ACCOUNTS = 100
+    const val MAX_TRANSACTIONS = 50_000
     private val labelSeparators = Regex("[\\t\\r\\n]+")
 
     fun text(o: JSONObject, key: String, max: Int = 160): String =
@@ -243,7 +265,7 @@ object BankJson {
             JSONObject().put("number",it.number).put("total",it.total).put("purchaseDate",it.purchaseDate).put("billMonth",it.billMonth)
         })
     fun validate(snapshot: BankSnapshot) {
-        require(snapshot.connections.size <= MAX_CONNECTIONS && snapshot.accounts.size <= 100 && snapshot.transactions.size <= 50_000)
+        require(snapshot.connections.size <= MAX_CONNECTIONS && snapshot.accounts.size <= MAX_ACCOUNTS && snapshot.transactions.size <= MAX_TRANSACTIONS)
         require(snapshot.connections.distinctBy { it.id }.size == snapshot.connections.size)
         require(snapshot.accounts.distinctBy { it.id }.size == snapshot.accounts.size)
         require(snapshot.transactions.distinctBy { it.accountId to it.id }.size == snapshot.transactions.size)
@@ -252,6 +274,9 @@ object BankJson {
         require(accounts.values.all { it.connectionId in connections })
         snapshot.transactions.forEach { transaction(transactionJson(it)); require(accounts.containsKey(it.accountId)) }
         snapshot.syncedAt?.let(::timestamp)
+        snapshot.syncAttemptedAt?.let(::timestamp)
+        val activeConnectionIds = snapshot.connections.filter { it.status != "DISCONNECT_PENDING" }.mapTo(HashSet()) { it.id }
+        require(activeConnectionIds.containsAll(snapshot.failedConnectionIds))
     }
 }
 
@@ -427,51 +452,120 @@ class PluggyPlugin(
         val expected = session()
         onPhase(BankSyncPhase.CONNECTIONS)
         val connections = BankJson.array(request("GET","/api/open-finance/connections",expected=expected),"connections",BankJson.MAX_CONNECTIONS).map(BankJson::connection)
+        require(connections.distinctBy { it.id }.size == connections.size)
+        val previous = change(expected) { cache.read() }
+        val previousConnections = previous.connections.associateBy { it.id }
+        val previousAccounts = previous.accounts.groupBy { it.connectionId }
+        val previousTransactions = previous.transactions.groupBy { it.accountId }
+        val activeIds = connections.filter { it.status != "DISCONNECT_PENDING" }.mapTo(HashSet()) { it.id }
+        val activeCachedAccounts = previous.accounts.filter { it.connectionId in activeIds }
+        // Keep room for the verified copies of institutions that have yet to be refreshed.
+        val reservedAccountIds = activeCachedAccounts.mapTo(HashSet()) { it.id }
+        var transactionCount = activeCachedAccounts.sumOf { previousTransactions[it.id].orEmpty().size }
+
         onPhase(BankSyncPhase.TRANSACTIONS)
         val accounts = ArrayList<BankAccount>()
-        val verifiedDates = HashMap<String, String>()
-        val transactions = LinkedHashMap<Pair<String,String>,BankTransaction>()
-        for(connection in connections) {
-            if (connection.status == "DISCONNECT_PENDING") continue
+        val transactions = ArrayList<BankTransaction>()
+        val failures = ArrayList<BankSyncFailure>()
+        var firstFailure: Exception? = null
+        var refreshed = 0
+        var imported = 0
+        val verifiedConnections = connections.map { connection ->
+            if (connection.status == "DISCONNECT_PENDING") return@map connection.copy(dataUpdatedAt = null)
             currentCoroutineContext().ensureActive()
-            val accountsPath = "/api/open-finance/connections/${connection.id}/accounts"
-            val accountResponse = request("GET", accountsPath, expected = expected)
-            val snapshotVersion = BankJson.timestamp(BankJson.text(accountResponse, "snapshotVersion", 80))
-            val fetched = BankJson.array(accountResponse, "accounts", 100).map(BankJson::account)
-            require(fetched.all { it.connectionId == connection.id }) { "Conta bancária não corresponde à conexão." }
-            accounts += fetched
-            if (fetched.isNotEmpty()) verifiedDates[connection.id] = snapshotVersion
-            require(accounts.size <= 100) { "O número de contas excedeu o limite de sincronização." }
-            for(account in fetched) {
-                var cursor: String? = null
-                val seen = HashSet<String>()
-                var pages = 0
-                do {
-                    currentCoroutineContext().ensureActive()
-                    require(++pages <= 100) { "O histórico é muito grande para uma tentativa. A cópia anterior foi preservada." }
-                    val suffix = cursor?.let { "?cursor="+URLEncoder.encode(it,"UTF-8") } ?: ""
-                    val page = request("GET", "$accountsPath/${account.id}/transactions$suffix",
-                        expected = expected, snapshotVersion = snapshotVersion)
-                    val records = BankJson.array(page,"transactions",1000).map(BankJson::transaction)
-                    require(records.all { it.accountId == account.id }) { "Lançamento bancário não corresponde à conta." }
-                    records.forEach { item ->
-                        val key = item.accountId to item.id
-                        val previous = transactions.put(key,item)
-                        require(previous == null || previous == item) { "O histórico mudou durante a atualização. Tente novamente." }
+            val cachedAccounts = previousAccounts[connection.id].orEmpty()
+            val cachedTransactions = cachedAccounts.flatMap { previousTransactions[it.id].orEmpty() }
+            cachedAccounts.forEach { reservedAccountIds.remove(it.id) }
+            transactionCount -= cachedTransactions.size
+            val copy = try {
+                fetchConnection(connection, expected, BankJson.MAX_ACCOUNTS - reservedAccountIds.size,
+                    BankJson.MAX_TRANSACTIONS - transactionCount).also {
+                    require(it.accounts.none { account -> account.id in reservedAccountIds }) {
+                        "Uma conta bancária apareceu em mais de uma conexão."
                     }
-                    require(transactions.size <= 50_000) { "O histórico excedeu o limite desta sincronização." }
-                    cursor = BankJson.optional(page,"nextCursor",2048)
-                    if(cursor != null) require(seen.add(cursor)) { "A paginação bancária não avançou. Tente novamente." }
-                } while(cursor != null)
+                    refreshed++
+                    imported += it.transactions.size
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException || error is OpenFinanceException && error.status == 401) throw error
+                if (error !is OpenFinanceException && error !is IOException && error !is JSONException &&
+                    error !is IllegalArgumentException && error !is DateTimeException
+                ) throw error
+                currentCoroutineContext().ensureActive()
+                change(expected) { }
+                if (firstFailure == null) firstFailure = error
+                failures += BankSyncFailure(connection.id, connection.institutionName)
+                ConnectionCopy(cachedAccounts, cachedTransactions, previousConnections[connection.id]?.dataUpdatedAt)
             }
+            copy.accounts.forEach { reservedAccountIds.add(it.id) }
+            transactionCount += copy.transactions.size
+            accounts += copy.accounts
+            transactions += copy.transactions
+            connection.copy(dataUpdatedAt = copy.dataUpdatedAt)
         }
+        val noDataRefreshed = refreshed == 0 && firstFailure != null
+        // An authoritative disconnect still removes its local data when another bank is offline.
+        val disconnected = previous.connections.any { it.status != "DISCONNECT_PENDING" && it.id !in activeIds }
+        if (noDataRefreshed && !disconnected) throw requireNotNull(firstFailure)
+
         currentCoroutineContext().ensureActive()
         onPhase(BankSyncPhase.SAVING)
-        val verifiedConnections = connections.map { it.copy(dataUpdatedAt = verifiedDates[it.id]) }
-        val snapshot = BankSnapshot(verifiedConnections,accounts,transactions.values.toList(),Instant.now().toString())
+        currentCoroutineContext().ensureActive()
+        val attemptedAt = Instant.now().toString()
+        val snapshot = BankSnapshot(
+            verifiedConnections, accounts, transactions,
+            syncedAt = if (failures.isEmpty()) attemptedAt else previous.syncedAt,
+            failedConnectionIds = failures.mapTo(LinkedHashSet()) { it.connectionId },
+            syncAttemptedAt = attemptedAt,
+        )
         change(expected) { cache.replace(snapshot) }
-        SyncResult(snapshot.transactions.size)
+        if (noDataRefreshed) throw requireNotNull(firstFailure)
+        SyncResult(imported, failedConnections = failures)
     } }
+
+    private data class ConnectionCopy(
+        val accounts: List<BankAccount>,
+        val transactions: List<BankTransaction>,
+        val dataUpdatedAt: String?,
+    )
+
+    private suspend fun fetchConnection(
+        connection: BankConnection,
+        expected: DeviceSession,
+        maxAccounts: Int,
+        maxTransactions: Int,
+    ): ConnectionCopy {
+        val accountsPath = "/api/open-finance/connections/${connection.id}/accounts"
+        val accountResponse = request("GET", accountsPath, expected = expected)
+        val snapshotVersion = BankJson.timestamp(BankJson.text(accountResponse, "snapshotVersion", 80))
+        val accounts = BankJson.array(accountResponse, "accounts", maxAccounts).map(BankJson::account)
+        require(accounts.all { it.connectionId == connection.id }) { "Conta bancária não corresponde à conexão." }
+        require(accounts.distinctBy { it.id }.size == accounts.size) { "A conexão retornou contas repetidas." }
+        val transactions = LinkedHashMap<Pair<String, String>, BankTransaction>()
+        for (account in accounts) {
+            var cursor: String? = null
+            val seen = HashSet<String>()
+            var pages = 0
+            do {
+                currentCoroutineContext().ensureActive()
+                require(++pages <= 100) { "O histórico é muito grande para uma tentativa. A cópia anterior foi preservada." }
+                val suffix = cursor?.let { "?cursor=" + URLEncoder.encode(it, "UTF-8") } ?: ""
+                val page = request("GET", "$accountsPath/${account.id}/transactions$suffix",
+                    expected = expected, snapshotVersion = snapshotVersion)
+                val records = BankJson.array(page, "transactions", 1000).map(BankJson::transaction)
+                require(records.all { it.accountId == account.id }) { "Lançamento bancário não corresponde à conta." }
+                records.forEach { item ->
+                    val key = item.accountId to item.id
+                    val previous = transactions.put(key, item)
+                    require(previous == null || previous == item) { "O histórico mudou durante a atualização. Tente novamente." }
+                }
+                require(transactions.size <= maxTransactions) { "O histórico excedeu o limite desta sincronização." }
+                cursor = BankJson.optional(page, "nextCursor", 2048)
+                if (cursor != null) require(seen.add(cursor)) { "A paginação bancária não avançou. Tente novamente." }
+            } while (cursor != null)
+        }
+        return ConnectionCopy(accounts, transactions.values.toList(), snapshotVersion.takeIf { accounts.isNotEmpty() })
+    }
     override suspend fun disconnect(connectionId: String) = withContext(Dispatchers.IO) { syncMutex.withLock {
         val expected = session()
         val id = BankJson.id(connectionId)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.40.0 — conciliação, sincronização e aparência
+
+- Distingue cobranças de assinaturas por Pix e por cartão ao conciliar o Extrato.
+- Preserva vencimentos ao restaurar backups atuais e aplica o reparo dos parcelamentos apenas aos formatos antigos.
+- Considera pagamentos bancários conciliados na Agenda e nos lembretes.
+- Atualiza instituições separadamente e indica quando a sincronização foi parcial.
+- Preserva categorias e decisões de duplicatas durante ausências temporárias de transações. Desconectar remove os metadados da instituição.
+- Adiciona Brasa, Maré e Musgo às Configurações e melhora o contraste da paleta Original. A paleta e o modo claro ou escuro podem ser escolhidos separadamente.
+
 ## 0.39.0 — compras feitas no dia do fechamento
 
 - Compras feitas no dia do fechamento entram no próximo ciclo. O cadastro mostra o primeiro vencimento antes de salvar.

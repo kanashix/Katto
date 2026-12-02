@@ -32,6 +32,7 @@ data class Entry(
     val bankIsCard: Boolean = false,
     val bankInstallment: BankInstallment? = null,
     val recurringTag: RecurringTag? = null,
+    val subscriptionPayment: SubscriptionPayment? = null,
 )
 
 data class Category(
@@ -139,6 +140,9 @@ object Finance {
         require(e.amount in 1..MAX_AMOUNT) { "Informe um valor positivo em centavos." }
         require(e.kind in setOf("income", "expense", "transfer")) { "Tipo de lançamento inválido." }
         LocalDate.parse(e.date)
+        require(e.subscriptionPayment == null || e.id.startsWith("recurring:") && e.kind == "expense") {
+            "Forma de pagamento exige uma despesa recorrente."
+        }
         require(e.settledOn.isEmpty() || e.paid) { "Lançamento pendente não possui data de liquidação." }
         if (e.settledOn.isNotEmpty()) LocalDate.parse(e.settledOn)
         if (e.purchaseDate.isNotEmpty()) {
@@ -381,14 +385,18 @@ object Finance {
                 } || series.distinctBy(Entry::installment).size != series.size) return@flatMap emptyList()
                 val purchase = LocalDate.parse(first.purchaseDate)
                 if (purchase != dayInMonth(YearMonth.from(purchase), card.closingDay)) return@flatMap emptyList()
-                val firstCorrectDueMonth = YearMonth.from(invoiceDueDate(purchase, card))
-                series.map { entry ->
-                    val next = firstCorrectDueMonth.plusMonths((entry.installment - 1).toLong())
-                    val previous = next.minusMonths(1)
-                    if (entry.date != dayInMonth(previous, card.dueDay).toString() ||
-                        (card.id to previous.toString()) in paidMonths || (card.id to next.toString()) in paidMonths
-                    ) return@flatMap emptyList()
-                    entry.copy(date = dayInMonth(next, card.dueDay).toString())
+                try {
+                    val firstCorrectDueMonth = YearMonth.from(invoiceDueDate(purchase, card))
+                    series.map { entry ->
+                        val next = firstCorrectDueMonth.plusMonths((entry.installment - 1).toLong())
+                        val previous = next.minusMonths(1)
+                        if (entry.date != dayInMonth(previous, card.dueDay).toString() ||
+                            (card.id to previous.toString()) in paidMonths || (card.id to next.toString()) in paidMonths
+                        ) return@flatMap emptyList()
+                        entry.copy(date = dayInMonth(next, card.dueDay).toString())
+                    }
+                } catch (_: java.time.DateTimeException) {
+                    emptyList()
                 }
             }
     }
@@ -414,6 +422,6 @@ object Finance {
         validate(rule)
         val start = YearMonth.parse(rule.startMonth)
         if (month < start || rule.annual && month.month != start.month) return null
-        return Entry(id = "recurring:${rule.id}:$month", title = rule.title, amount = rule.amount, kind = rule.kind, date = dayInMonth(month, rule.day).toString(), category = rule.category).also(::validate)
+        return Entry(id = "recurring:${rule.id}:$month", title = rule.title, amount = rule.amount, kind = rule.kind, date = dayInMonth(month, rule.day).toString(), category = rule.category, subscriptionPayment = rule.payment).also(::validate)
     }
 }

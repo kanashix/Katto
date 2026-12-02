@@ -1,5 +1,6 @@
 package dev.katto.app
 
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -16,7 +17,12 @@ object BankLedgerIntegration {
         return LocalDate.parse(originalDate ?: entry.settledOn.ifEmpty { entry.date })
     }
 
-    fun canLink(bank: Entry, manual: Entry): Boolean {
+    fun canLink(bank: Entry, manual: Entry, rules: Map<String, Recurring> = emptyMap()): Boolean {
+        when (manual.subscriptionPayment ?: ruleFor(manual, rules)?.payment) {
+            SubscriptionPayment.CARD -> if (!bank.bankIsCard) return false
+            SubscriptionPayment.PIX -> if (bank.bankIsCard) return false
+            null -> Unit
+        }
         if (bank.bankAccountId.isEmpty() || bank.bankCurrency != "BRL" || bank.bankStatus !in setOf("POSTED", "PENDING") ||
             bank.bankStatus == "PENDING" && manual.paid ||
             bank.kind !in setOf("income", "expense") || manual.bankAccountId.isNotEmpty() ||
@@ -42,7 +48,9 @@ object BankLedgerIntegration {
 
     private fun canAutoLink(bank: Entry, manual: Entry, rule: Recurring?): Boolean {
         if (manual.id.startsWith("ofx:")) return false
-        if (bank.bankInstallment != null && manual.cardId.isEmpty()) return false
+        if (bank.bankIsCard && manual.cardId.isEmpty() &&
+            (bank.bankInstallment != null || (manual.subscriptionPayment ?: rule?.payment) != SubscriptionPayment.CARD)
+        ) return false
         val name = movementName(bank.title)
         if (name.length >= 4 && name !in genericNames && name == movementName(manual.title)) return true
         val manualTag = rule?.tag ?: RecurringTag.detect(manual.kind, manual.title)
@@ -70,14 +78,18 @@ object BankLedgerIntegration {
         val projected = BankLedger.project(bank, categories, overrides)
         projected.forEach { bankEntry ->
             val linked = BankLedger.transactionKey(bankEntry)?.let(links::get)?.let(manualById::get)
-            if (linked != null && canLink(bankEntry, linked) && used.add(linked.id)) assigned[bankEntry.id] = linked
+            if (linked != null && canLink(bankEntry, linked, rules) && used.add(linked.id)) assigned[bankEntry.id] = linked
         }
-        val eligible = manual.entries.filter { it.id !in used && it.kind in setOf("income", "expense") }.groupBy { matchKey(it) }
+        val reserved = links.values.toSet()
+        val eligible = manual.entries.filter { it.id !in reserved && it.kind in setOf("income", "expense") }.groupBy { matchKey(it) }
         val pairs = projected.asSequence().filter { it.id !in assigned }.mapNotNull { entry ->
             val key = BankLedger.transactionKey(entry) ?: return@mapNotNull null
             val date = matchDate(entry)
-            val candidates = (-3L..3L).flatMap { shift -> eligible[matchKey(entry, date.plusDays(shift))].orEmpty() }
-                .filter { canLink(entry, it) && DuplicatePair(key, it.id) !in dismissed }
+            val dates = (-3L..3L).mapNotNull { shift ->
+                try { date.plusDays(shift) } catch (_: DateTimeException) { null }
+            }
+            val candidates = dates.flatMap { eligible[matchKey(entry, it)].orEmpty() }
+                .filter { canLink(entry, it, rules) && DuplicatePair(key, it.id) !in dismissed }
             if (candidates.isEmpty()) null else Triple(entry, key, candidates)
         }.toList()
         val automaticCandidates = pairs.filter { it.second !in overrides }.associate { (entry, _, candidates) ->
@@ -128,6 +140,12 @@ object BankLedgerIntegration {
     fun visibleEntries(entries: List<Entry>): List<Entry> {
         val linked = entries.mapNotNullTo(HashSet()) { it.bankManualEntryId.ifEmpty { null } }
         return entries.filter { it.id !in linked }
+    }
+
+    fun agendaEntries(entries: List<Entry>): List<Entry> {
+        val postedDates = entries.filter { it.bankManualEntryId.isNotEmpty() && it.bankStatus == "POSTED" }
+            .associate { it.bankManualEntryId to it.date }
+        return entries.filterNot { it.cardId.isEmpty() && it.paid && postedDates[it.id] == it.date }
     }
 
     fun detectedSalaries(entries: List<Entry>, month: YearMonth): List<Entry> =

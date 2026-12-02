@@ -174,8 +174,8 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(bankResume,loginStatus) {
         if(bankPlugin.configured && BankSync.enabled(context)) {
             BankSync.schedule(context)
-            val synced=withContext(Dispatchers.IO) { bankPlugin.cached().syncedAt }
-            val stale=synced==null || runCatching { java.time.Instant.parse(synced).isBefore(java.time.Instant.now().minusSeconds(300)) }.getOrDefault(true)
+            val lastAttempt = withContext(Dispatchers.IO) { bankPlugin.cached().let { it.syncAttemptedAt ?: it.syncedAt } }
+            val stale=lastAttempt==null || runCatching { java.time.Instant.parse(lastAttempt).isBefore(java.time.Instant.now().minusSeconds(300)) }.getOrDefault(true)
             if(stale) refreshBanks()
         }
     }
@@ -353,7 +353,10 @@ class MainActivity : ComponentActivity() {
                     widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"},
                     onProjectionEntries={projectionFilter=it;page="Extrato"})
                 "Extrato" -> Ledger(
-                    combined, month, bankPhase, bankSyncError ?: bankReadError,
+                    combined, month, bankPhase,
+                    bankSyncError ?: bankReadError ?: bankState?.bank?.partialSyncDetail(),
+                    bankSyncError == null && bankReadError == null &&
+                        bankState?.bank?.failedConnectionIds?.isNotEmpty() == true,
                     bankState?.bank?.let(::confirmedBankDates).orEmpty(), ::refreshBanks,
                     projection=projectionFilter, onClearProjection={ projectionFilter=null },
                     onCards={ page="Cartões" },
@@ -376,7 +379,10 @@ class MainActivity : ComponentActivity() {
                         }, onFailure = { ofxError = it }) { imported = store.importOfx(entries) }
                     }
                 }
-                "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
+                "Agenda" -> CalendarScreen(combined,month) {
+                    selectedEntry = s.entries.firstOrNull { local -> local.id == it.id } ?: it
+                    dialog = if (it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
+                }
                 "Planejar" -> Planner { page=it }
                 "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
                 "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}},onChangePayment={selectedSubscription=it;dialog="subscription-payment"})
@@ -458,7 +464,13 @@ class MainActivity : ComponentActivity() {
                         try {
                             withContext(Dispatchers.IO) {
                                 val key=BankLedger.transactionKey(entry) ?: error("Movimentação inválida.")
-                                if(manualId!=null) require(store.read().entries.any { it.id==manualId && BankLedgerIntegration.canLink(entry,it) }) { "O registro manual mudou. Abra o movimento novamente." }
+                                if (manualId != null) {
+                                    val latest = store.read()
+                                    val rules = latest.recurring.associateBy(Recurring::id)
+                                    require(latest.entries.any { it.id == manualId && BankLedgerIntegration.canLink(entry, it, rules) }) {
+                                        "O registro manual mudou. Abra o movimento novamente."
+                                    }
+                                }
                                 if (manualId == null && entry.bankManualEntryId.isNotEmpty()) {
                                     bankStore.reviewDuplicate(store.read(),DuplicatePair(key,entry.bankManualEntryId),duplicate=false)
                                 } else bankStore.classify(key,category,similar,manualId)

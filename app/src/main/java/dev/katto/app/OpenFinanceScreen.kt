@@ -153,7 +153,9 @@ fun OpenFinanceScreen(
     suspend fun refreshConnection() {
         val result = plugin.connectionState()
         if(result?.state == "completed") {
-            val result = syncBanks(); loadCache(); notice = BankFeedback("Instituição conectada", "${result.imported} movimentos na cópia do aparelho.", BankFeedbackTone.SUCCESS)
+            val sync = syncBanks()
+            loadCache()
+            notice = sync.feedback("Instituição conectada")
         } else if(result?.state == "cancelled") notice = BankFeedback("Conexão cancelada", "Você pode tentar novamente.", BankFeedbackTone.INFO)
         else if(result?.state == "expired") notice = BankFeedback("Autorização expirada", "Toque em Conectar instituição para recomeçar.", BankFeedbackTone.ATTENTION)
         connections = plugin.connections()
@@ -218,6 +220,7 @@ fun OpenFinanceScreen(
     }
     val reviewCount = scopedEntries.count { it.bankNeedsReview }
     val reviewEntries = remember(scopedEntries, reviewFilter) { scopedEntries.filter(reviewFilter::includes) }
+    val cachedSyncIssue = snapshot.partialSyncDetail()
     val feedback = when {
         error != null -> BankFeedback("Não foi possível concluir", error.orEmpty(), BankFeedbackTone.ERROR)
         controlsDisabled -> BankFeedback(
@@ -227,6 +230,7 @@ fun OpenFinanceScreen(
         )
         notice != null -> notice
         pending -> BankFeedback("Autorização pendente", "Conclua a autorização e toque em Verificar conexão.", BankFeedbackTone.ATTENTION)
+        cachedSyncIssue != null -> BankFeedback("Sincronização parcial", cachedSyncIssue, BankFeedbackTone.ATTENTION)
         reviewCount > 0 -> BankFeedback("Categoria a revisar", "Use a aba Revisar nas transações bancárias.", BankFeedbackTone.ATTENTION)
         snapshot.syncedAt != null -> BankFeedback("Sincronizado", "Cópia no aparelho · ${lastBankSync(snapshot.syncedAt.orEmpty())}", BankFeedbackTone.SUCCESS)
         else -> null
@@ -270,7 +274,7 @@ fun OpenFinanceScreen(
         } else {
             item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = BankFeedback("Sincronizado", "${result.imported} movimentos na cópia do aparelho.", BankFeedbackTone.SUCCESS) }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
+                OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = result.feedback("Sincronizado") }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
                 if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
             } }
         }
@@ -352,4 +356,22 @@ fun OpenFinanceScreen(
     disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
     if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
     if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre com seu e-mail. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre com e-mail para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
+}
+
+private fun partialSyncDetail(institutions: List<String>): String? {
+    if (institutions.isEmpty()) return null
+    val names = institutions.joinToString()
+    return "Sem dados novos de $names. Os dados que já estavam no aparelho continuam disponíveis."
+}
+
+internal fun BankSnapshot.partialSyncDetail(): String? =
+    partialSyncDetail(connections.filter { it.id in failedConnectionIds }.map { it.institutionName })
+
+private fun SyncResult.feedback(successTitle: String): BankFeedback {
+    val detail = partialSyncDetail(failedConnections.map { it.institutionName })
+    return if (detail == null) {
+        BankFeedback(successTitle, "$imported movimentos na cópia do aparelho.", BankFeedbackTone.SUCCESS)
+    } else {
+        BankFeedback("Sincronização parcial", detail, BankFeedbackTone.ATTENTION)
+    }
 }

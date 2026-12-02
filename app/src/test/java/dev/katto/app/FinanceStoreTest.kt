@@ -163,6 +163,29 @@ class FinanceStoreTest {
         assertTrue(custom in store.read().categories)
     }
 
+    @Test fun changingSubscriptionMethodPreservesOldOccurrencesAndLinksInBackup() {
+        val november = YearMonth.of(2026, 11)
+        val rule = Recurring("plan", "Internet", 9900, "expense", "subscriptions", 10,
+            subscription = true, startMonth = november.toString(), payment = SubscriptionPayment.PIX)
+        store.saveRecurring(rule)
+        val legacy = Finance.recurringEntry(rule, november)!!.copy(subscriptionPayment = null)
+        store.saveEntry(legacy)
+        store.updateSubscriptionPayment(rule.id, SubscriptionPayment.CARD)
+        store.generateMonth(november.plusMonths(1))
+        store.importBackup(store.exportBackup())
+
+        val snapshot = store.read()
+        val byDate = snapshot.entries.associateBy(Entry::date)
+        val old = byDate.getValue("2026-11-10")
+        val current = byDate.getValue("2026-12-10")
+        assertEquals(SubscriptionPayment.PIX, old.subscriptionPayment)
+        assertEquals(SubscriptionPayment.CARD, current.subscriptionPayment)
+        val bank = old.copy(id = "bank", bankAccountId = "bank-account", bankStatus = "POSTED")
+        val rules = snapshot.recurring.associateBy { it.id }
+        assertTrue(BankLedgerIntegration.canLink(bank, old, rules))
+        assertFalse(BankLedgerIntegration.canLink(bank.copy(bankIsCard = true), old, rules))
+    }
+
     @Test fun closingDayRepairUpdatesUnpaidSeriesAcrossUpgradeAndRestoreOnlyOnce() {
         val card = Card("closing-day", "Cartão", 0, 5, 10)
         val paidCard = card.copy(id = "paid-card")
@@ -180,7 +203,7 @@ class FinanceStoreTest {
         store.saveEntries(unpaid + protected + protectedByLaterInvoice + older)
         store.saveCardPayment(paidCard.id, november)
         store.saveCardPayment(futurePaidCard.id, november.plusMonths(2), amount = 500)
-        val oldBackup = store.exportBackup()
+        val oldBackup = JSONObject(store.exportBackup()).put("version", 5).toString()
         val oldSnapshot = store.read()
         store.writableDatabase.version = 3
         store.close()
@@ -193,6 +216,27 @@ class FinanceStoreTest {
         assertEquals(migrated, store.read().entries.associateBy(Entry::id))
         store.importBackup(store.exportBackup())
         assertEquals(migrated, store.read().entries.associateBy(Entry::id))
+    }
+
+    @Test fun currentBackupPreservesLegacyDueDatesAfterDeletingPayment() {
+        val card = Card("card", "Cartão", 0, 5, 10)
+        val purchaseDate = LocalDate.of(2026, 11, 5)
+        val november = YearMonth.from(purchaseDate)
+        val oldSchedule = Finance.installmentEntries("Compra", 3000, 3, purchaseDate, card, "food").map {
+            it.copy(date = LocalDate.parse(it.date).minusMonths(1).toString())
+        }
+        store.saveCard(card)
+        store.saveEntries(oldSchedule)
+        store.saveCardPayment(card.id, november)
+        store.writableDatabase.version = 3
+        store.close()
+        store = FinanceStore(context)
+        val payment = store.read().entries.single { it.kind == "transfer" }
+        store.deleteEntry(payment.id)
+        val backup = store.exportBackup()
+        assertEquals(6, JSONObject(backup).getInt("version"))
+        store.importBackup(backup)
+        assertEquals(oldSchedule.toSet(), store.read().entries.toSet())
     }
 
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
@@ -428,7 +472,7 @@ class FinanceStoreTest {
         assertEquals(after, store.read())
 
         val backup = store.exportBackup()
-        assertEquals(5, JSONObject(backup).getInt("version"))
+        assertEquals(6, JSONObject(backup).getInt("version"))
         store.importBackup(backup)
         assertEquals(after, store.read())
     }
@@ -680,7 +724,7 @@ class FinanceStoreTest {
         store.saveDashboardLayout(DashboardLayout().moved("categories", -1).moved("accounts", -1).toggled("evolution"))
         val expected = store.read()
         val backup = store.exportBackup()
-        assertEquals(5, JSONObject(backup).getInt("version"))
+        assertEquals(6, JSONObject(backup).getInt("version"))
         store.saveDashboardLayout(DashboardLayout())
         store.saveCategory(expected.categories.first { it.id == "food" }.copy(icon = "restaurant", group = "everyday"))
         store.importBackup(backup)

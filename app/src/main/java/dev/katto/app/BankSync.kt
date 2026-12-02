@@ -26,8 +26,7 @@ class BankSyncWorker(context: Context, parameters: WorkerParameters) : Coroutine
         if(!BankSync.enabled(applicationContext)) return Result.success()
         val plugin = PluggyPlugin(applicationContext)
         return try {
-            if(plugin.configured) plugin.sync()
-            Result.success()
+            if (plugin.configured && plugin.sync().partial) Result.retry() else Result.success()
         } catch(cancelled: CancellationException) { throw cancelled }
         catch(error: OpenFinanceException) { if(error.status in setOf(401,403,404)) Result.success() else Result.retry() }
         catch(_: Exception) { Result.retry() }

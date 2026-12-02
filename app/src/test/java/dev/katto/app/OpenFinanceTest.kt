@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -134,6 +135,168 @@ class OpenFinanceTest {
         assertEquals(listOf(BankSyncPhase.CONNECTIONS, BankSyncPhase.TRANSACTIONS), phases)
         assertEquals(original,cache.read())
     }
+    @Test fun completeConnectionRefreshesDespiteFailedPageInAnotherConnection() = runBlocking {
+        val secondConnection = connection.copy(id = "connection-2", institutionName = "Outra instituição", dataUpdatedAt = bankVersion)
+        val secondAccount = account.copy(id = "account-2", connectionId = secondConnection.id)
+        val secondTransaction = transaction.copy(id = "transaction-2", accountId = secondAccount.id)
+        val staleFirst = connection.copy(dataUpdatedAt = "2026-11-13T00:00:00Z")
+        cache.replace(BankSnapshot(listOf(staleFirst, secondConnection), listOf(account, secondAccount), listOf(transaction, secondTransaction), bankVersion))
+        val updated = transaction.copy(status = "POSTED", amountMinor = 135)
+        val currentVersion = "2026-11-15T00:00:00Z"
+        val base = transport(listOf(updated))
+        val broken = object : OpenFinanceTransport {
+            override fun request(method: String, path: String, body: JSONObject?, token: String?, snapshotVersion: String?): JSONObject =
+                when {
+                    path == "/api/open-finance/connections" -> JSONObject()
+                        .put("connections", JSONArray(listOf(staleFirst, secondConnection.copy(dataUpdatedAt = currentVersion)).map(BankJson::connectionJson)))
+                    path == "/api/open-finance/connections/connection-2/accounts" -> JSONObject()
+                        .put("accounts", JSONArray().put(BankJson.accountJson(secondAccount.copy(balanceMinor = 300))))
+                        .put("snapshotVersion", currentVersion)
+                    path.contains("/account-2/transactions") -> {
+                        assertEquals(currentVersion, snapshotVersion)
+                        if (path.contains("?cursor=")) throw OpenFinanceException(409, "Extrato incompleto")
+                        JSONObject().put("transactions", JSONArray().put(BankJson.transactionJson(secondTransaction.copy(amountMinor = 800))))
+                            .put("nextCursor", "next")
+                    }
+                    else -> base.request(method, path, body, token, snapshotVersion)
+                }
+        }
+        val result = PluggyPlugin(sessions, cache, broken).sync()
+        assertTrue(result.partial)
+        assertEquals(1, result.imported)
+        assertEquals(listOf(BankSyncFailure(secondConnection.id, secondConnection.institutionName)), result.failedConnections)
+        cache.close()
+        cache = OpenFinanceStore(context)
+        val stored = cache.read()
+        assertEquals(setOf(secondConnection.id), stored.failedConnectionIds)
+        assertEquals(bankVersion, stored.syncedAt)
+        assertNotNull(stored.syncAttemptedAt)
+        assertEquals(setOf(updated, secondTransaction), stored.transactions.toSet())
+        assertEquals(setOf(account, secondAccount), stored.accounts.toSet())
+        assertEquals(mapOf(connection.id to bankVersion, secondConnection.id to bankVersion), stored.connections.associate { it.id to it.dataUpdatedAt })
+
+        PluggyPlugin(sessions, cache, base).sync()
+        val refreshed = cache.read()
+        assertTrue(refreshed.failedConnectionIds.isEmpty())
+        assertEquals(refreshed.syncedAt, refreshed.syncAttemptedAt)
+    }
+
+    @Test fun authoritativeDisconnectRemovesItsDataEvenIfRemainingConnectionsFail() = runBlocking {
+        val secondConnection = connection.copy(id = "connection-2")
+        val original = BankSnapshot(listOf(connection, secondConnection), listOf(account), listOf(transaction), bankVersion)
+        val key = BankTransactionKey(account.id, transaction.id)
+        cache.replace(original)
+        cache.classify(key, "food")
+        val pending = connection.copy(status = "DISCONNECT_PENDING")
+        val incomplete = object : OpenFinanceTransport {
+            override fun request(method: String, path: String, body: JSONObject?, token: String?, snapshotVersion: String?): JSONObject =
+                when (path) {
+                    "/api/open-finance/connections" -> JSONObject()
+                        .put("connections", JSONArray(listOf(pending, secondConnection).map(BankJson::connectionJson)))
+                    "/api/open-finance/connections/connection-2/accounts" -> throw OpenFinanceException(409, "Extrato incompleto")
+                    else -> error("Unexpected test endpoint")
+                }
+        }
+        val failure = runCatching { PluggyPlugin(sessions, cache, incomplete).sync() }.exceptionOrNull()
+        assertEquals(409, (failure as OpenFinanceException).status)
+        val state = cache.ledgerState()
+        assertEquals(bankVersion, state.bank.syncedAt)
+        assertEquals(setOf(pending, secondConnection), state.bank.connections.toSet())
+        assertTrue(state.bank.transactions.isEmpty())
+        assertTrue(state.overrides.isEmpty())
+    }
+
+    @Test fun expiredDeviceAuthorizationAbortsEvenWhenAnotherConnectionAlreadyFetched() = runBlocking {
+        val secondConnection = connection.copy(id = "connection-2")
+        val original = BankSnapshot(listOf(connection, secondConnection), listOf(account), listOf(transaction))
+        cache.replace(original)
+        val base = transport(listOf(transaction.copy(amountMinor = 900)))
+        val expired = object : OpenFinanceTransport {
+            override fun request(method: String, path: String, body: JSONObject?, token: String?, snapshotVersion: String?): JSONObject =
+                when {
+                    path == "/api/open-finance/connections" -> JSONObject()
+                        .put("connections", JSONArray(original.connections.map(BankJson::connectionJson)))
+                    path == "/api/open-finance/connections/connection-2/accounts" -> throw OpenFinanceException(401, "Sessão expirada")
+                    else -> base.request(method, path, body, token, snapshotVersion)
+                }
+        }
+        val failure = runCatching { PluggyPlugin(sessions, cache, expired).sync() }.exceptionOrNull()
+        assertEquals(401, (failure as OpenFinanceException).status)
+        assertNull(sessions.read())
+        assertEquals(original, cache.read())
+    }
+
+    @Test fun temporaryAbsencePreservesUserDecisionsThroughReopeningAndClearsOnDisconnect() {
+        val linkedBank = transaction.copy(amountMinor = 1500, status = "POSTED")
+        val otherBank = transaction.copy(id = "transaction-2", amountMinor = 1800, status = "POSTED")
+        val manualEntry = Entry("manual-1", "Compra manual", 1500, "expense", linkedBank.occurredOn, "food", paid = true)
+        val otherEntry = manualEntry.copy(id = "manual-2", amount = 1800)
+        val manual = Snapshot(entries = listOf(manualEntry, otherEntry), categories = FinanceStore.defaultCategories())
+        val snapshot = BankSnapshot(listOf(connection), listOf(account), listOf(linkedBank, otherBank))
+        val key = BankTransactionKey(account.id, linkedBank.id)
+        val dismissal = DuplicatePair(BankTransactionKey(account.id, otherBank.id), otherEntry.id)
+        cache.replace(snapshot)
+        cache.classify(key, "food", manualId = manualEntry.id)
+        cache.reviewDuplicate(manual, dismissal, duplicate = false)
+        cache.replace(snapshot.copy(accounts = emptyList(), transactions = emptyList()))
+        cache.pruneInvalidLinks(manual)
+        cache.close()
+        cache = OpenFinanceStore(context)
+        cache.replace(snapshot)
+        with(cache.ledgerState()) {
+            assertEquals("food", overrides[key])
+            assertEquals(manualEntry.id, links[key])
+            assertEquals(setOf(dismissal), dismissed)
+        }
+
+        cache.replace(snapshot.copy(accounts = emptyList(), transactions = emptyList()))
+        cache.removeConnection(connection.id)
+        cache.replace(snapshot)
+        with(cache.ledgerState()) {
+            assertTrue(overrides.isEmpty())
+            assertTrue(links.isEmpty())
+            assertTrue(dismissed.isEmpty())
+        }
+    }
+
+    @Test fun missingDecisionsExpireAndRemovingManualEntryAlsoReleasesItsLink() {
+        var clock = Instant.parse("2026-11-14T00:00:00Z")
+        cache.close()
+        cache = OpenFinanceStore(context) { clock }
+        val snapshot = BankSnapshot(listOf(connection), listOf(account), listOf(transaction))
+        val key = BankTransactionKey(account.id, transaction.id)
+        cache.replace(snapshot)
+        cache.classify(key, "food", manualId = "manual-1")
+        cache.replace(snapshot.copy(transactions = emptyList()))
+        cache.pruneInvalidLinks(Snapshot())
+        assertTrue(cache.manualLinks().isEmpty())
+        assertEquals("food", cache.ledgerState().overrides[key])
+
+        clock = clock.plusSeconds(30 * 24 * 60 * 60L)
+        cache.replace(snapshot)
+        assertTrue(cache.ledgerState().overrides.isEmpty())
+    }
+
+    @Test fun migratingVersionThreePreservesDecisionsWhenTheirAccountDisappears() {
+        val snapshot = BankSnapshot(listOf(connection), listOf(account), listOf(transaction))
+        val key = BankTransactionKey(account.id, transaction.id)
+        cache.replace(snapshot)
+        cache.classify(key, "food", manualId = "manual-1")
+        // Recreate the v3 schema without the retention columns, leaving the user's rows intact.
+        val db = cache.writableDatabase
+        listOf("classifications", "duplicate_dismissals").forEach { table ->
+            db.execSQL("ALTER TABLE $table DROP COLUMN connection_id")
+            db.execSQL("ALTER TABLE $table DROP COLUMN missing_since")
+        }
+        db.version = 3
+        cache.close()
+        cache = OpenFinanceStore(context)
+        cache.replace(snapshot.copy(accounts = emptyList(), transactions = emptyList()))
+        cache.replace(snapshot)
+        assertEquals("food", cache.ledgerState().overrides[key])
+        assertEquals("manual-1", cache.manualLinks()[key])
+    }
+
     @Test fun accountListWithoutAValidVersionCannotReadTransactionsOrReplaceCache() = runBlocking {
         val original = BankSnapshot(listOf(connection), listOf(account), listOf(transaction), Instant.now().toString())
         cache.replace(original)
@@ -250,12 +413,18 @@ class OpenFinanceTest {
     @Test fun disconnectOnlyRemovesItsOwnCachedConnection() = runBlocking {
         val second = connection.copy(id="connection-2")
         val account2 = account.copy(id="account-2",connectionId=second.id)
-        cache.replace(BankSnapshot(listOf(connection,second),listOf(account,account2),listOf(transaction),Instant.now().toString()))
+        cache.replace(BankSnapshot(
+            listOf(connection, second), listOf(account, account2), listOf(transaction), Instant.now().toString(),
+            failedConnectionIds = setOf(connection.id, second.id),
+        ))
         val remove = object : OpenFinanceTransport {
             override fun request(method:String,path:String,body:JSONObject?,token:String?,snapshotVersion:String?):JSONObject { assertEquals("DELETE",method);assertEquals("/api/open-finance/connections/connection-1",path);return JSONObject().put("disconnected",true) }
         }
         PluggyPlugin(sessions,cache,remove).disconnect(connection.id)
-        assertEquals(listOf(account2),cache.read().accounts);assertTrue(cache.read().transactions.isEmpty())
+        val stored = cache.read()
+        assertEquals(listOf(account2), stored.accounts)
+        assertTrue(stored.transactions.isEmpty())
+        assertEquals(setOf(second.id), stored.failedConnectionIds)
     }
     private fun pairResponse(token: String, device: String) = JSONObject().put("accessToken",token).put("deviceId",device).put("expiresAt","2100-01-01T00:00:00Z")
     @Test fun expiredGrantCanEraseItsOfflineCopyWithoutPairingAgain() = runBlocking {

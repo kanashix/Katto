@@ -2,25 +2,27 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.39.0
+## APK Android atual — 0.40.0
 
-[Baixar APK](downloads/Katto-0.39.0.apk) · [Google Drive](https://drive.google.com/file/d/1zMxqx01ezbPDfbCr4TKVRVioxwBkr8s4/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.40.0.apk) · [Google Drive](https://drive.google.com/file/d/18diDfD_fNW7GFfblv5IPN_vk-BgU07kr/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
-No Extrato, **Sincronizar** baixa os dados disponíveis na Pluggy. **Dados do banco** mostra o horário da última atualização da instituição confirmada na cópia local. As conexões espelhadas do Meu Pluggy seguem a atualização da conexão original.
+No Extrato, **Sincronizar** baixa os dados disponíveis na Pluggy. **Dados do banco** mostra o horário da última atualização da instituição confirmada na cópia local. As conexões espelhadas do Meu Pluggy seguem a atualização da conexão original. Se uma instituição falhar, o Katto sinaliza a sincronização parcial e mantém a última cópia dessa instituição.
 
 O Open Finance identifica parcelas de cartão e recebimentos de salário quando há dados disponíveis. O Extrato concilia lançamentos manuais quando encontra uma correspondência única. Etiquetas de recorrência ajudam a identificar contas de aluguel, internet e celular.
 
 [Prancha de estudos do ícone Reserva](preview/icon-studies/index.html) · [Referências de design](preview/icon-studies/README.md).
 
-Abra o sino no topo para revisar possíveis duplicatas entre lançamentos manuais e bancários. Confirme o vínculo para mostrar um lançamento no Extrato ou mantenha os dois. A decisão é preservada nas próximas sincronizações. Use **Desfazer** no aviso de confirmação para reabrir a revisão.
+Abra o sino no topo para revisar possíveis duplicatas entre lançamentos manuais e bancários. Confirme o vínculo para mostrar um lançamento no Extrato ou mantenha os dois. Se uma transação ficar temporariamente ausente, o Katto conserva sua categoria e sua decisão de duplicata por 30 dias. Desconectar a instituição remove esses dados da cópia local. Use **Desfazer** no aviso de confirmação para reabrir a revisão.
 
 Em **Dados e privacidade**, use **Importar OFX** para revisar um arquivo em reais de uma conta corrente ou poupança e escolher quais linhas salvar no aparelho. O Katto usa o identificador do banco e da conta para reconhecer uma linha já importada. Sem identificador de transação, a proteção cobre a reimportação do arquivo idêntico. Extratos de cartão e arquivos com várias contas ficam fora desta versão.
 
-Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup v5 guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
+Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
 
 Em **Assinaturas**, escolha **Cartão** ou **Pix** ao cadastrar. Toque em uma assinatura para alterar a forma de pagamento. Cadastros antigos ficam em **Forma de pagamento a definir** até receberem uma escolha. Esse agrupamento organiza as recorrências e usa o mesmo fluxo de confirmação de lançamentos do Extrato.
 
 Em **Cartões**, compras feitas a partir do dia de fechamento entram no próximo ciclo. A data original da compra permanece registrada, e o formulário mostra o primeiro vencimento antes de salvar. A atualização corrige parcelas antigas que correspondem à regra anterior quando as faturas afetadas estão sem pagamento registrado.
+
+Em **Configurações → Aparência**, escolha Original, Brasa, Maré ou Musgo. O modo claro, escuro ou do sistema é independente da paleta.
 
 ## O que esta versão faz
 
@@ -115,7 +117,7 @@ O APK de desenvolvimento usa a assinatura debug do ambiente de build. Uma distri
 ## Dados e decisões
 
 - Kotlin, Compose e componentes Material 3 mantêm navegação, teclado, acessibilidade e tema coerentes com Android.
-- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. Schema SQLite permanece na versão 2; backup exporta versão 4 e aceita versões 1, 2, 3 e 4. A data opcional preserva os cofrinhos anteriores como reservas sem prazo.
+- SQLite privado com tabelas por entidade e corpo JSON validado reduz o número de ferramentas de geração no MVP. Transações protegem parcelas, movimentos de patrimônio e restauração. O banco de finanças usa o esquema SQLite v4. O backup exporta a versão 6 e aceita as versões 1 a 6. A restauração preserva os vencimentos gravados em backups v6. A data opcional preserva os cofrinhos anteriores como reservas sem prazo.
 - Dinheiro é `Long` em centavos, BRL. A divisão de parcelas distribui o resto de forma determinística, sem ponto flutuante.
 - `date` é a data civil de competência/vencimento; `settledOn` registra a liquidação real de caixa quando aplicável. A data original da compra fica em `purchaseDate`, quando disponível. A fatura tem competência própria em `invoiceMonth`; pagar hoje altera o caixa hoje.
 - Compras no cartão são despesas por competência da parcela. O pagamento é transferência de caixa e não repete consumo. O limite disponível considera todas as faturas abertas, inclusive parcelas futuras.

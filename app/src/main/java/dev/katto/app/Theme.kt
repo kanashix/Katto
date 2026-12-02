@@ -21,10 +21,13 @@ import java.text.NumberFormat
 import java.util.Locale
 
 enum class ThemeMode(val label: String) { SYSTEM("Sistema"), LIGHT("Claro"), DARK("Escuro") }
+enum class ThemePalette(val label: String) { ORIGINAL("Original"), BRASA("Brasa"), MARE("Maré"), MUSGO("Musgo") }
 object ThemeSettings {
     fun preferences(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences("katto-appearance",Context.MODE_PRIVATE)
     fun read(context: Context): ThemeMode = runCatching { ThemeMode.valueOf(preferences(context).getString("mode",ThemeMode.SYSTEM.name)!!) }.getOrDefault(ThemeMode.SYSTEM)
     fun save(context: Context,mode: ThemeMode) { preferences(context).edit().putString("mode",mode.name).apply() }
+    fun readPalette(context: Context): ThemePalette = runCatching { ThemePalette.valueOf(preferences(context).getString("palette", ThemePalette.ORIGINAL.name)!!) }.getOrDefault(ThemePalette.ORIGINAL)
+    fun savePalette(context: Context, palette: ThemePalette) { preferences(context).edit().putString("palette", palette.name).apply() }
     fun isDark(mode: ThemeMode,systemDark: Boolean): Boolean = when(mode) { ThemeMode.SYSTEM->systemDark;ThemeMode.LIGHT->false;ThemeMode.DARK->true }
 }
 @Composable fun currentThemeMode(): ThemeMode {
@@ -38,14 +41,41 @@ object ThemeSettings {
     }
     return mode
 }
+@Composable fun currentThemePalette(): ThemePalette {
+    val context = LocalContext.current
+    var palette by remember(context) { mutableStateOf(ThemeSettings.readPalette(context)) }
+    DisposableEffect(context) {
+        val preferences = ThemeSettings.preferences(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "palette") palette = ThemeSettings.readPalette(context)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return palette
+}
 @Composable fun AppearanceSettings() {
     val context=LocalContext.current
     val mode=currentThemeMode()
+    val palette = currentThemePalette()
     Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         Text("Aparência",style=MaterialTheme.typography.titleLarge)
         Text("Escolha o tema ou acompanhe a configuração do Android.",style=MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
             ThemeMode.entries.forEach { option -> FilterChip(selected=mode==option,onClick={ThemeSettings.save(context,option)},label={Text(option.label)}) }
+        }
+        Text("Paleta de cores", style = MaterialTheme.typography.titleMedium)
+        ThemePalette.entries.chunked(2).forEach { options ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                options.forEach { option ->
+                    FilterChip(
+                        selected = palette == option,
+                        onClick = { ThemeSettings.savePalette(context, option) },
+                        label = { Text(option.label) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -133,39 +163,91 @@ private val kattoType = Typography(
     labelSmall = materialType.labelSmall.copy(fontFamily = figtree, fontWeight = FontWeight.Medium),
 )
 
+private data class PaletteColors(
+    val primary: Color,
+    val onPrimary: Color,
+    val background: Color,
+    val surface: Color,
+    val container: Color,
+    val ink: Color,
+    val muted: Color,
+    val outline: Color,
+)
+
+private fun paletteColors(palette: ThemePalette, dark: Boolean): PaletteColors = when (palette) {
+    ThemePalette.ORIGINAL -> if (dark) PaletteColors(
+        Color(0xFFFF9988), Color(0xFF260B09), Color(0xFF0A0A11), Color(0xFF0A0A11),
+        Color(0xFF1F1F24), Color(0xFFE2E7EA), Color(0xFFE2E7EA), Color(0xFF3F3F3F),
+    ) else PaletteColors(
+        Color(0xFFAA261A), Color.White, Color(0xFFE2E7EA), Color(0xFFE2E7EA),
+        Color(0xFFD5DADD), Color(0xFF0A0A11), Color(0xFF3F3F3F), Color(0xFF3F3F3F),
+    )
+    ThemePalette.BRASA -> if (dark) PaletteColors(
+        Color(0xFFFF9988), Color(0xFF260B09), Color(0xFF0A0A11), Color(0xFF1C1B22),
+        Color(0xFF26242C), Color(0xFFF0EDF2), Color(0xFFBCB7C7), Color(0xFF86818F),
+    ) else PaletteColors(
+        Color(0xFFAA261A), Color.White, Color(0xFFE4E5E8), Color(0xFFFAF9FA),
+        Color(0xFFEEEDEF), Color(0xFF15151C), Color(0xFF51505C), Color(0xFF777581),
+    )
+    ThemePalette.MARE -> if (dark) PaletteColors(
+        Color(0xFFA0CFFF), Color(0xFF12273D), Color(0xFF0D1723), Color(0xFF162537),
+        Color(0xFF203248), Color(0xFFE8F2FF), Color(0xFFB6C8DD), Color(0xFF7993AC),
+    ) else PaletteColors(
+        Color(0xFF1B548C), Color.White, Color(0xFFE3E9EF), Color(0xFFFBFDFF),
+        Color(0xFFEEF3F8), Color(0xFF112239), Color(0xFF465C73), Color(0xFF6B8299),
+    )
+    ThemePalette.MUSGO -> if (dark) PaletteColors(
+        Color(0xFFBDDB9F), Color(0xFF222D17), Color(0xFF141912), Color(0xFF20281C),
+        Color(0xFF2A3425), Color(0xFFEEF2E5), Color(0xFFB5C4A8), Color(0xFF89977D),
+    ) else PaletteColors(
+        Color(0xFF3C602E), Color.White, Color(0xFFE6E9DC), Color(0xFFFCFCF4),
+        Color(0xFFEEF0E3), Color(0xFF242A1F), Color(0xFF525B49), Color(0xFF7B826C),
+    )
+}
+
+internal fun paletteScheme(palette: ThemePalette, dark: Boolean): ColorScheme {
+    val colors = paletteColors(palette, dark)
+    val inverseBackground = if (dark) Color(0xFFE2E7EA) else Color(0xFF0A0A11)
+    val inverseInk = if (dark) Color(0xFF0A0A11) else Color(0xFFE2E7EA)
+    val colorScheme = if (dark) darkColorScheme() else lightColorScheme()
+    val original = palette == ThemePalette.ORIGINAL
+    return colorScheme.copy(
+        primary = colors.primary, onPrimary = colors.onPrimary,
+        primaryContainer = colors.container, onPrimaryContainer = colors.ink,
+        secondary = colors.ink, onSecondary = colors.background,
+        secondaryContainer = colors.container, onSecondaryContainer = colors.ink,
+        tertiary = colors.ink, onTertiary = colors.background,
+        tertiaryContainer = colors.container, onTertiaryContainer = colors.ink,
+        background = colors.background, onBackground = colors.ink,
+        surface = colors.surface, onSurface = colors.ink,
+        surfaceVariant = colors.container, onSurfaceVariant = colors.muted,
+        surfaceTint = if (original && dark) colors.background else colors.primary, inverseSurface = inverseBackground,
+        inverseOnSurface = inverseInk, inversePrimary = paletteColors(palette, !dark).primary,
+        surfaceBright = if (original && dark) colors.container else colors.surface,
+        surfaceDim = if (original && !dark) colors.container else colors.background,
+        outline = if (original && dark) colors.ink else colors.outline,
+        outlineVariant = colors.outline,
+        surfaceContainer = colors.container, surfaceContainerLowest = colors.background,
+        surfaceContainerLow = if (original) colors.container else colors.surface, surfaceContainerHigh = colors.container,
+        surfaceContainerHighest = colors.container,
+        error = if (dark) Color(0xFFFF9988) else Color(0xFFAA261A),
+        onError = if (dark) Color(0xFF260B09) else Color.White,
+        errorContainer = colors.container, onErrorContainer = colors.ink,
+        scrim = Color(0xFF0A0A11),
+    )
+}
+
 @Composable
 fun KattoTheme(mode: ThemeMode? = null, content: @Composable () -> Unit) {
-    val preference=mode ?: currentThemeMode()
-    val red = KattoPalette.teal
-    val ink = KattoPalette.firefly
-    val lightText = KattoPalette.barley
-    val lightSurface = Color(0xFFD5DADD)
-    val darkSurface = Color(0xFF1F1F24)
-    val light = lightColorScheme(
-        primary=red,onPrimary=ink,primaryContainer=lightSurface,onPrimaryContainer=ink,
-        secondary=ink,onSecondary=lightText,secondaryContainer=lightSurface,onSecondaryContainer=ink,
-        tertiary=ink,onTertiary=lightText,tertiaryContainer=lightSurface,onTertiaryContainer=ink,
-        background=lightText,onBackground=ink,surface=lightText,onSurface=ink,
-        surfaceVariant=lightSurface,onSurfaceVariant=KattoPalette.mercury,
-        surfaceTint=red,inverseSurface=ink,inverseOnSurface=lightText,inversePrimary=red,
-        surfaceBright=lightText,surfaceDim=lightSurface,outline=KattoPalette.mercury,outlineVariant=KattoPalette.mercury,
-        surfaceContainer=lightSurface,surfaceContainerLowest=lightText,surfaceContainerLow=lightSurface,
-        surfaceContainerHigh=lightSurface,surfaceContainerHighest=lightSurface,
-        error=ink,onError=lightText,errorContainer=lightSurface,onErrorContainer=ink,scrim=ink,
-    )
-    val dark = darkColorScheme(
-        primary=red,onPrimary=ink,primaryContainer=darkSurface,onPrimaryContainer=lightText,
-        secondary=lightText,onSecondary=ink,secondaryContainer=darkSurface,onSecondaryContainer=lightText,
-        tertiary=lightText,onTertiary=ink,tertiaryContainer=darkSurface,onTertiaryContainer=lightText,
-        background=ink,onBackground=lightText,surface=ink,onSurface=lightText,
-        surfaceVariant=darkSurface,onSurfaceVariant=lightText,surfaceTint=ink,
-        inverseSurface=lightText,inverseOnSurface=ink,inversePrimary=red,
-        surfaceBright=darkSurface,surfaceDim=ink,outline=lightText,outlineVariant=KattoPalette.mercury,
-        surfaceContainer=darkSurface,surfaceContainerLowest=ink,surfaceContainerLow=darkSurface,
-        surfaceContainerHigh=darkSurface,surfaceContainerHighest=darkSurface,
-        error=lightText,onError=ink,errorContainer=darkSurface,onErrorContainer=lightText,scrim=ink,
-    )
+    val preference = mode ?: currentThemeMode()
+    val palette = currentThemePalette()
+    val dark = ThemeSettings.isDark(preference, isSystemInDarkTheme())
     CompositionLocalProvider(LocalTonalElevationEnabled provides false) {
-        MaterialTheme(colorScheme = if (ThemeSettings.isDark(preference,isSystemInDarkTheme())) dark else light, typography = kattoType, shapes=Shapes(extraSmall=ShapeTokens.small,small=ShapeTokens.control,medium=ShapeTokens.surface,large=ShapeTokens.card,extraLarge=ShapeTokens.sheet),content = content)
+        MaterialTheme(
+            colorScheme = paletteScheme(palette, dark),
+            typography = kattoType,
+            shapes = Shapes(extraSmall = ShapeTokens.small, small = ShapeTokens.control, medium = ShapeTokens.surface, large = ShapeTokens.card, extraLarge = ShapeTokens.sheet),
+            content = content,
+        )
     }
 }
