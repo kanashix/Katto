@@ -294,7 +294,6 @@ class MainActivity : ComponentActivity() {
     BackHandler(page !in tabs) { if (page != "Revisar OFX" || !busy) backFromPage() }
     Scaffold(
         topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
-            KattoThemeToggle()
             if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
                 val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
                 BadgedBox(badge={ if (pendingDuplicates > 0) Badge { Text(if (pendingDuplicates > 99) "99+" else pendingDuplicates.toString()) } }) {

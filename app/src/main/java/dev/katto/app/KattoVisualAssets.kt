@@ -187,16 +187,6 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
         }
     }
 }
-@Composable fun KattoThemeToggle() {
-    val context=androidx.compose.ui.platform.LocalContext.current
-    val dark=androidx.compose.foundation.isSystemInDarkTheme()
-    val mode=currentThemeMode()
-    val resolved=ThemeSettings.isDark(mode,dark)
-    IconButton(onClick={ThemeSettings.save(context,if(resolved)ThemeMode.LIGHT else ThemeMode.DARK)},modifier=Modifier.size(Space.xxl)) {
-        Box(Modifier.semantics { contentDescription=if(resolved) "Ativar tema claro" else "Ativar tema escuro" }) { KattoIcon(if(resolved) "sun" else "moon") }
-    }
-}
-
 /** Analytical colors remain stable for a category ID and do not mutate the stored category. */
 fun categoryChartColor(id:String,dark:Boolean):Color {
     val index=when(id){"home"->0;"leisure"->1;"food"->2;"health"->3;"transport"->4;"subscriptions"->5;"income"->6;"other"->7;else->Math.floorMod(id.hashCode(),8)}

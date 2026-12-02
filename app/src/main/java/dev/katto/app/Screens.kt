@@ -101,10 +101,16 @@ fun Overview(
                             Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
                             Text(money(projection.total), style = MaterialTheme.typography.titleLarge)
                         }
-                        Icon(kattoIconVector("trend"), null)
-                    }
-                    OutlinedButton(onClick = { showProjection = !showProjection }, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimary)) {
-                        Text(if (showProjection) "Ocultar cálculo" else "Como foi calculado?", color = MaterialTheme.colorScheme.onPrimary)
+                        IconButton(
+                            onClick = { showProjection = !showProjection },
+                            modifier = Modifier.size(Space.xxl),
+                        ) {
+                            Icon(
+                                kattoIconVector("info"),
+                                contentDescription = if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
                     }
                     if (showProjection) {
                         val current = projection.cashDate == today

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0 — cabeçalho e saldo previsto
+
+- Mantém a troca de tema em Configurações → Aparência e move o cálculo do saldo previsto para o ícone de informação ao lado do valor.
+
 ## 0.41.0 — acesso ao Open Finance com Google
 
 - Adiciona Entrar com Google na página de autorização do aparelho, com e-mail e senha como alternativa. Conexões existentes continuam vinculadas ao mesmo e-mail autorizado.

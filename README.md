@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.41.0
+## APK Android atual — 0.42.0
 
-[Baixar APK](downloads/Katto-0.41.0.apk) · [Google Drive](https://drive.google.com/file/d/1wWRFliRoQAd-6DWAiefHJ8uMNBaULFpa/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.42.0.apk) · [Google Drive](https://drive.google.com/file/d/1Y6u8airttBl_vugKQjTt-Uu6Fs001T7Y/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 Em **Dados e privacidade → Open Finance**, toque em **Entrar no Open Finance** e escolha **Entrar com Google** no navegador. Use a conta com o e-mail já autorizado para acessar as conexões existentes.
 
@@ -18,7 +18,7 @@ Abra o sino no topo para revisar possíveis duplicatas entre lançamentos manuai
 
 Em **Dados e privacidade**, use **Importar OFX** para revisar um arquivo em reais de uma conta corrente ou poupança e escolher quais linhas salvar no aparelho. O Katto usa o identificador do banco e da conta para reconhecer uma linha já importada. Sem identificador de transação, a proteção cobre a reimportação do arquivo idêntico. Extratos de cartão e arquivos com várias contas ficam fora desta versão.
 
-Em **Resumo → Como foi calculado?**, os valores do caixa, entradas e saídas levam aos lançamentos previstos. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
+No **Resumo**, toque no ícone de informação ao lado do saldo previsto para ver o cálculo e abrir as entradas e saídas previstas. A aba **Assinaturas** calcula custo anual e média mensal a partir das recorrências. O backup guarda a frequência anual e as exclusões de linhas OFX para evitar reimportá-las. As versões anteriores do backup continuam aceitas.
 
 Em **Assinaturas**, escolha **Cartão** ou **Pix** ao cadastrar. Toque em uma assinatura para alterar a forma de pagamento. Cadastros antigos ficam em **Forma de pagamento a definir** até receberem uma escolha. Esse agrupamento organiza as recorrências e usa o mesmo fluxo de confirmação de lançamentos do Extrato.
 
