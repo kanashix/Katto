@@ -278,6 +278,83 @@ test('Firebase browser submits passwords only to Google, supports account recove
   assert.equal(f.row('SELECT COUNT(*) AS n FROM app_devices')?.n, 0);
 });
 
+test('Google entry uses the existing email owner and preserves its connected item', async (t) => {
+  const f = await fixture(t);
+  const project = 'katto-fixture';
+  const env = { ...f.env, AUTH_PROVIDER: 'firebase', FIREBASE_PROJECT_ID: project,
+    FIREBASE_API_KEY: 'AIza' + 'A'.repeat(35), FIREBASE_GOOGLE_LOGIN: 'true' } as Env;
+  // Simulate an owner originally authorized with a password.
+  const old = await f.start();
+  const oldCode = await f.codeFrom(await f.approve(old, await f.jwt()), old);
+  assert.equal((await f.exchange(old, oldCode)).status, 200);
+  const owner = f.row('SELECT owner_id FROM app_email_owners')!.owner_id as string;
+  const connection = '00000000-0000-4000-8000-000000000021';
+  const item = '00000000-0000-4000-8000-000000000031';
+  f.sqlite.prepare('INSERT INTO app_connections(client_id,id,owner_id,provider_user_id,source_session,institution_name,status,observed_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(clientId, connection, owner, item, old.id, 'Banco de teste', 'UPDATED', f.now());
+  const api = f.api(env);
+  const attempt = await f.start('Android', api);
+  const page = await api(new Request(attempt.url));
+  const markup = await page!.text();
+  const csp = page!.headers.get('Content-Security-Policy')!;
+  assert.match(markup, /id="google-login" disabled>Entrar com Google/);
+  assert.match(markup, /<details id="password-options">/);
+  assert.match(csp, /frame-src https:\/\/katto-fixture\.firebaseapp\.com https:\/\/accounts\.google\.com/);
+  assert.doesNotMatch(csp, /unsafe-inline|frame-src \*/);
+
+  const jwtOpts = { iss: 'https://securetoken.google.com/' + project, aud: project, sub: 'different-firebase-uid' };
+  const approve = (idToken: string) => f.post(approvePath, { id: attempt.id, state: attempt.state, idToken }, { Origin: PUBLIC_ORIGIN }, api);
+  const wrongEmail = await f.jwt({ ...jwtOpts, claims: { email: 'another@example.test', firebase: { sign_in_provider: 'google.com' } } });
+  assert.equal((await approve(wrongEmail)).status, 401);
+
+  const script = markup.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)![1].replace(
+    /import\('https:\/\/www\.gstatic\.com\/firebasejs\/13\.4\.0\/(firebase-(?:app|auth))\.js'\)/g, 'sdkModules["$1"]',
+  );
+  const googleToken = await f.jwt({ ...jwtOpts, claims: { firebase: { sign_in_provider: 'google.com' } } });
+  const handlers = new Map<string, () => Promise<void>>();
+  const nodes = new Map(['status', 'login', 'finish', 'google-login'].map(id => [id, {
+    hidden: id === 'finish', disabled: id === 'google-login', href: '', textContent: '',
+    focus: () => {}, querySelectorAll: () => [nodes.get('google-login')],
+    addEventListener: (_event: string, handler: () => Promise<void>) => handlers.set(id, handler),
+  }]));
+  let signedOut = false;
+  let cancel = true;
+  runInNewContext(script, { URL, AbortSignal, document: { getElementById: (id: string) => nodes.get(id) },
+    sdkModules: {
+      'firebase-app': { initializeApp: (options: { authDomain: string }) => {
+        assert.equal(options.authDomain, project + '.firebaseapp.com'); return {};
+      } },
+      'firebase-auth': {
+        initializeAuth: () => ({}),
+        GoogleAuthProvider: class { setCustomParameters() {} },
+        signInWithPopup: async () => {
+          if (cancel) throw { code: 'auth/popup-closed-by-user' };
+          return { user: { getIdToken: async () => googleToken } };
+        },
+        signOut: async () => { signedOut = true; },
+      },
+    },
+    fetch: (path: string, init: { body: string }) => {
+      assert.equal(path, approvePath);
+      const { idToken } = JSON.parse(init.body);
+      return approve(idToken);
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(nodes.get('google-login')!.disabled, false);
+  await handlers.get('google-login')!();
+  assert.match(nodes.get('status')!.textContent, /cancelada/);
+  cancel = false;
+  await handlers.get('google-login')!();
+  assert.equal(signedOut, true);
+  const code = new URL(nodes.get('finish')!.href).searchParams.get('code')!;
+  const response = await f.post(startPath + '/exchange', { id: attempt.id, code, codeVerifier: attempt.codeVerifier }, {}, api);
+  assert.equal(response.status, 200);
+  assert.equal(f.row('SELECT COUNT(*) AS n FROM app_owners')?.n, 1);
+  assert.equal(f.row('SELECT owner_id FROM app_devices WHERE id=?', (await response.json<{ deviceId: string }>()).deviceId)?.owner_id, owner);
+  assert.equal(f.row('SELECT provider_user_id FROM app_connections WHERE id=? AND owner_id=?', connection, owner)?.provider_user_id, item);
+});
+
 test('an unfinished login request is cancelled at the two-second deadline', async (t) => {
   const f = await fixture(t);
   const api = f.api();
@@ -331,6 +408,6 @@ test('reloading an unconsumed login URL preserves the attempt; a bare URL explai
   const bare = await api(new Request(PUBLIC_ORIGIN + '/login/email'));
   assert.equal(bare?.status, 400);
   const html = await bare!.text();
-  assert.match(html, /botão Entrar com e-mail no Katto/);
+  assert.match(html, /seção Open Finance do Katto/);
   assert.doesNotMatch(html, /id="password"/);
 });

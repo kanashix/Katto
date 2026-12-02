@@ -172,7 +172,7 @@ fun OpenFinanceScreen(
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(launch.url)).addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (_: android.content.ActivityNotFoundException) {
             plugin.cancelLogin(launch.id)
-            throw OpenFinanceException(0, "Habilite um navegador para entrar com seu e-mail.")
+            throw OpenFinanceException(0, "Habilite um navegador para continuar a entrada.")
         }
     }
     LaunchedEffect(loginStatus, busy) {
@@ -256,18 +256,18 @@ fun OpenFinanceScreen(
             item {
                 Text(
                     if (loginPending) "Conclua a verificação no navegador para autorizar este aparelho."
-                    else "Verifique seu e-mail no navegador para acessar suas conexões bancárias."
+                    else "Entre no navegador para acessar suas conexões bancárias."
                 )
             }
             item {
                 Button(onClick={login()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) {
                     Icon(kattoIconVector("right"),null)
                     Spacer(Modifier.width(Space.sm))
-                    Text(if (loginPending) "Reiniciar login" else "Entrar com e-mail")
+                    Text(if (loginPending) "Reiniciar login" else "Entrar no Open Finance")
                 }
             }
             if (loginPending) item {
-                TextButton(onClick={run { plugin.cancelLogin(); notice = BankFeedback("Login cancelado", "Você pode entrar com e-mail a qualquer momento.", BankFeedbackTone.INFO) }},enabled=!controlsDisabled) {
+                TextButton(onClick={run { plugin.cancelLogin(); notice = BankFeedback("Login cancelado", "Você pode entrar novamente a qualquer momento.", BankFeedbackTone.INFO) }},enabled=!controlsDisabled) {
                     Text("Cancelar login")
                 }
             }
@@ -355,7 +355,7 @@ fun OpenFinanceScreen(
     }
     disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
     if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
-    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre com seu e-mail. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre com e-mail para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
+    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre no Katto. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre novamente para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
 }
 
 private fun partialSyncDetail(institutions: List<String>): String? {

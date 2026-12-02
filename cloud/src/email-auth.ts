@@ -79,7 +79,7 @@ async function s256(verifier: string): Promise<string> {
 const uuid = (input: unknown): input is string => typeof input === 'string' && UUID_PATTERN.test(input);
 const token = (input: unknown): input is string => typeof input === 'string' && TOKEN_PATTERN.test(input);
 
-interface LoginPage { id: string; state: string; deviceName: string; firebaseKey?: string }
+interface LoginPage { id: string; state: string; deviceName: string; firebaseKey?: string; googleProject?: string }
 const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
@@ -92,6 +92,8 @@ const reset = document.getElementById('reset');
 const verify = document.getElementById('verify');
 const email = document.getElementById('email');
 const password = document.getElementById('password');
+const googleButton = document.getElementById('google-login');
+let googleLogin;
 let unverifiedToken;
 let busy = false;
 async function post(url, data) {
@@ -107,7 +109,9 @@ async function firebase(action, data) {
 function message(text) { status.textContent = text; }
 function lock(value) {
   busy = value;
-  for (const button of form.querySelectorAll('button')) button.disabled = value;
+  for (const button of form.querySelectorAll('button')) {
+    button.disabled = value || (button === googleButton && !googleLogin);
+  }
 }
 async function approve(idToken) {
   const response = await post('/login/email/approve', {id, state, ...(idToken ? {idToken} : {})});
@@ -126,6 +130,49 @@ async function approve(idToken) {
   message('Aparelho autorizado. Volte ao Katto para concluir a entrada.');
   finish.focus();
 }
+googleButton?.addEventListener('click', async () => {
+  if (busy || !googleLogin) return;
+  lock(true);
+  message('Escolha a conta Google autorizada…');
+  try {
+    await approve(await googleLogin());
+  } catch (error) {
+    switch (error?.code) {
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        message('A entrada com Google foi cancelada. Você pode tentar novamente.');
+        break;
+      case 'auth/popup-blocked':
+        message('Permita a janela de login no navegador ou entre com e-mail e senha abaixo.');
+        break;
+      default:
+        message('Não foi possível entrar com Google. Tente novamente ou entre com e-mail e senha abaixo.');
+    }
+  } finally { lock(false); }
+});
+async function prepareGoogle() {
+  try {
+    const [{ initializeApp }, sdk] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')
+    ]);
+    const app = initializeApp({apiKey: firebaseKey, projectId: googleProject, authDomain: googleProject + '.firebaseapp.com'});
+    const auth = sdk.initializeAuth(app, { persistence: sdk.inMemoryPersistence, popupRedirectResolver: sdk.browserPopupRedirectResolver });
+    const provider = new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    googleLogin = async () => {
+      const result = await sdk.signInWithPopup(auth, provider);
+      try { return await result.user.getIdToken(); }
+      finally { await sdk.signOut(auth).catch(() => {}); }
+    };
+    googleButton.disabled = busy;
+  } catch {
+    googleButton.hidden = true;
+    document.getElementById('password-options').open = true;
+    if (!busy && !form.hidden) message('A entrada com Google está temporariamente indisponível. Use seu e-mail e senha.');
+  }
+}
+if (googleButton) void prepareGoogle();
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy) return;
@@ -189,13 +236,18 @@ function browserPage(status: string, httpStatus: number, page?: LoginPage): Resp
     <button type="button" class="secondary" id="reset">Redefinir senha</button>
     <button type="button" class="secondary" id="verify" hidden>Enviar confirmação por e-mail</button>`
     : '<button type="submit">Autorizar este aparelho</button>';
+  const loginFields = page?.googleProject
+    ? `<button type="button" id="google-login" disabled>Entrar com Google</button>
+      <details id="password-options"><summary>Entrar com e-mail e senha</summary>
+      <div class="password-fields">${fields}</div></details>`
+    : fields;
   const statusMarkup = `<p id="status" role="status">${escapeHtml(status)}</p>`;
   const controls = page ? `
     <p>Autorize <strong>${escapeHtml(page.deviceName)}</strong> somente se você abriu esta página pelo app.</p>
-    <form id="login">${fields}</form>
+    <form id="login">${loginFields}</form>
     ${statusMarkup}<a id="finish" hidden>Voltar ao Katto</a>
     <script nonce="${nonce}">
-    const {id, state, firebaseKey} = ${JSON.stringify({ id: page.id, state: page.state, firebaseKey: page.firebaseKey })};
+    const {id, state, firebaseKey, googleProject} = ${JSON.stringify({ id: page.id, state: page.state, firebaseKey: page.firebaseKey, googleProject: page.googleProject })};
     ${pageScript}
     </script>` : statusMarkup;
   const html = `<!doctype html>
@@ -212,7 +264,7 @@ p{line-height:1.5;margin:0 0 var(--space-4);overflow-wrap:anywhere}
 #login:not([hidden]) + #status:not(:empty){margin-top:var(--space-4)}
 #status:empty{position:absolute}
 #status:not(:empty){padding:var(--space-3);background:#DEE9E3;border-radius:16px}
-form{display:grid;gap:var(--space-2)}label{font-weight:700}
+form,.password-fields{display:grid;gap:var(--space-2)}summary{padding:var(--space-2) 0;cursor:pointer}.password-fields{margin-top:var(--space-2)}label{font-weight:700}
 input,button,a{font:inherit;min-height:48px;border-radius:16px;padding:var(--space-2) var(--space-3)}
 input{color:#032F32;background:#DEE9E3;border:1px solid #04704E;margin-bottom:var(--space-2);min-width:0}
 button,a{color:#FFF3C3;background:#04704E;border:1px solid #04704E;font-weight:700;cursor:pointer}
@@ -222,10 +274,13 @@ a{display:flex;justify-content:center;align-items:center;text-decoration:none}
 </style></head><body><main><div class="brand">Katto</div><h1>Entrar no Katto</h1>
 ${controls}
 </main></body></html>`;
-  const google = page?.firebaseKey ? ' https://identitytoolkit.googleapis.com' : '';
+  const identity = page?.firebaseKey ? ' https://identitytoolkit.googleapis.com' : '';
+  const sdk = page?.googleProject ? ' https://www.gstatic.com https://apis.google.com' : '';
+  const frames = page?.googleProject ? ` frame-src https://${page.googleProject}.firebaseapp.com https://accounts.google.com;` : '';
+  const googleApi = page?.googleProject ? ' https://securetoken.googleapis.com https://www.googleapis.com' : '';
   return new Response(html, { status: httpStatus, headers: {
     ...securityHeaders, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src 'self'; connect-src 'self'${google}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${sdk}; style-src 'nonce-${nonce}'; font-src 'self'; connect-src 'self'${identity}${googleApi};${frames} base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   } });
 }
@@ -297,7 +352,7 @@ export function createEmailLoginApi(env: Env, now: () => number = Date.now, veri
       }
 
       if (page && !url.search) return fail(400, 'LOGIN_SESSION_REQUIRED',
-        'Abra esta página pelo botão Entrar com e-mail no Katto. Se a tentativa anterior foi encerrada, volte ao app e inicie a entrada novamente.');
+        'Abra esta página pela seção Open Finance do Katto. Se a tentativa anterior foi encerrada, volte ao app e inicie a entrada novamente.');
       const data = page ? { id: url.searchParams.get('request'), state: url.searchParams.get('state'), idToken: undefined }
         : await readBody(request, ['id', 'state', 'idToken']);
       const { id, state, idToken } = data;
@@ -314,7 +369,8 @@ export function createEmailLoginApi(env: Env, now: () => number = Date.now, veri
           .bind(clientId, id, stateHash, now()).first<{ device_name: string }>();
         if (!session) return expired();
         return browserPage('', 200, { id, state, deviceName: session.device_name,
-          firebaseKey: config.provider === 'firebase' ? env.FIREBASE_API_KEY?.trim() : undefined });
+          firebaseKey: config.provider === 'firebase' ? env.FIREBASE_API_KEY?.trim() : undefined,
+          googleProject: config.provider === 'firebase' && env.FIREBASE_GOOGLE_LOGIN === 'true' ? config.audience : undefined });
       }
 
       const emailHash = await allowedLoginEmailHash(await verify(request, idToken), config);

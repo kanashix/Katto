@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.0 — acesso ao Open Finance com Google
+
+- Adiciona Entrar com Google na página de autorização do aparelho, com e-mail e senha como alternativa. Conexões existentes continuam vinculadas ao mesmo e-mail autorizado.
+
 ## 0.40.0 — conciliação, sincronização e aparência
 
 - Distingue cobranças de assinaturas por Pix e por cartão ao conciliar o Extrato.

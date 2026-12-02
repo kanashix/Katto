@@ -1,10 +1,12 @@
 # Katto
 
-Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige login por e-mail e consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
+Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.40.0
+## APK Android atual — 0.41.0
 
-[Baixar APK](downloads/Katto-0.40.0.apk) · [Google Drive](https://drive.google.com/file/d/18diDfD_fNW7GFfblv5IPN_vk-BgU07kr/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.41.0.apk) · [Google Drive](https://drive.google.com/file/d/1wWRFliRoQAd-6DWAiefHJ8uMNBaULFpa/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+
+Em **Dados e privacidade → Open Finance**, toque em **Entrar no Open Finance** e escolha **Entrar com Google** no navegador. Use a conta com o e-mail já autorizado para acessar as conexões existentes.
 
 No Extrato, **Sincronizar** baixa os dados disponíveis na Pluggy. **Dados do banco** mostra o horário da última atualização da instituição confirmada na cópia local. As conexões espelhadas do Meu Pluggy seguem a atualização da conexão original. Se uma instituição falhar, o Katto sinaliza a sincronização parcial e mantém a última cópia dessa instituição.
 
@@ -38,7 +40,7 @@ Em **Configurações → Aparência**, escolha Original, Brasa, Maré ou Musgo. 
 | Cofrinhos | Reservas sem prazo e Metas com data, barra animada, edição e cálculo mensal em centavos. Guardar/resgatar altera caixa e reserva atomicamente; planejar não movimenta dinheiro. |
 | Investimentos | Cadastro e atualização manual de posições já existentes, com capital aplicado, valor atual e variação em reais. |
 | Backup | Exportar/restaurar JSON versionado pelo seletor de arquivos do Android; validação e restauração em transação. |
-| Open Finance | Integração 0.4.0: login por e-mail, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Firebase configurado; cadastro/confirmação do titular e fluxo real ainda em validação. |
+| Open Finance | Integração 0.4.0: login com Google ou e-mail e senha, Connect em navegador HTTPS, vínculo de Item verificado no servidor e cache bancário separado. Firebase configurado; cadastro/confirmação do titular e fluxo real ainda em validação. |
 
 O banco começa sem valores financeiros. As categorias iniciais são apenas classificações. Cadastre o saldo inicial como receita já recebida. Os exemplos financeiros do preview são demonstração e não são carregados no aplicativo.
 

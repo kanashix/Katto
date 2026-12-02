@@ -2,6 +2,9 @@
 
 A desconexão persistente da versão 0.12.0 reutiliza o cron existente e dispensa migração de schema. Consulte o [contrato e a validação](../docs/validation-v12.md) antes de publicar o Worker atualizado.
 
+
+Para oferecer **Entrar com Google**, ative o provedor Google em Authentication no projeto Firebase já usado pelo Katto e inclua o host do Worker em **Authentication → Configurações → Domínios autorizados**. Depois configure `FIREBASE_GOOGLE_LOGIN=true` no Worker. O navegador continua usando a sessão do aparelho e o servidor verifica o token Firebase e o mesmo e-mail autorizado. A identificação das conexões existentes continua baseada no proprietário já associado ao e-mail. A opção com senha permanece disponível na página de login.
+
 ## Integração Android 0.4.0
 
 Este Worker também atende login por e-mail, sessões Connect, propriedade de conexões e consultas de contas/transações. O [contrato atual](../docs/specs/openfinance.md) descreve rotas, configuração Firebase e cache separado no Android. A entrada exige `AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` e `AUTH_ALLOWED_EMAIL_SHA256`; sem configuração completa, fica fechada. Use o Firebase Spark sem faturamento e confirme o usuário permitido. Nunca registre o endereço pessoal em Git.

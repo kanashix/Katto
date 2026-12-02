@@ -13,6 +13,7 @@ export interface Env {
   AUTH_ALLOWED_EMAIL_SHA256?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_API_KEY?: string;
+  FIREBASE_GOOGLE_LOGIN?: string;
   /** Administrative recovery only; never enabled in the production config. */
   DEVICE_PAIRING_ENABLED?: string;
 }
