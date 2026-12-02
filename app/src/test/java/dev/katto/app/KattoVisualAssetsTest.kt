@@ -53,6 +53,13 @@ class KattoVisualAssetsTest {
         assertEquals("#3F3F3F",paletteHex("#DEE9E3"))
         assertEquals("#0A0A11",paletteHex("#032F32"))
     }
+    @Test fun categoryPickerUsesADistinctIconForEveryChoice() {
+        val icons = categoryIconChoices.map { (key, _) -> categoryIcon(key) }
+        assertEquals(categoryIconChoices.size, icons.map { it.name }.toSet().size)
+        assertTrue(icons.all { it.name != "grid" && it.root.size > 0 })
+        assertEquals("personal", categoryIcon(CategoryStyles.defaultIcon("personal-spending")).name)
+    }
+
     @Test fun allBundledIconPathsParseBeforeDisplay() {
         val names=listOf("target","flag","dashboard","receipt","calendar","wallet","card","grid","grip","home","food","cart","car","heart","play","health","plane","bag","trend","pig","repeat","chart","bank","sun","moon","eye","eyeoff","plus","left","right","up","down","back","close","clock","check","edit","search","settings","shield","info","download","bell","dots","contactless","delete","upload","tune","arrow-up","arrow-down")
         assertEquals(names.toSet(), solarLinearPaths.keys)

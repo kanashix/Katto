@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
     var ofxError by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf("") }
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
+    var selectedSubscription by remember { mutableStateOf<Recurring?>(null) }
     var selectedCard by remember { mutableStateOf<Card?>(null) }
     var selectedGoal by remember { mutableStateOf<Goal?>(null) }
     var goalPlanned by remember { mutableStateOf(false) }
@@ -378,7 +379,7 @@ class MainActivity : ComponentActivity() {
                 "Agenda" -> CalendarScreen(s,month) { selectedEntry=it;dialog="detail" }
                 "Planejar" -> Planner { page=it }
                 "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
-                "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}})
+                "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}},onChangePayment={selectedSubscription=it;dialog="subscription-payment"})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
                 "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}})
@@ -424,13 +425,18 @@ class MainActivity : ComponentActivity() {
                     saveForm { store.updateCardAppearance(card.id, card.name, card.color, card.texture) }
                 }
             }
-            "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day,tag,firstDue ->
+            "recurring", "subscription" -> RecurringForm(s,dialog=="subscription",{dialog=""}) { title,amount,kind,category,day,tag,firstDue,payment ->
                 val subscription = dialog == "subscription"
                 val start = firstDue?.let(YearMonth::from) ?: YearMonth.now()
                 saveForm {
                     store.saveRecurring(Recurring(title=title, amount=amount, kind=kind, category=category,
-                        day=day, subscription=subscription, tag=tag, startMonth=start.toString(), annual=firstDue!=null),
+                        day=day, subscription=subscription, tag=tag, startMonth=start.toString(), annual=firstDue!=null, payment=payment),
                         generateThrough = maxOf(month, YearMonth.now()))
+                }
+            }
+            "subscription-payment" -> selectedSubscription?.let { rule ->
+                SubscriptionPaymentForm(rule, onClose = { dialog = "" }) { payment ->
+                    saveForm { store.updateSubscriptionPayment(rule.id, payment) }
                 }
             }
             "goal" -> GoalForm(initial=selectedGoal,planned=goalPlanned,onClose={dialog=""},onDelete=selectedGoal?.let { goal -> { saveForm{store.deleteGoal(goal.id)} } }) {name,target,date->

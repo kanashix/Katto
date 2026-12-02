@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.0 — Gastos pessoais e formas de pagamento de assinaturas
+
+- Adiciona Gastos pessoais à lista existente e desenhos próprios para Estudos, Café, Pets, Lazer e Outros.
+- Separa assinaturas por Cartão e Pix. Assinaturas antigas aguardam classificação e podem ser atualizadas sem recriar lançamentos.
+
 ## 0.37.0 — gerenciamento de parcelas e cartões
 
 - Remove o limite do cadastro e dos detalhes do cartão e prioriza a lista de parcelas da fatura.

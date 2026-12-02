@@ -123,6 +123,46 @@ class FinanceStoreTest {
         assertEquals(0L, Finance.billDue(store.read().entries, card.id, YearMonth.of(2026, 1)))
     }
 
+    @Test fun subscriptionsPreservePaymentMethodsAndReclassificationDoesNotRegenerateEntries() {
+        val month = YearMonth.of(2026, 12)
+        val card = Recurring("card", "Netflix", 3990, "expense", "subscriptions", 5, true,
+            month.toString(), payment = SubscriptionPayment.CARD)
+        val pix = card.copy(id = "pix", title = "Spotify", annual = true, payment = SubscriptionPayment.PIX)
+        val legacy = card.copy(id = "legacy", payment = null)
+        listOf(card, pix, legacy).forEach { store.saveRecurring(it, month) }
+        val entries = store.read().entries
+        store.importBackup(store.exportBackup())
+        assertEquals(setOf(card, pix, legacy), store.read().recurring.toSet())
+        store.updateSubscriptionPayment(legacy.id, SubscriptionPayment.PIX)
+        store.generateMonth(month)
+        assertEquals(entries, store.read().entries)
+        assertEquals(SubscriptionPayment.PIX, store.read().recurring.single { it.id == legacy.id }.payment)
+    }
+
+    @Test fun personalCategoryIsSeededOnMigrationAndRestoreWithoutOverwritingExistingCategories() {
+        val custom = Category("renamed", "Roupas", "#123456", 70, "shopping-bag", "lifestyle")
+        store.saveCategory(custom)
+        val previous = JSONObject(store.exportBackup())
+        val categories = previous.getJSONArray("categories")
+        for (index in 0 until categories.length()) {
+            if (categories.getJSONObject(index).getString("id") == "personal-spending") {
+                categories.remove(index)
+                break
+            }
+        }
+        store.writableDatabase.delete("categories", "id = ?", arrayOf("personal-spending"))
+        store.writableDatabase.version = 2
+        store.close()
+        store = FinanceStore(context)
+        val personal = store.read().categories.single { it.id == "personal-spending" }
+        assertEquals("Gastos pessoais", personal.name)
+        assertEquals(71, personal.position)
+        assertEquals("personal", personal.icon)
+        store.importBackup(previous.toString())
+        assertEquals(1, store.read().categories.count { it == personal })
+        assertTrue(custom in store.read().categories)
+    }
+
     private fun expense(id: String = "food", amount: Long = 1000) = Entry(id = id, title = "Mercado", amount = amount, kind = "expense", date = LocalDate.now().toString(), category = "food")
     private fun expectInvalid(action: () -> Unit) {
         try { action(); fail("A restauração deveria ser recusada.") } catch (_: IllegalArgumentException) { }
@@ -572,7 +612,7 @@ class FinanceStoreTest {
         }
         store = FinanceStore(context)
         val restored = store.read()
-        assertEquals(2, store.readableDatabase.version)
+        assertEquals(3, store.readableDatabase.version)
         assertEquals(expectedEntries, restored.entries)
         assertEquals("#235A43", restored.cards.single().color)
         assertEquals("shopping-cart", restored.categories.single { it.id == "food" }.icon)

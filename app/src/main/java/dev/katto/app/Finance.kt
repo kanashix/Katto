@@ -51,7 +51,7 @@ enum class CardTexture(val key: String, val label: String) {
 }
 
 object CategoryStyles {
-    val icons: Set<String> = setOf("shopping-cart", "home", "bus", "health", "gamepad", "shopping-bag", "restaurant", "repeat", "banknote", "plane", "school", "pets", "coffee", "category")
+    val icons: Set<String> = setOf("shopping-cart", "home", "bus", "health", "gamepad", "shopping-bag", "restaurant", "repeat", "banknote", "plane", "school", "pets", "coffee", "category", "personal")
     val groups: Set<String> = setOf("everyday", "lifestyle", "income")
     fun defaultIcon(id: String): String = when (id) {
         "food" -> "shopping-cart"
@@ -61,11 +61,12 @@ object CategoryStyles {
         "leisure" -> "gamepad"
         "subscriptions" -> "repeat"
         "income" -> "banknote"
+        "personal-spending" -> "personal"
         else -> "category"
     }
     fun defaultGroup(id: String): String = when (id) {
         "income" -> "income"
-        "leisure", "subscriptions" -> "lifestyle"
+        "leisure", "subscriptions", "personal-spending" -> "lifestyle"
         else -> "everyday"
     }
 }
@@ -96,12 +97,18 @@ data class DashboardLayout(
         val DEFAULT: List<String> = listOf("evolution", "accounts", "upcoming", "categories")
     }
 }
+enum class SubscriptionPayment(val label: String, val section: String) {
+    CARD("Cartão", "Cobranças recorrentes no cartão"),
+    PIX("Pix", "Pagas por Pix"),
+}
+
 data class Recurring(
     val id: String = identifier(), val title: String, val amount: Long, val kind: String,
     val category: String, val day: Int, val subscription: Boolean = false,
     val startMonth: String = YearMonth.now().toString(),
     val tag: RecurringTag? = null,
     val annual: Boolean = false,
+    val payment: SubscriptionPayment? = null,
 ) {
     val annualCost: Long get() = if (annual) amount else amount * 12
 }
@@ -167,6 +174,7 @@ object Finance {
         require(r.amount in 1..MAX_AMOUNT && r.day in 1..31) { "Valor ou dia inválido." }
         require(r.kind in setOf("income", "expense")) { "Tipo de recorrência inválido." }
         require(!r.annual || r.subscription) { "A frequência anual está disponível para assinaturas." }
+        require(r.payment == null || r.subscription) { "A forma de pagamento é exclusiva de assinaturas." }
         require(!r.subscription || r.kind == "expense") { "Assinatura deve ser uma despesa." }
         require(r.tag == null || r.tag.accepts(r.kind)) { "Etiqueta incompatível com o tipo de recorrência." }
         YearMonth.parse(r.startMonth)

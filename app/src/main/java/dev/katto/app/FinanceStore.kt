@@ -13,14 +13,22 @@ import java.io.StringReader
 import java.time.YearMonth
 
 /** Banco privado do aplicativo. Toda restauração é validada antes da transação destrutiva. */
-class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 2) {
+class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "katto.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         TABLES.forEach { db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)") }
         defaultCategories().forEach { insert(db, "categories", it.id, Json.category(it)) }
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion == 1 && newVersion == 2) { "Migração de banco não implementada para $oldVersion → $newVersion." }
-        db.execSQL("CREATE TABLE preferences (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
+        require(oldVersion in 1..2 && newVersion == 3) { "Migração de banco não implementada para $oldVersion → $newVersion." }
+        if (oldVersion == 1) db.execSQL("CREATE TABLE preferences (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)")
+        ensurePersonalCategory(db)
+    }
+
+    private fun ensurePersonalCategory(db: SQLiteDatabase) {
+        val categories = rows("categories", db).map(Json::category)
+        if (categories.any { it.id == personalCategory.id }) return
+        val position = ((categories.maxOfOrNull(Category::position) ?: -1) + 1).coerceAtMost(100_000)
+        insert(db, "categories", personalCategory.id, Json.category(personalCategory.copy(position = position)))
     }
 
     @Synchronized fun read(): Snapshot = transaction {
@@ -141,6 +149,14 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         insert(db, "recurring", recurring.id, Json.recurring(recurring))
         if (generateThrough != null) generateMonth(generateThrough)
     }
+    @Synchronized internal fun updateSubscriptionPayment(id: String, payment: SubscriptionPayment) = transaction { db ->
+        val rule = rows("recurring").firstOrNull { it.getString("id") == id }?.let(Json::recurring)
+            ?: error("Assinatura não encontrada.")
+        val updated = rule.copy(payment = payment)
+        Finance.validate(updated)
+        insert(db, "recurring", id, Json.recurring(updated))
+    }
+
     /** Encerra gerações futuras. Ocorrências já geradas são preservadas para manter histórico. */
     @Synchronized fun deleteRecurring(id: String) { writableDatabase.delete("recurring", "id = ?", arrayOf(id)) }
     @Synchronized fun generateMonth(month: YearMonth) = transaction { db ->
@@ -299,10 +315,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun importBackup(content: String) {
         val decoded = validateBackup(content)
         // Nada é excluído até que todas as coleções tenham passado pela validação.
-        transaction { db -> TABLES.forEach { table ->
-            db.delete(table, null, null)
-            decoded.getValue(table).forEach { insert(db, table, it.getString("id"), it) }
-        } }
+        transaction { db ->
+            TABLES.forEach { table ->
+                db.delete(table, null, null)
+                decoded.getValue(table).forEach { insert(db, table, it.getString("id"), it) }
+            }
+            ensurePersonalCategory(db)
+        }
     }
 
     private fun validateBackup(content: String): Map<String, List<JSONObject>> {
@@ -380,7 +399,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         require(entries.all { it.assetId.isEmpty() || it.assetId in assetIds }) { "Cofrinho ou investimento referenciado não encontrado." }
     }
 
-    private fun rows(table: String): List<JSONObject> = readableDatabase.query(table, arrayOf("body"), null, null, null, null, "id").use { cursor ->
+    private fun rows(table: String, db: SQLiteDatabase = readableDatabase): List<JSONObject> = db.query(table, arrayOf("body"), null, null, null, null, "id").use { cursor ->
         buildList { while (cursor.moveToNext()) add(JSONObject(cursor.getString(0))) }
     }
     private fun <T> transaction(action: (SQLiteDatabase) -> T): T {
@@ -403,11 +422,13 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             val values = ContentValues().apply { put("id", id); put("body", body.toString()) }
             check(db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Não foi possível salvar o registro." }
         }
+        private val personalCategory = Category("personal-spending", "Gastos pessoais", "#7B578B", 8)
         fun defaultCategories(): List<Category> = listOf(
             Category("food", "Alimentação", "#BA633E", 0), Category("home", "Moradia", "#557BA1", 1),
             Category("transport", "Transporte", "#A78030", 2), Category("health", "Saúde", "#A55D79", 3),
             Category("leisure", "Lazer", "#7A68A6", 4), Category("subscriptions", "Assinaturas", "#456E9B", 5),
             Category("income", "Recebimentos", "#447A65", 6), Category("other", "Outros", "#73766F", 7),
+            personalCategory,
         )
     }
 }
@@ -455,8 +476,22 @@ private object Json {
         require(value is String) { "Campo $key deve ser texto." }
         return value
     }
-    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount).put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription).put("startMonth", r.startMonth).put("tag", r.tag?.name).apply { if (r.annual) put("annual", true) }
-    fun recurring(j: JSONObject) = Recurring(j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"), integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"), RecurringTag.fromKey(j.optString("tag")), annual = j.has("annual") && bool(j, "annual"))
+    fun recurring(r: Recurring) = JSONObject().put("id", r.id).put("title", r.title).put("amount", r.amount)
+        .put("kind", r.kind).put("category", r.category).put("day", r.day).put("subscription", r.subscription)
+        .put("startMonth", r.startMonth).put("tag", r.tag?.name).apply {
+            if (r.annual) put("annual", true)
+            r.payment?.let { put("subscriptionPayment", it.name) }
+        }
+
+    fun recurring(j: JSONObject) = Recurring(
+        j.getString("id"), j.getString("title"), long(j, "amount"), j.getString("kind"), j.getString("category"),
+        integer(j, "day"), bool(j, "subscription"), j.getString("startMonth"), RecurringTag.fromKey(j.optString("tag")),
+        annual = j.has("annual") && bool(j, "annual"),
+        payment = if (j.has("subscriptionPayment")) {
+            val value = optionalString(j, "subscriptionPayment", "")
+            requireNotNull(SubscriptionPayment.entries.find { it.name == value }) { "Forma de pagamento inválida." }
+        } else null,
+    )
     fun goal(g: Goal) = JSONObject()
         .put("id", g.id).put("name", g.name).put("target", g.target).put("saved", g.saved)
         .put("targetDate", g.targetDate).put("archived", g.archived)

@@ -99,8 +99,35 @@ private val solarOpticalOffsets = mapOf(
     "plane" to Offset(0f, -0.75f),
 )
 
+// Katto category outlines share the same viewport and line weight as the navigation icons.
+private val categoryOutlinePaths = mapOf(
+    "personal" to listOf(
+        SolarPath("M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"),
+        SolarPath("M4.5 20v-1a4.5 4.5 0 0 1 4.5-4.5h6a4.5 4.5 0 0 1 4.5 4.5v1a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"),
+    ),
+    "school" to listOf(
+        SolarPath("M12 6c-2.7-2-5.6-2.1-8.5-1.2a1 1 0 0 0-.7 1V18a1 1 0 0 0 1.3 1c2.6-.7 5.2-.5 7.9 1.5 2.7-2 5.3-2.2 7.9-1.5a1 1 0 0 0 1.3-1V5.8a1 1 0 0 0-.7-1C17.6 3.9 14.7 4 12 6Z"),
+        SolarPath("M12 6v14.5M6 9h2.5M6 12.5h2.5M15.5 9H18m-2.5 3.5H18"),
+    ),
+    "coffee" to listOf(
+        SolarPath("M4 9h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1.5a2.5 2.5 0 0 1 0 5H17M3 21h17M8 6c-1.4-1.3 1.4-2 0-3m4 3c-1.4-1.3 1.4-2 0-3"),
+    ),
+    "pets" to listOf(
+        SolarPath("M8.5 12.5c-1.6 2-4.1 2.9-4.1 5.3 0 1.8 1.3 2.7 2.8 2.7 1.6 0 3.1-1 4.8-1s3.2 1 4.8 1c1.5 0 2.8-.9 2.8-2.7 0-2.4-2.5-3.3-4.1-5.3a4.5 4.5 0 0 0-7 0Z"),
+        SolarPath("M10 6a1.7 2.5 0 1 1-3.4 0A1.7 2.5 0 1 1 10 6Zm7.4 0a1.7 2.5 0 1 1-3.4 0 1.7 2.5 0 1 1 3.4 0ZM6 10a1.6 2 0 1 1-3.2 0A1.6 2 0 1 1 6 10Zm15.2 0a1.6 2 0 1 1-3.2 0 1.6 2 0 1 1 3.2 0Z"),
+    ),
+    "gamepad" to listOf(
+        SolarPath("M8 6h8c2.6 0 4.4 1.7 4.8 4.5l1 5.6c.5 2.8-2.6 4.4-4.4 2.2L15 15.5H9l-2.4 2.8c-1.8 2.2-4.9.6-4.4-2.2l1-5.6C3.6 7.7 5.4 6 8 6Z"),
+        SolarPath("M6 11h4m-2-2v4m7.5-2h.1m2.4 2h.1"),
+    ),
+    "other" to listOf(
+        SolarPath("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"),
+        SolarPath("M8 12h.1m3.9 0h.1m3.9 0h.1"),
+    ),
+)
+
 internal fun kattoIconVector(name: String): ImageVector {
-    val icon = if (name in solarLinearPaths) name else "grid"
+    val icon = if (name in solarLinearPaths || name in categoryOutlinePaths) name else "grid"
     return kattoIconCache.computeIfAbsent(icon) {
         ImageVector.Builder(name = icon, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
             val offset = solarOpticalOffsets[icon]
@@ -109,7 +136,7 @@ internal fun kattoIconVector(name: String): ImageVector {
                 offset != null -> addGroup(translationX = offset.x, translationY = offset.y)
                 contactless -> addGroup(rotate = 90f, pivotX = 12f, pivotY = 12f)
             }
-            solarLinearPaths.getValue(icon).forEach { path ->
+            (categoryOutlinePaths[icon] ?: solarLinearPaths.getValue(icon)).forEach { path ->
                 addPath(
                     pathData = PathParser().parsePathString(path.data).toNodes(),
                     stroke = SolidColor(Color.Black),

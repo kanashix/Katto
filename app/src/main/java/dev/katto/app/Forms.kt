@@ -205,11 +205,12 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
     }
 }
 
-@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int,RecurringTag?,LocalDate?)->Unit) {
+@Composable fun RecurringForm(s:Snapshot,subscription:Boolean,onClose:()->Unit,onSave:(String,Long,String,String,Int,RecurringTag?,LocalDate?,SubscriptionPayment?)->Unit) {
     var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var day by remember{mutableStateOf("")};var kind by remember{mutableStateOf("expense")};var category by remember{mutableStateOf((if(subscription)s.categories.firstOrNull{it.id=="subscriptions"} else null)?.id ?: s.categories.firstOrNull()?.id.orEmpty())}
     var tag by remember { mutableStateOf<RecurringTag?>(null) }
     var selectingTag by remember { mutableStateOf(false) }
     var annual by remember { mutableStateOf(false) }
+    var payment by remember { mutableStateOf<SubscriptionPayment?>(null) }
     var firstDue by remember { mutableStateOf<LocalDate?>(null) }
     val suggestedTag = RecurringTag.detect(kind,title)
     val amountLabel = if (annual) "Valor anual em reais" else "Valor mensal em reais"
@@ -218,12 +219,14 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
             requireNotNull(firstDue) { "Selecione o primeiro vencimento." }
         } else null
         onSave(atField("Descrição") { validTitle(title) }, atField(amountLabel) { readMoneyInput(amount) },
-            kind, category, first?.dayOfMonth ?: atField("Dia do mês") { validDay(day) }, tag ?: suggestedTag, first)
+            kind, category, first?.dayOfMonth ?: atField("Dia do mês") { validDay(day) }, tag ?: suggestedTag, first,
+            if (subscription) atField(subscriptionPaymentLabel) { requireSubscriptionPayment(payment) } else null)
     }) {
         if(!subscription)Choices(listOf("expense" to "Despesa fixa","income" to "Recebimento fixo"),kind,{kind=it;tag=null})
         if(subscription) {
             SubscriptionSuggestionPicker { service -> title=service.name;s.categories.firstOrNull{it.id=="subscriptions"}?.let{category=it.id} }
             Choices(listOf("monthly" to "Mensal", "annual" to "Anual"), if (annual) "annual" else "monthly") { annual = it == "annual" }
+            SubscriptionPaymentField(payment) { payment = it }
         }
         Field("Descrição",title,{title=it})
         MoneyField(amountLabel,amount) { amount=it }
@@ -244,6 +247,34 @@ fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect
         Text("Para mudar o valor, encerre a regra anterior e crie uma nova. Os lançamentos já registrados ficam no Extrato.",style=MaterialTheme.typography.bodySmall)
     }
 }
+private const val subscriptionPaymentLabel = "Forma de pagamento"
+
+private fun requireSubscriptionPayment(payment: SubscriptionPayment?): SubscriptionPayment =
+    requireNotNull(payment) { "Escolha Cartão ou Pix." }
+
+@Composable
+private fun SubscriptionPaymentField(payment: SubscriptionPayment?, onChange: (SubscriptionPayment) -> Unit) {
+    val issues = LocalFormIssues.current
+    val error = issues?.message(subscriptionPaymentLabel)
+    Text(subscriptionPaymentLabel, modifier = Modifier.fieldIssue(error), style = MaterialTheme.typography.labelLarge)
+    Choices(SubscriptionPayment.entries.map { it.name to it.label }, payment?.name.orEmpty()) { key ->
+        issues?.clear(subscriptionPaymentLabel)
+        onChange(SubscriptionPayment.valueOf(key))
+    }
+    error?.let { FieldIssueText(it) }
+}
+
+@Composable
+internal fun SubscriptionPaymentForm(rule: Recurring, onClose: () -> Unit, onSave: (SubscriptionPayment) -> Unit) {
+    var payment by remember(rule.id) { mutableStateOf(rule.payment) }
+    FormSheet("Editar assinatura", onClose, {
+        onSave(atField(subscriptionPaymentLabel) { requireSubscriptionPayment(payment) })
+    }) {
+        Text(rule.title, style = MaterialTheme.typography.titleSmall)
+        SubscriptionPaymentField(payment) { payment = it }
+    }
+}
+
 @Composable fun GoalForm(initial:Goal?=null,planned:Boolean=false,onClose:()->Unit,onDelete:(()->Unit)?=null,onSave:(String,Long,String)->Unit) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "") }
     var target by remember(initial?.id) { mutableStateOf(initial?.let { it.target.toString() } ?: "") }

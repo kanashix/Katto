@@ -41,7 +41,7 @@ val categoryIconChoices = listOf(
     "health" to "Saúde", "gamepad" to "Lazer", "shopping-bag" to "Compras",
     "restaurant" to "Restaurantes", "repeat" to "Assinaturas", "banknote" to "Receitas",
     "plane" to "Viagens", "school" to "Estudos", "pets" to "Pets",
-    "coffee" to "Café", "category" to "Outros",
+    "coffee" to "Café", "personal" to "Gastos pessoais", "category" to "Outros",
 )
 val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
 val cardColorChoices = listOf(
@@ -54,16 +54,15 @@ fun categoryIcon(name: String): ImageVector = kattoIconVector(when(name) {
     "home" -> "home"
     "bus", "transport" -> "car"
     "health" -> "health"
-    "gamepad", "leisure" -> "play"
+    "gamepad", "leisure" -> "gamepad"
     "shopping-bag" -> "bag"
     "restaurant" -> "food"
     "repeat", "subscriptions" -> "repeat"
     "banknote", "income" -> "bank"
     "plane" -> "plane"
-    "school" -> "grid"
-    "pets" -> "heart"
-    "coffee" -> "food"
-    else -> "grid"
+    "school", "pets", "coffee" -> name
+    "personal", "personal-spending" -> "personal"
+    else -> "other"
 })
 
 @Composable

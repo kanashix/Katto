@@ -766,6 +766,7 @@ fun CardsScreen(
     onBankEntry: (Entry) -> Unit,
     onAdd: () -> Unit,
     onDelete: (Recurring) -> Unit,
+    onChangePayment: (Recurring) -> Unit,
 ) {
     val rules=s.recurring.filter{it.subscription==subscriptions}
     val salaries = remember(s.entries, month, subscriptions) {
@@ -774,6 +775,29 @@ fun CardsScreen(
     var remove by remember{mutableStateOf<Recurring?>(null)}
     var catalogSearch by remember { mutableStateOf("") }
     var catalogExpanded by remember { mutableStateOf(false) }
+    fun LazyListScope.ruleRows(rows: List<Recurring>) {
+        items(rows, key = { it.id }) { rule ->
+            val label = if (rule.annual) {
+                val first = YearMonth.parse(rule.startMonth)
+                val next = if (month <= first) first else YearMonth.of(month.year, first.month).let {
+                    if (it < month) it.plusYears(1) else it
+                }
+                "Anual · ${Finance.dayInMonth(next, rule.day).displayDate()} · ${money(rule.amount)} por ano\n${money((rule.amount + 6) / 12)}/mês em média"
+            } else {
+                val type = if (rule.kind == "income") "Receita" else "Despesa"
+                "Dia ${rule.day} · $type · ${money(rule.amount)} por mês"
+            }
+            ListItem(
+                modifier = if (subscriptions) Modifier.clickable(role = Role.Button, onClickLabel = "Alterar forma de pagamento de ${rule.title}") {
+                    onChangePayment(rule)
+                } else Modifier,
+                leadingContent = { if (subscriptions) SubscriptionBadge(subscriptionFor(rule.title,rule.category,rule.kind,true)) else KattoIcon("repeat") },
+                headlineContent = { Text(rule.title) },
+                supportingContent = { Text("$label\n${categoryName(s, rule.category)}${(rule.tag ?: RecurringTag.detect(rule.kind, rule.title))?.let { " · ${it.label}" }.orEmpty()}") },
+                trailingContent = { IconButton(onClick = { remove = rule }) { Icon(kattoIconVector("delete"), "Encerrar ${rule.title}") } },
+            )
+        }
+    }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item{FilledTonalButton(onClick=onAdd){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
         if (subscriptions && rules.isNotEmpty()) item {
@@ -787,23 +811,16 @@ fun CardsScreen(
         }
         item{Text("As cobranças aparecem no mês do vencimento. O saldo realizado muda quando você confirma o lançamento.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(rules.isEmpty() && salaries.isEmpty())item{EmptyState("Nenhuma ${if(subscriptions)"assinatura" else "recorrência"} cadastrada","Registre o valor e o dia do mês. Dias 29, 30 e 31 se ajustam ao último dia em meses curtos.")}
-        items(rules, key = { it.id }) { rule ->
-            val label = if (rule.annual) {
-                val first = YearMonth.parse(rule.startMonth)
-                val next = if (month <= first) first else YearMonth.of(month.year, first.month).let {
-                    if (it < month) it.plusYears(1) else it
-                }
-                "Anual · ${Finance.dayInMonth(next, rule.day).displayDate()} · ${money(rule.amount)} por ano\n${money((rule.amount + 6) / 12)}/mês em média"
-            } else {
-                val type = if (rule.kind == "income") "Receita" else "Despesa"
-                "Dia ${rule.day} · $type · ${money(rule.amount)} por mês"
+        if (subscriptions) {
+            val byPayment = rules.groupBy(Recurring::payment)
+            for (payment in SubscriptionPayment.entries + listOf(null)) {
+                val rows = byPayment[payment].orEmpty()
+                if (rows.isEmpty()) continue
+                item(key = "payment-${payment?.name.orEmpty()}") { Heading(payment?.section ?: "Forma de pagamento a definir") }
+                ruleRows(rows)
             }
-            ListItem(
-                leadingContent = { if (subscriptions) SubscriptionBadge(subscriptionFor(rule.title,rule.category,rule.kind,true)) else KattoIcon("repeat") },
-                headlineContent = { Text(rule.title) },
-                supportingContent = { Text("$label\n${categoryName(s, rule.category)}${(rule.tag ?: RecurringTag.detect(rule.kind, rule.title))?.let { " · ${it.label}" }.orEmpty()}") },
-                trailingContent = { IconButton(onClick = { remove = rule }) { Icon(kattoIconVector("delete"), "Encerrar ${rule.title}") } },
-            )
+        } else {
+            ruleRows(rules)
         }
         if (salaries.isNotEmpty()) {
             item {
