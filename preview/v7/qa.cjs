@@ -123,17 +123,20 @@ function contrast(foreground, background) {
     assert.equal(await mobile.getByText('Nenhum lançamento encontrado.', { exact: false }).isVisible(), true);
 
     await mobile.emulateMedia({ colorScheme: 'light' });
-    await mobile.locator('#theme-mobile').getByRole('button', { name: 'Ativar tema escuro' }).click();
+    await mobile.locator('#app-header [data-action=settings]').click();
+    await mobile.getByRole('combobox', { name: 'Aparência' }).selectOption('dark');
     assert.equal(await mobile.locator('body').getAttribute('data-theme'), 'dark');
     assert.equal(await mobile.locator('html').getAttribute('data-theme-reveal'), null);
     await mobile.reload();
     assert.equal(await mobile.locator('body').getAttribute('data-theme'), 'dark');
     await mobile.setViewportSize({ width: 1280, height: 920 });
+    await mobile.locator('#app-header [data-action=settings]').click();
     await mobile.selectOption('#theme-select', 'system');
     assert.equal(await mobile.locator('body').getAttribute('data-theme'), 'light');
     await mobile.emulateMedia({ colorScheme: 'dark' });
     await mobile.waitForFunction(() => document.body.dataset.theme === 'dark');
     await mobile.reload();
+    await mobile.locator('#app-header [data-action=settings]').click();
     assert.equal(await mobile.locator('#theme-select').inputValue(), 'system');
     await mobile.close();
     console.log('PASS navegação, painel acessível, foco, filtros, categoria persistente, diálogo e tema com movimento reduzido');
@@ -205,7 +208,8 @@ function contrast(foreground, background) {
 
     const animated = await pageFor({ viewport: { width: 360, height: 800 }, colorScheme: 'light' });
     await animated.goto(previewUrl);
-    await animated.locator('#theme-mobile').getByRole('button', { name: 'Ativar tema escuro' }).click();
+    await animated.locator('#app-header [data-action=settings]').click();
+    await animated.getByRole('combobox', { name: 'Aparência' }).selectOption('dark');
     await animated.waitForFunction(() => document.body.dataset.theme === 'dark');
     await animated.waitForFunction(() => !document.documentElement.hasAttribute('data-theme-reveal'));
     await animated.close();

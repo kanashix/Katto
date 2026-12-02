@@ -46,7 +46,7 @@ Aplicação somente em `preview/v7/`, sem alterar o contrato nativo ou o Figma h
 
 - Expandable Tabs: rótulo selecionado expande com largura/opacity e indicador compartilhado, spring de layout 220 ms, bounce zero; IDs de layout exclusivos por instância. Estado controlado pela navegação da demonstração.
 - Tabs: indicador do filtro desliza em 200 ms com `cubic-bezier(.23,1,.32,1)`. Setas/Home/End movem foco e selecionam; manter o host React e restaurar foco ao atualizar o extrato.
-- Theme Toggle: ícone troca com escala/opacidade (150 ms entrada/100 ms saída); revelação circular de 400 ms a partir do botão usa View Transitions quando disponível. Impedir transições concorrentes e limpar o estado ao concluir ou falhar. Sem API ou com movimento reduzido, atualizar o tema diretamente.
+- Aparência nas configurações: revelação circular de 400 ms a partir do seletor usa View Transitions quando disponível. Impedir transições concorrentes e limpar o estado ao concluir ou falhar. Sem API ou com movimento reduzido, atualizar o tema diretamente.
 - Em `prefers-reduced-motion: reduce`, os componentes usam duração zero, a revelação não roda e a informação permanece imediata. O estado final não depende da animação.
 - Alvos novos têm no mínimo 48 px. Espaçamento dos componentes segue tokens globais; valores de tempo acima são as exceções específicas dos componentes EaseUI, centralizadas no módulo React/CSS e verificadas no build.
 

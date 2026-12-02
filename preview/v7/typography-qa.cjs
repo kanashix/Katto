@@ -47,6 +47,28 @@ async function assertTabularDigits(page, context) {
   assert(result.proportionalSpread > 0.5, `${context} — desativar números tabulares não mudou as larguras`);
 }
 
+async function assertSummaryControls(page, context) {
+  assert.equal(await page.locator('#theme-mobile, #theme-desktop, #theme-select').count(), 0, context);
+  const info = page.locator('.projection').getByRole('button');
+  const details = page.locator('#projection-details');
+  const initial = await info.boundingBox();
+  assert.equal(await info.getAttribute('aria-expanded'), 'false', context);
+  await info.press('Enter');
+  assert.equal(await info.getAttribute('aria-expanded'), 'true', context);
+  assert(await details.isVisible(), context);
+  const expanded = await info.boundingBox();
+  assert(Math.abs(initial.x - expanded.x) <= 1 && Math.abs(initial.y - expanded.y) <= 1,
+    `${context} — o ícone de cálculo mudou de posição ao abrir`);
+  assert.equal(await info.evaluate(button => button === document.activeElement), true, context);
+
+  const cents = text => Number(text.replace(/[^0-9]/g, '')) * (text.trim().startsWith('−') ? -1 : 1);
+  const [balance, incoming, outgoing] = (await details.locator('dd').allTextContents()).map(cents);
+  assert.equal(balance + incoming + outgoing, cents(await page.locator('.projection strong').textContent()), context);
+  await details.getByRole('button', { name: 'Ver lançamentos' }).click();
+  assert.equal(await page.locator('#app-header h1').textContent(), 'Extrato', context);
+  await page.locator('.bottom-nav').getByRole('tab', { name: 'Resumo', exact: true }).click();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -59,6 +81,8 @@ async function assertTabularDigits(page, context) {
         await page.locator('.bottom-nav [role=tab]').first().waitFor();
         await page.evaluate(() => document.fonts.ready);
         assert.equal(await page.locator('body').getAttribute('data-theme'), theme, context);
+
+        await assertSummaryControls(page, context);
 
         const customize = page.getByRole('button', { name: 'Personalizar resumo', exact: true });
         await assertWidth(customize, 153, context);
@@ -75,7 +99,7 @@ async function assertTabularDigits(page, context) {
 
         await page.locator('.bottom-nav').getByRole('tab', { name: 'Extrato', exact: true }).click();
         await assertTabularDigits(page, context);
-        console.log(`PASS ${context}: botões de 153, 165 e 192 px e dígitos tabulares no Extrato`);
+        console.log(`PASS ${context}: botões de 153, 165 e 192 px e dígitos tabulares no Extrato, cabeçalho sem tema e cálculo do saldo previsto`);
       }
       await page.close();
     }

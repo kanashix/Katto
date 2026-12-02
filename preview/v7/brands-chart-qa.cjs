@@ -168,12 +168,6 @@ const issues = [];
     for (const [name, grid, stroke, weight, draws] of icons) {
       assert.deepEqual([grid, stroke, weight, draws], ['0 0 24 24', 'currentColor', '2', true], name);
     }
-    const themePath = await page.locator('#theme-desktop button svg').evaluate(element => element.innerHTML.trim());
-    assert.equal(themePath, await page.evaluate(() => {
-      const div = document.createElement('div');
-      div.innerHTML = window.KattoIcons.svg('sun', 20);
-      return div.firstElementChild.innerHTML.trim();
-    }));
     assert.deepEqual(network, []);
     assert.deepEqual(issues, []);
     console.log('PASS: seis categorias, legenda, teclado, catálogo, Netflix, ícones do manifesto e rede local.');

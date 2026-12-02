@@ -1,5 +1,9 @@
 # Changelog
 
+## Prévia web v7
+
+- Move a escolha de tema para as configurações e abre o detalhamento do saldo previsto pelo ícone ao lado do valor.
+
 ## 0.42.0 — cabeçalho e saldo previsto
 
 - Mantém a troca de tema em Configurações → Aparência e move o cálculo do saldo previsto para o ícone de informação ao lado do valor.

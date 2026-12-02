@@ -28,14 +28,13 @@
     </nav>
     <div class="palette-strip" aria-label="Paleta: Red, Platinum, Black Olive e Rich Black"><span style="background:var(--red)" title="#F22F16"></span><span style="background:var(--platinum)" title="#E2E7EA"></span><span style="background:var(--olive)" title="#3F3F3F"></span><span style="background:var(--black)" title="#0A0A11"></span></div>
     <div class="preview-controls">
-      <div id="theme-desktop"></div><div class="theme-control"><label for="theme-select">Aparência</label><select id="theme-select" aria-label="Escolher aparência"><option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></div>
       <button class="reset-btn" data-action="reset">Restaurar dados de exemplo</button>
       <p class="preview-note">Dados fictícios. As alterações ficam neste navegador, sem conexão bancária.</p>
     </div>
   </aside>
   <div class="device-stage">
     <div class="device" id="katto-app" aria-label="Katto, demonstração do aplicativo">
-      <div class="mobile-preview-bar"><span>Prévia com dados fictícios</span><div id="theme-mobile"></div></div>
+      <div class="mobile-preview-bar"><span>Prévia com dados fictícios</span></div>
       <header id="app-header" class="app-header"></header>
       <main class="screen" id="screen" aria-label="Conteúdo da tela"></main>
       <button class="fab" id="fab" data-action="new-entry" aria-label="Adicionar lançamento"><span data-icon="plus"></span></button>
@@ -122,7 +121,17 @@
       {id:'installment',name:'Notebook · parcela '+(state.month+1)+' de 6',kind:'expense',amount:84560,day:18,category:'leisure',paid:false,card:true}
     ].map(e=>({...e,amount:e.card?e.amount:Math.round(e.amount*factor),date:dateOf(e.day)})).concat((state.custom[state.month]||[]).map(e=>({...e,day:Number(e.date.slice(8,10))}))).concat(state.goalTransfers.filter(t=>t.date.slice(0,7)===dateOf(1).slice(0,7)).map(t=>({id:t.id,name:(t.mode==='withdraw'?'Resgate · ':'Guardar · ')+t.name,kind:'transfer',transferIn:t.mode==='withdraw',amount:t.amount,date:t.date,day:Number(t.date.slice(8,10)),category:'other',paid:true})));
   }
-  function totals(){const es=entries();const goalDelta=state.goalTransfers.filter(t=>t.date.slice(0,7)===dateOf(1).slice(0,7)).reduce((sum,t)=>sum+(t.mode==='withdraw'?t.amount:-t.amount),0);const income=es.filter(e=>e.kind==='income').reduce((n,e)=>n+e.amount,0);const expense=es.filter(e=>e.kind==='expense').reduce((n,e)=>n+e.amount,0);const balance=es.filter(e=>e.paid&&!e.card&&e.kind!=='transfer').reduce((n,e)=>n+(e.kind==='income'?e.amount:-e.amount),0);return {income,expense,balance:balance+goalDelta,projection:income-expense+goalDelta,due:es.filter(e=>e.card).reduce((n,e)=>n+e.amount,0)};}
+  function totals(){
+    const es=entries();
+    const goalDelta=state.goalTransfers.filter(t=>t.date.slice(0,7)===dateOf(1).slice(0,7)).reduce((sum,t)=>sum+(t.mode==='withdraw'?t.amount:-t.amount),0);
+    const income=es.filter(e=>e.kind==='income').reduce((n,e)=>n+e.amount,0);
+    const expense=es.filter(e=>e.kind==='expense').reduce((n,e)=>n+e.amount,0);
+    const realized=es.filter(e=>e.paid&&!e.card);
+    const incoming=income-realized.filter(e=>e.kind==='income').reduce((n,e)=>n+e.amount,0);
+    const outgoing=expense-realized.filter(e=>e.kind==='expense').reduce((n,e)=>n+e.amount,0);
+    const projection=income-expense+goalDelta;
+    return {income,expense,incoming,outgoing,balance:projection-incoming+outgoing,projection,due:es.filter(e=>e.card).reduce((n,e)=>n+e.amount,0)};
+  }
   function spending(){const map={};entries().filter(e=>e.kind==='expense').forEach(e=>map[e.category]=(map[e.category]||0)+e.amount);return Object.entries(map).map(([id,amount])=>({id,amount,...cat(id)})).sort((a,b)=>b.amount-a.amount);}
   const widgetNames={evolution:'Evolução dos gastos',accounts:'Seu dinheiro',upcoming:'Próximos compromissos',categories:'Gastos por categoria'};
   const widgetIcons={evolution:'trend',accounts:'wallet',upcoming:'calendar',categories:'chart'};
@@ -132,7 +141,28 @@
     const main=['Resumo','Extrato','Agenda','Planejar'].includes(state.page);
     header.className='app-header'+(state.page==='Resumo'?' overview':'');
     const title=state.page==='Resumo'?'Katto':state.page;
-    header.innerHTML=`<div class="top-row"><div class="title-left">${main?'':`<button class="icon-btn" data-action="back" aria-label="Voltar">${svg('back')}</button>`}<h1 class="app-title">${title}</h1></div><div class="header-actions">${state.page==='Resumo'?`<button class="icon-btn" data-action="hide" aria-label="${state.hide?'Mostrar':'Ocultar'} valores">${svg(state.hide?'eyeoff':'eye')}</button>`:''}<button class="icon-btn" data-action="settings" aria-label="Dados e privacidade">${svg('settings')}</button></div></div>${['Resumo','Extrato','Agenda','Cartões','Gráficos'].includes(state.page)?monthPicker():''}${state.page==='Resumo'?`<div class="balance-block"><p>Saldo disponível hoje</p><div class="balance-value money">${value(totals().balance)}</div><div class="projection"><span class="row">${svg('trend',16)} Previsto até ${new Date(2026,state.month+10,0).getDate()}/${state.month+10}</span><strong>${value(totals().projection)}</strong></div></div>`:''}`;
+    header.innerHTML=`<div class="top-row"><div class="title-left">${main?'':`<button class="icon-btn" data-action="back" aria-label="Voltar">${svg('back')}</button>`}<h1 class="app-title">${title}</h1></div><div class="header-actions">${state.page==='Resumo'?`<button class="icon-btn" data-action="hide" aria-label="${state.hide?'Mostrar':'Ocultar'} valores">${svg(state.hide?'eyeoff':'eye')}</button>`:''}<button class="icon-btn" data-action="settings" aria-label="Dados e privacidade">${svg('settings')}</button></div></div>${['Resumo','Extrato','Agenda','Cartões','Gráficos'].includes(state.page)?monthPicker():''}${state.page==='Resumo'?balanceCard():''}`;
+  }
+  function balanceCard(){
+    const {balance,incoming,outgoing,projection}=totals();
+    const date=new Date(2026,state.month+10,0).getDate()+'/'+(state.month+10);
+    return `<div class="balance-block">
+      <p>Saldo disponível hoje</p>
+      <div class="balance-value money">${value(balance)}</div>
+      <div class="projection">
+        <span>Previsto até ${date}</span>
+        <strong>${value(projection)}</strong>
+        <button class="icon-btn projection-info" type="button" data-action="projection-info" aria-controls="projection-details" aria-expanded="false" aria-label="Como foi calculado o saldo previsto?">${svg('info',20)}</button>
+      </div>
+      <div class="projection-details" id="projection-details" hidden>
+        <dl>
+          <div><dt>Saldo disponível hoje</dt><dd>${value(balance)}</dd></div>
+          <div><dt>Entradas previstas</dt><dd>${state.hide?'':'+ '}${value(incoming)}</dd></div>
+          <div><dt>Saídas previstas</dt><dd>${state.hide?'':'− '}${value(outgoing)}</dd></div>
+        </dl>
+        <button class="text-btn" type="button" data-page="Extrato">Ver lançamentos</button>
+      </div>
+    </div>`;
   }
   function areaChart(){const es=entries().filter(e=>e.kind==='expense'&&e.day<=13);let sum=0;const vals=Array.from({length:14},(_,day)=>{sum+=es.filter(e=>e.day===day).reduce((n,e)=>n+e.amount,0);return sum;});const max=Math.max(...vals,1);const points=vals.map((n,i)=>[i*300/13,96-n/max*78]);const line=points.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ');return `<svg class="area-chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Gastos acumulados até o dia 13: ${state.hide?'valor oculto':money(sum)}"><path class="chart-grid" d="M0 18H300M0 58H300M0 96H300"/><path class="area-fill" d="${line} L300 100 L0 100 Z"/><path class="area-line" d="${line}"/><circle cx="300" cy="${points.at(-1)[1]}" r="4" fill="var(--surface)" stroke="var(--green)" stroke-width="2.5"/></svg><div class="chart-axis"><span>Dia 1</span><span>7</span><span>13</span></div>`;}
   function evolution(){const current=entries().filter(e=>e.kind==='expense'&&e.day<=13).reduce((n,e)=>n+e.amount,0);return `<section><div class="surface"><div class="evolution-top"><div><p>Gastos até o dia 13</p><strong class="money">${value(current)}</strong></div></div>${areaChart()}<button class="surface-action" data-page="Gráficos"><span class="row">${svg('chart',19)} Ver meus gastos</span>${svg('right',17)}</button></div></section>`;}
@@ -180,16 +210,20 @@
   function catalogRows(query=''){const list=window.KattoSubscriptions.search(query);return list.length?list.map(service=>`<button class="account-row subscription-service" data-service="${esc(service.id)}">${brandIcon(service)}<span class="transaction-main"><strong class="transaction-name">${esc(service.name)}</strong><span class="transaction-detail">${esc(service.category)}${service.icon?'':' · ícone genérico'}</span></span>${svg('right',18)}</button>`).join(''):'<p class="empty">Nenhuma assinatura encontrada. Tente outro nome.</p>';}
   function recurring(subscriptions=false){const list=entries().filter(e=>subscriptions?e.category==='subscriptions':['salary','home','subscription'].includes(e.id));return `<section><p class="body-copy">${subscriptions?'Cobranças recorrentes em um só lugar.':'Recebimentos e despesas fixas, sem perder os próximos vencimentos.'}</p></section><section class="surface" style="padding:0 var(--space-3)">${list.map(e=>transaction(e)).join('')}</section>${subscriptions?`<section><details class="disclosure"><summary>Catálogo de assinaturas <span class="small muted">· ${window.KattoSubscriptions.services.length} serviços</span></summary><p class="body-copy small">Marcas ajudam a reconhecer a cobrança. Não confirmam contratação nem cancelamento.</p><label class="search catalog-search">${svg('search',18)}<input id="subscription-search" name="service-search" aria-label="Buscar assinatura no catálogo" placeholder="Ex.: Netflix, Spotify…" autocomplete="off"></label><div id="subscription-catalog" class="surface">${catalogRows()}</div></details></section>`:''}<section><p class="body-copy small">${subscriptions?'Encerrar uma assinatura no Katto para as previsões locais, sem cancelar o serviço no fornecedor.':'O aplicativo gera ocorrências mensais sem duplicar as anteriores. A prévia mostra apenas os exemplos cadastrados.'}</p></section>`;}
 
-  function settings(){return `<section class="surface pad"><div class="section-head"><h2>Seus dados são seus</h2>${svg('shield',22)}</div><p class="body-copy">O aplicativo funciona com banco local e sem anúncios. Esta prévia usa somente dados fictícios no navegador.</p></section><section><div class="surface">${menuRow('bank','Open Finance','Contas, transações e categorias')}<button class="account-row" data-action="demo-backup"><span class="circle-icon neutral">${svg('download')}</span><span class="transaction-main"><span class="transaction-name">Exportar esta demonstração</span><span class="transaction-detail">JSON com suas escolhas da prévia</span></span>${svg('right',17)}</button><button class="account-row" data-action="preview-notifications"><span class="circle-icon neutral">${svg('bell')}</span><span class="transaction-main"><span class="transaction-name">Avisos de vencimento</span><span class="transaction-detail">Disponíveis no aplicativo Android</span></span>${svg('right',17)}</button></div></section><section><button class="button outlined full" data-action="reset">Restaurar dados de exemplo</button></section>`;}
+  function settings(){return `<section class="surface pad theme-control">
+      <label for="theme-select">Aparência</label>
+      <select id="theme-select">${[['system','Sistema'],['light','Claro'],['dark','Escuro']].map(([id,label])=>`<option value="${id}" ${state.theme===id?'selected':''}>${label}</option>`).join('')}</select>
+    </section><section class="surface pad"><div class="section-head"><h2>Seus dados são seus</h2>${svg('shield',22)}</div><p class="body-copy">O aplicativo funciona com banco local e sem anúncios. Esta prévia usa somente dados fictícios no navegador.</p></section><section><div class="surface">${menuRow('bank','Open Finance','Contas, transações e categorias')}<button class="account-row" data-action="demo-backup"><span class="circle-icon neutral">${svg('download')}</span><span class="transaction-main"><span class="transaction-name">Exportar esta demonstração</span><span class="transaction-detail">JSON com suas escolhas da prévia</span></span>${svg('right',17)}</button><button class="account-row" data-action="preview-notifications"><span class="circle-icon neutral">${svg('bell')}</span><span class="transaction-main"><span class="transaction-name">Avisos de vencimento</span><span class="transaction-detail">Disponíveis no aplicativo Android</span></span>${svg('right',17)}</button></div></section><section><button class="button outlined full" data-action="reset">Restaurar dados de exemplo</button></section>`;}
   function openFinance(){return `<section class="connection-hero"><span class="connection-symbol">${svg('bank',26)}</span><p class="eyebrow-small">OPEN FINANCE</p><h2>Suas contas,<br>no mesmo lugar.</h2><p>Veja seus movimentos no extrato e acompanhe cada categoria com mais clareza.</p><button class="button full" data-page="Entrar">Entrar com e-mail</button><p class="connection-note">Prévia interativa. Nenhuma conexão real é feita aqui.</p></section><section><div class="section-head"><h2>Conexão de exemplo</h2><span class="status-label">${svg('check',14)} Atualizada</span></div><div class="surface"><div class="account-row"><span class="circle-icon neutral">${svg('bank')}</span><span class="transaction-main"><strong class="transaction-name">Banco Exemplo</strong><span class="transaction-detail">Atualizada hoje, 9h41</span></span><strong>${value(425000)}</strong></div></div><p class="chart-note">Atualizações dependem da instituição e do dispositivo. Saldos bancários são exibidos separados do caixa manual.</p></section>`;}
   function loginPage(){return `<section class="login-hero"><span class="connection-symbol">${svg('shield',26)}</span><h2>Acesse com<br>seu e-mail.</h2><p>Entre para autorizar seu dispositivo e conectar uma instituição.</p></section><section><form id="login-demo" class="form-stack"><label class="field">E-mail<input type="email" name="email" placeholder="seu@email.com" required autocomplete="off"></label><label class="field">Senha<input type="password" name="password" placeholder="Sua senha" required autocomplete="off"></label><button type="submit" class="button full">Entrar e autorizar</button><button type="button" class="button outlined full" data-action="reset-demo-password">Redefinir senha</button><p class="body-copy small">Demonstração visual. Não informe credenciais reais: nenhum dado é enviado.</p></form></section>`;}
 
-  let navControl,desktopThemeControl,mobileThemeControl,ledgerTabsControl,ledgerTabsHost;
-  function toggleTheme(button){
+  let navControl,ledgerTabsControl,ledgerTabsHost;
+  function selectTheme(selector){
     if(document.documentElement.hasAttribute('data-theme-reveal'))return;
-    const update=()=>{state.theme=document.body.dataset.theme==='dark'?'light':'dark';save();render();};
+    const theme=selector.value;
+    const update=()=>{state.theme=theme;save();render();document.getElementById('theme-select')?.focus({preventScroll:true});};
     if(matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition){update();return;}
-    const box=button.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+    const box=selector.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
     const root=document.documentElement;
     root.style.setProperty('--reveal-x',x+'px');root.style.setProperty('--reveal-y',y+'px');
     root.style.setProperty('--reveal-r',Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)))+'px');
@@ -201,9 +235,6 @@
     const navValue=state.page==='Gráficos'?'Resumo':['Resumo','Extrato','Agenda'].includes(state.page)?state.page:'Planejar';
     const navProps={panelId:"screen",value:navValue,tabs:[['Resumo','dashboard'],['Extrato','receipt'],['Agenda','calendar'],['Planejar','pig']].map(([id,icon])=>({id,label:id,iconSVG:svg(icon,20)})),onChange:navigate};
     if(navControl)navControl.update(navProps);else navControl=ui.mountNav(document.getElementById('expandable-nav'),navProps);
-    const themeProps={isDark:document.body.dataset.theme==='dark',onToggle:toggleTheme,iconSVG:svg(document.body.dataset.theme==='dark'?'sun':'moon',20)};
-    if(desktopThemeControl)desktopThemeControl.update(themeProps);else desktopThemeControl=ui.mountTheme(document.getElementById('theme-desktop'),themeProps);
-    if(mobileThemeControl)mobileThemeControl.update(themeProps);else mobileThemeControl=ui.mountTheme(document.getElementById('theme-mobile'),themeProps);
     const host=document.getElementById('ledger-tabs');
     if(host){const props={panelId:'ledger-list',value:state.filter,tabs:['Todos','Receitas','Despesas','Pendentes'].map(id=>({id,label:id})),onChange:id=>{state.filter=id;render();}};
       if(ledgerTabsHost===host && ledgerTabsControl)ledgerTabsControl.update(props);else{ledgerTabsHost=host;ledgerTabsControl=ui.mountTabs(host,props);}}
@@ -213,7 +244,7 @@
   }
   function render(){
     document.body.dataset.screen=state.page;
-    const renderers={Resumo:overview,Extrato:ledger,Agenda:calendar,Planejar:planner,Cartões:cards,Categorias:categoryPage,'Editar resumo':feedEditor,Gráficos:graphPage,Cofrinhos:savings,Investimentos:investments,Recorrências:()=>recurring(false),Assinaturas:()=>recurring(true),'Dados e privacidade':settings,'Open Finance':openFinance,Entrar:loginPage};document.body.dataset.theme=state.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):state.theme;const selector=document.getElementById('theme-select');if(selector)selector.value=state.theme;renderHeader();const retainedTabs=document.getElementById("ledger-tabs");const retainedFocus=retainedTabs?.contains(document.activeElement)?document.activeElement:null;if(ledgerTabsHost && ledgerTabsHost!==retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}if(retainedTabs)retainedTabs.remove();screen.innerHTML=(renderers[state.page]||overview)();if(retainedTabs && state.page==="Extrato")document.getElementById("ledger-tabs").replaceWith(retainedTabs);else if(retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}document.querySelectorAll('[data-page]').forEach(b=>{const nav=state.page==='Gráficos'?'Resumo':['Cartões','Categorias','Editar resumo','Cofrinhos','Investimentos','Recorrências','Assinaturas','Dados e privacidade','Open Finance','Entrar'].includes(state.page)?'Planejar':state.page;b.classList.toggle('active',b.closest('.aside-nav')?b.dataset.page===state.page:b.dataset.page===nav);if(b.closest('.bottom-nav'))b.setAttribute('aria-current',b.dataset.page===nav?'page':'false');});document.getElementById('fab').hidden=!['Resumo','Extrato','Agenda'].includes(state.page);initIcons();mountEaseControls();if(retainedFocus?.isConnected)retainedFocus.focus({preventScroll:true});}
+    const renderers={Resumo:overview,Extrato:ledger,Agenda:calendar,Planejar:planner,Cartões:cards,Categorias:categoryPage,'Editar resumo':feedEditor,Gráficos:graphPage,Cofrinhos:savings,Investimentos:investments,Recorrências:()=>recurring(false),Assinaturas:()=>recurring(true),'Dados e privacidade':settings,'Open Finance':openFinance,Entrar:loginPage};document.body.dataset.theme=state.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):state.theme;renderHeader();const retainedTabs=document.getElementById("ledger-tabs");const retainedFocus=retainedTabs?.contains(document.activeElement)?document.activeElement:null;if(ledgerTabsHost && ledgerTabsHost!==retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}if(retainedTabs)retainedTabs.remove();screen.innerHTML=(renderers[state.page]||overview)();if(retainedTabs && state.page==="Extrato")document.getElementById("ledger-tabs").replaceWith(retainedTabs);else if(retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}document.querySelectorAll('[data-page]').forEach(b=>{const nav=state.page==='Gráficos'?'Resumo':['Cartões','Categorias','Editar resumo','Cofrinhos','Investimentos','Recorrências','Assinaturas','Dados e privacidade','Open Finance','Entrar'].includes(state.page)?'Planejar':state.page;b.classList.toggle('active',b.closest('.aside-nav')?b.dataset.page===state.page:b.dataset.page===nav);if(b.closest('.bottom-nav'))b.setAttribute('aria-current',b.dataset.page===nav?'page':'false');});document.getElementById('fab').hidden=!['Resumo','Extrato','Agenda'].includes(state.page);initIcons();mountEaseControls();if(retainedFocus?.isConnected)retainedFocus.focus({preventScroll:true});}
   function navigate(page){state.page=page;state.selectedCategory=null;state.reorderFeed=false;render();screen.scrollTop=0;screen.classList.remove('is-entering');void screen.offsetWidth;screen.classList.add('is-entering');announce('Tela '+page);}
   function move(id,direction,kind){const list=kind==='order'?state.order:state.categories;const from=list.findIndex(x=>(kind==='order'?x:x.id)===id),to=Math.max(0,Math.min(list.length-1,from+direction));if(from<0||from===to)return;const [item]=list.splice(from,1);list.splice(to,0,item);save();render();
     const controls=[...screen.querySelectorAll('[data-move]:not([disabled])')].filter(button=>button.dataset.kind===kind&&button.dataset.move===id);
@@ -261,7 +292,13 @@
     if(b.dataset.categoryColor){updateCategoryDraft();draft.color=b.dataset.categoryColor;redrawCategoryOptions();return;}
     if(b.dataset.cardColor){draft.name=dialogContent.querySelector('[name="name"]').value;draft.color=b.dataset.cardColor;dialogContent.innerHTML=cardDialogContent();dialogContent.querySelector(`[data-card-color="${draft.color}"]`)?.focus();return;}
     const action=b.dataset.action;
-    if(action==='theme'){toggleTheme(b);return;}
+    if(action==='projection-info'){
+      const details=document.getElementById(b.getAttribute('aria-controls'));
+      details.hidden=!details.hidden;
+      b.setAttribute('aria-expanded',String(!details.hidden));
+      b.setAttribute('aria-label',details.hidden?'Como foi calculado o saldo previsto?':'Ocultar cálculo do saldo previsto');
+      return;
+    }
     if(action==='toggle-feed-order'){state.reorderFeed=!state.reorderFeed;render();document.querySelector('[data-action=toggle-feed-order]')?.focus();return;}
     if(action==='refresh-demo'){toast('Dados de exemplo atualizados.');return;}
     if(action==='reset-demo-password'){toast('Redefinição disponível no aplicativo. Esta é uma demonstração.');return;}
@@ -290,7 +327,7 @@
     if(event.target.closest('#category-form')&&event.target.name==='name'){draft.name=event.target.value;const el=dialogContent.querySelector('#category-live strong');if(el)el.textContent=draft.name||'Nova categoria';}
     if(event.target.closest('#card-form')&&event.target.name==='name'){draft.name=event.target.value;dialogContent.querySelector('#card-name-preview').textContent=draft.name||'Meu cartão';}
   });
-  document.addEventListener('change',event=>{if(event.target.closest('#goal-form')){updateGoalEstimate();return;}if(event.target.id==='theme-select'){state.theme=event.target.value;save();render();return;}if(event.target.id==='origin-filter'){state.origin=event.target.value;render();document.getElementById('origin-filter')?.focus({preventScroll:true});return;}if(event.target.id==='category-filter'){state.categoryFilter=event.target.value;render();document.getElementById('category-filter')?.focus({preventScroll:true});return;}if(event.target.dataset.widget){const id=event.target.dataset.widget;state.hidden=event.target.checked?state.hidden.filter(x=>x!==id):[...new Set([...state.hidden,id])];save();announce(widgetNames[id]+(event.target.checked?' visível':' oculto'));}});
+  document.addEventListener('change',event=>{if(event.target.closest('#goal-form')){updateGoalEstimate();return;}if(event.target.id==='theme-select'){selectTheme(event.target);return;}if(event.target.id==='origin-filter'){state.origin=event.target.value;render();document.getElementById('origin-filter')?.focus({preventScroll:true});return;}if(event.target.id==='category-filter'){state.categoryFilter=event.target.value;render();document.getElementById('category-filter')?.focus({preventScroll:true});return;}if(event.target.dataset.widget){const id=event.target.dataset.widget;state.hidden=event.target.checked?state.hidden.filter(x=>x!==id):[...new Set([...state.hidden,id])];save();announce(widgetNames[id]+(event.target.checked?' visível':' oculto'));}});
   document.addEventListener('submit',event=>{
     if(event.target.id==='login-demo'){event.preventDefault();toast('Demonstração: nenhuma credencial foi enviada.');event.target.reset();return;}
     if(event.target.matches('#goal-form,#goal-funds-form')){event.preventDefault();const form=event.target,data=new FormData(form),error=form.querySelector('#form-error');error.textContent='';try{
