@@ -6,9 +6,11 @@ import android.graphics.Insets
 import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager.LayoutParams
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.toArgb
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +39,11 @@ class CardFormInsetsTest {
                 val root = activity.window.decorView
                 repeat(4) { layout(root) }
                 val dialog = checkNotNull(ShadowDialog.getLatestDialog())
-                val decor = checkNotNull(dialog.window).decorView
+                val window = checkNotNull(dialog.window)
+                assertEquals(0, window.attributes.fitInsetsTypes)
+                assertEquals(LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+                    window.attributes.softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST)
+                val decor = window.decorView
                 val primary = paletteScheme(ThemePalette.ORIGINAL, dark).primary.toArgb()
 
                 for (navigation in listOf(24, 48)) {

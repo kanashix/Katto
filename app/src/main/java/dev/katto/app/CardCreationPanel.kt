@@ -1,5 +1,7 @@
 package dev.katto.app
 
+import android.os.Build
+import android.view.WindowManager.LayoutParams
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -24,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -32,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 internal fun <T> cardPanelMotion(): TweenSpec<T> =
     tween(MotionTokens.cardPanel, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
@@ -91,9 +95,23 @@ internal fun CardCreationPanel(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val lightBars = MaterialTheme.colorScheme.surfaceContainerLow.luminance() > 0.5f
         SideEffect {
-            window?.setWindowAnimations(0)
-            window?.setDimAmount(0f)
+            if (window != null) {
+                window.setWindowAnimations(0)
+                window.setDimAmount(0f)
+                window.addFlags(LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // The full-screen dialog draws its own insets, including the keyboard.
+                    window.attributes = window.attributes.apply { setFitInsetsTypes(0) }
+                    window.setSoftInputMode(LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                }
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightNavigationBars = lightBars
+                    isAppearanceLightStatusBars = lightBars
+                }
+            }
         }
         val transition = rememberTransition(visible, label = "Cadastro de cartão")
         Box(Modifier.fillMaxSize()) {

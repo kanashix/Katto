@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.1 — áreas do sistema no cadastro de cartão
+
+- Faz a janela inteira do cadastro receber a área ocupada pelo teclado e pelas barras do Android, para que o rodapé possa se posicionar acima delas.
+
 ## 0.45.0 — formulários, Extrato e temas
 
 - Mantém Salvar e Cancelar no rodapé do cadastro de cartão, acima do teclado e da navegação. Os campos rolam dentro do painel.

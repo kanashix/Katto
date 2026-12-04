@@ -82,6 +82,6 @@ O Extrato apresenta os lançamentos agrupados por data. O status bancário e o b
 
 Cofrinhos usa um paginador horizontal em Reservas e Metas. As abas continuam acionáveis por toque e cada página conserva a posição da lista. A folha de cadastro de cartão desliza em 250 ms. Ao arrastar pelo cabeçalho, o fundo clareia na proporção da altura deslocada e recupera o escurecimento junto da folha no retorno. O cálculo do saldo previsto expande em 180 ms e recolhe em 120 ms abaixo do saldo, com o ícone fixo. A escala de animação zero do Android leva as transições ao estado final sem deslocamento automático.
 
-## Painéis e tema no Android 0.45.0
+## Painéis e tema no Android 0.45.1
 
 No cadastro de cartão, a área segura limita o painel e fixa as ações acima do teclado ou da barra do Android. Só o corpo do formulário rola. Nos outros formulários, o painel Material 3 compensa o teclado e o conteúdo rolável usa até 80% da altura disponível. Opções de formulário reservam o espaço da marca de seleção para manter os controles no lugar. A troca de tema é imediata e usa o mesmo fundo no cabeçalho, na página e ao redor da navegação.
