@@ -22,6 +22,25 @@ const receive = createCloudReceiver({
   schedule: async (env, signal) => { await env.EVENTS.send(signal); },
 });
 
+interface ScheduledTask {
+  name: 'webhook_recovery' | 'disconnection_recovery' | 'open_finance_cleanup' | 'login_cleanup';
+  run: () => Promise<void>;
+}
+
+/** Isolate maintenance failures while reporting only fixed, non-sensitive task names. */
+async function runScheduledTasks(tasks: readonly ScheduledTask[]): Promise<void> {
+  const failed: ScheduledTask['name'][] = [];
+  for (const task of tasks) {
+    try {
+      await task.run();
+    } catch {
+      // Do not leak provider or storage details; the durable state remains available for recovery.
+      failed.push(task.name);
+    }
+  }
+  if (failed.length) throw new Error(`Scheduled maintenance failed: ${failed.join(', ')}.`);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
@@ -71,11 +90,15 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    // D1 is the durable outbox: recover a failed Queue send or expired message.
-    const due = await new D1WebhookInbox(env.DB).due(env.CLIENT_ID.toLowerCase(), 25);
-    if (due.length) await env.EVENTS.sendBatch(due.map(body => ({ body })));
-    await createOpenFinanceApi(env, provider(env)).recoverDisconnections();
-    await cleanupOpenFinance(env);
-    await cleanupEmailLogin(env);
+    await runScheduledTasks([
+      { name: 'webhook_recovery', run: async () => {
+        // D1 is the durable outbox: failed Queue sends remain due for the next scheduled run.
+        const due = await new D1WebhookInbox(env.DB).due(env.CLIENT_ID.toLowerCase(), 25);
+        if (due.length) await env.EVENTS.sendBatch(due.map(body => ({ body })));
+      } },
+      { name: 'disconnection_recovery', run: async () => { await createOpenFinanceApi(env, provider(env)).recoverDisconnections(); } },
+      { name: 'open_finance_cleanup', run: async () => { await cleanupOpenFinance(env); } },
+      { name: 'login_cleanup', run: async () => { await cleanupEmailLogin(env); } },
+    ]);
   },
 } satisfies ExportedHandler<Env, Signal>;

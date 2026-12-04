@@ -181,7 +181,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     DisposableEffect(Unit) { onDispose { bankPlugin.close();bankStore.close() } }
-    fun mutate(afterSuccess: () -> Unit = {}, onFailure: ((String) -> Unit)? = null, action: () -> Unit) {
+    fun mutate(
+        afterSuccess: () -> Unit = {},
+        onFailure: ((String) -> Unit)? = null,
+        errorMessage: (Exception) -> String = { it.message ?: "Não foi possível salvar. Tente novamente." },
+        action: () -> Unit,
+    ) {
         if(busy) return
         busy=true
         scope.launch {
@@ -199,7 +204,7 @@ class MainActivity : ComponentActivity() {
                 }
             } catch(cancelled: CancellationException) { throw cancelled }
             catch(e: Exception) {
-                val failure=e.message ?: "Não foi possível salvar. Tente novamente."
+                val failure = errorMessage(e)
                 if(onFailure!=null) onFailure(failure) else snackbar.showSnackbar(failure)
             } finally { busy=false }
         }
@@ -238,7 +243,7 @@ class MainActivity : ComponentActivity() {
         if(uri != null) scope.launch {
             try { withContext(Dispatchers.IO) { val content=store.exportBackup(); context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) } ?: error("Não foi possível abrir o arquivo.") }; snackbar.showSnackbar("Backup salvo. Guarde o arquivo em um local privado.") }
             catch(cancelled: CancellationException) { throw cancelled }
-            catch(e:Exception) { snackbar.showSnackbar(e.message ?: "Falha ao salvar backup.") }
+            catch(e:Exception) { snackbar.showSnackbar(context.getString(backupErrorMessage(e, R.string.backup_export_failed))) }
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -247,7 +252,7 @@ class MainActivity : ComponentActivity() {
                 readBackupInput(input)
             } ?: error("Não foi possível abrir o arquivo.") } }
             catch(cancelled: CancellationException) { throw cancelled }
-            catch(e: Exception) { snackbar.showSnackbar(e.message ?: "Falha ao ler backup.") }
+            catch(e: Exception) { snackbar.showSnackbar(context.getString(backupErrorMessage(e, R.string.backup_read_failed))) }
         }
     }
     val ofxPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -461,7 +466,29 @@ class MainActivity : ComponentActivity() {
                     if (amount > 0) store.addGoalFunds(goal.id, amount) else store.withdrawGoalFunds(goal.id, -amount)
                 }
             } }
-            "investment" -> InvestmentForm(selectedInvestment,{dialog=""}) {name,contributed,current -> saveForm{store.saveInvestment(Investment(id=selectedInvestment?.id ?: java.util.UUID.randomUUID().toString(),name=name,contributed=contributed,current=current))}}
+            "investment" -> {
+                val position = selectedInvestment
+                InvestmentForm(
+                    initial = position,
+                    hasMovements = position != null && s.entries.any { it.assetId == "investment:${position.id}" },
+                    onClose = { dialog = "" },
+                    onArchiveChange = { archived ->
+                        if (position != null) saveForm(afterSuccess = {
+                            message(context.getString(if (archived) R.string.investment_archived_feedback else R.string.investment_reactivated_feedback))
+                        }) { store.setInvestmentArchived(position.id, archived) }
+                    },
+                    onDelete = {
+                        if (position != null) saveForm(afterSuccess = {
+                            message(context.getString(R.string.investment_deleted_feedback))
+                        }) { store.deleteInvestment(position.id) }
+                    },
+                ) { name, contributed, current ->
+                    saveForm {
+                        store.saveInvestment(position?.copy(name = name, contributed = contributed, current = current)
+                            ?: Investment(name = name, contributed = contributed, current = current))
+                    }
+                }
+            }
             "category" -> CategoryForm(categoryEdit,{dialog=""}) {name,color,icon,group->saveForm{store.saveCategory(Category(id=categoryEdit?.id?:java.util.UUID.randomUUID().toString(),name=name,color=color,position=categoryEdit?.position?:s.categories.size,icon=icon,group=group))}}
             "bank-detail" -> selectedEntry?.let { entry ->
                 BankEntryDetail(entry,ledgerSnapshot ?: s,s,bankState?.links?.values?.toSet().orEmpty(),{dialog=""}) { category,similar,manualId ->
@@ -497,11 +524,15 @@ class MainActivity : ComponentActivity() {
         onDismissRequest={if(!busy)restoring=null},title={Text("Restaurar este backup?")},
         text={Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
             Text("Os dados atuais serão substituídos pelos dados do arquivo. Salve um backup atual antes de continuar. O arquivo será validado antes da alteração.")
-            restoreError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+            restoreError?.let { FieldIssueText(it, style = MaterialTheme.typography.bodyMedium) }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }},
         confirmButton={TextButton(enabled=!busy,onClick={
-            mutate(afterSuccess={restoring=null;restoreError=null},onFailure={restoreError=it}){store.importBackup(backup)}
+            mutate(
+                afterSuccess = { restoring = null; restoreError = null },
+                onFailure = { restoreError = it },
+                errorMessage = { context.getString(backupErrorMessage(it, R.string.backup_restore_failed)) },
+            ) { store.importBackup(backup) }
         }){Text("Substituir dados")}},dismissButton={TextButton(enabled=!busy,onClick={restoring=null}){Text("Cancelar")}}
     ) }
 

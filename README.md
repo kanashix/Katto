@@ -2,9 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.43.1
+## APK Android atual — 0.44.0
 
-[Baixar APK](downloads/Katto-0.43.1.apk) · [Google Drive](https://drive.google.com/file/d/1MgdfvjsKdqVngtiDLcr8Q1c4SGAYJ-RE/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.44.0.apk) · [Google Drive](https://drive.google.com/file/d/1GmLJ9J-K1jlMFMVe4jVpw6uQx3S-okFB/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+
+Em **Planejar → Investimentos**, abra uma posição para excluí-la se ela estiver sem movimentações ou arquivá-la se tiver histórico. Posições arquivadas ficam disponíveis para consulta e reativação e saem do patrimônio ativo. O backup mantém o estado de arquivamento.
 
 Em **Dados e privacidade → Open Finance**, toque em **Entrar no Open Finance** e escolha **Entrar com Google** no navegador. Use a conta com o e-mail já autorizado para acessar as conexões existentes.
 

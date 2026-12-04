@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -175,7 +176,7 @@ fun Overview(
                                 HorizontalDivider()
                                 AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), kattoIconVector("pig")) { navigate("Cofrinhos") }
                                 HorizontalDivider()
-                                AccountSummaryRow("Investimentos", money(s.investments.sumOf { it.current }), kattoIconVector("trend")) { navigate("Investimentos") }
+                                AccountSummaryRow("Investimentos", money(s.investments.filterNot { it.archived }.sumOf { it.current }), kattoIconVector("trend")) { navigate("Investimentos") }
                             }
                         }
                     }
@@ -927,13 +928,31 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
     }
 }
 @Composable fun InvestmentsScreen(s:Snapshot,onAdd:()->Unit,onEdit:(Investment)->Unit) {
+    val (archived, active) = remember(s.investments) { s.investments.partition { it.archived } }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
         item{FilledTonalButton(onClick=onAdd){Text("Adicionar posição")}}
-        item{Stat("Patrimônio informado",s.investments.sumOf{it.current})}
+        item{Stat(stringResource(R.string.investment_active_total), active.sumOf { it.current })}
         item{Text("Registro manual de posições já existentes. Informe o valor aplicado e atualize o valor atual quando quiser. Sem cotação automática ou recomendação de investimento. Ajustar uma posição não movimenta o caixa.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(s.investments.isEmpty())item{EmptyState("Seus investimentos em um só lugar","Cadastre uma posição para acompanhar sua evolução em reais.")}
-        items(s.investments,key={it.id}){i->ListItem(modifier=Modifier.clickable{onEdit(i)},headlineContent={Text(i.name)},supportingContent={Text("Aplicado: ${money(i.contributed)}\nVariação informada: ${money(i.current-i.contributed)}")},trailingContent={Text(money(i.current),fontWeight=FontWeight.Medium)})}
+        if (active.isEmpty() && archived.isNotEmpty()) item {
+            EmptyState(stringResource(R.string.investment_no_active), stringResource(R.string.investment_no_active_hint))
+        }
+        items(active, key = { it.id }) { InvestmentRow(it, onEdit) }
+        if (archived.isNotEmpty()) {
+            item { Heading(stringResource(R.string.investment_archived_heading)) }
+            items(archived, key = { it.id }) { InvestmentRow(it, onEdit) }
+        }
     }
+}
+
+@Composable
+private fun InvestmentRow(investment: Investment, onEdit: (Investment) -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable { onEdit(investment) },
+        headlineContent = { Text(investment.name) },
+        supportingContent = { Text("Aplicado: ${money(investment.contributed)}\nVariação informada: ${money(investment.current - investment.contributed)}") },
+        trailingContent = { Text(money(investment.current), fontWeight = FontWeight.Medium) },
+    )
 }
 @Composable
 fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit, onMove: (Category, Int) -> Unit) {

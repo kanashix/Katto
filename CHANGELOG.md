@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.0 — correções da auditoria Smugan
+
+- Permite excluir investimentos sem lançamentos e arquivar ou reativar posições com histórico. Arquivados ficam em uma seção própria e saem do patrimônio ativo.
+- Mostra orientações em português quando a leitura, gravação ou restauração de um backup falha.
+- No código do Worker, uma falha da fila de webhooks deixa de impedir a recuperação de desconexões e a limpeza de sessões.
+
 ## 0.43.1 — revisão de interface
 
 - Anuncia falhas gerais de formulário pelo TalkBack e simplifica o estado vazio do Extrato com filtros.

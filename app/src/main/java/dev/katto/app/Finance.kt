@@ -121,7 +121,7 @@ data class Goal(
     val targetDate: String = "",
     val archived: Boolean = false,
 )
-data class Investment(val id: String = identifier(), val name: String, val contributed: Long, val current: Long)
+data class Investment(val id: String = identifier(), val name: String, val contributed: Long, val current: Long, val archived: Boolean = false)
 data class Snapshot(
     val entries: List<Entry> = emptyList(), val categories: List<Category> = emptyList(),
     val cards: List<Card> = emptyList(), val recurring: List<Recurring> = emptyList(),

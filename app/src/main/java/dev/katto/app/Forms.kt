@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -396,12 +397,66 @@ internal fun SubscriptionPaymentForm(rule: Recurring, onClose: () -> Unit, onSav
         Text("Guardar transfere dinheiro do caixa para o cofrinho. Resgatar devolve ao caixa. Nenhuma das ações conta como receita ou despesa.",style=MaterialTheme.typography.bodySmall)
     }
 }
-@Composable fun InvestmentForm(initial:Investment?,onClose:()->Unit,onSave:(String,Long,Long)->Unit) {
+@Composable
+fun InvestmentForm(
+    initial: Investment?,
+    hasMovements: Boolean,
+    onClose: () -> Unit,
+    onArchiveChange: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onSave: (String, Long, Long) -> Unit,
+) {
+    var confirmDelete by remember(initial?.id) { mutableStateOf(false) }
+    val operation = LocalFormOperation.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var name by remember{mutableStateOf(initial?.name ?: "")};var invested by remember{mutableStateOf(initial?.let{it.contributed.toString()} ?: "")};var current by remember{mutableStateOf(initial?.let{it.current.toString()} ?: "")}
     FormSheet(if(initial==null)"Adicionar posição" else "Atualizar posição",onClose,{onSave(atField("Nome do investimento") { validTitle(name) }, atField("Valor aplicado em reais") { readMoneyInput(invested, allowZero = true) }, atField("Valor atual em reais") { readMoneyInput(current, allowZero = true) })}) {
         Field("Nome do investimento",name,{name=it});MoneyField("Valor aplicado em reais",invested) { invested=it };MoneyField("Valor atual em reais",current) { current=it }
         Text("Cadastro de patrimônio existente. Os valores não alteram o saldo de caixa e não representam cotação em tempo real.",style=MaterialTheme.typography.bodySmall)
+        if (initial != null) {
+            if (initial.archived || hasMovements) {
+                if (!initial.archived) {
+                    Text(stringResource(R.string.investment_archive_help), style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(
+                    onClick = { keyboard?.hide(); onArchiveChange(!initial.archived) },
+                    enabled = !operation.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (initial.archived) R.string.investment_reactivate else R.string.investment_archive))
+                }
+            } else {
+                TextButton(
+                    onClick = { keyboard?.hide(); confirmDelete = true },
+                    enabled = !operation.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.investment_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { if (!operation.busy) confirmDelete = false },
+        title = { Text(stringResource(R.string.investment_delete_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text(stringResource(R.string.investment_delete_description))
+                operation.error?.let { FieldIssueText(it) }
+                if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !operation.busy, onClick = onDelete) {
+                Text(stringResource(R.string.investment_confirm_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !operation.busy, onClick = { confirmDelete = false }) {
+                Text(stringResource(R.string.investment_cancel_delete))
+            }
+        },
+    )
 }
 @Composable
 fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, String, String, String) -> Unit) {

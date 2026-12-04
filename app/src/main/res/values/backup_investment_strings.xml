@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_read_too_large">O backup passa de 10 MB. Escolha um arquivo menor.</string>
+    <string name="backup_export_too_large">O backup ultrapassa o limite de 10 MB aceito na restauração.</string>
+    <string name="backup_export_too_many_records">O backup ultrapassa o limite de 100 mil registros aceito na restauração.</string>
+    <string name="backup_invalid_file">O arquivo está incompleto ou contém dados inválidos. Escolha outro backup do Katto.</string>
+    <string name="backup_incompatible">O formato ou a versão do backup é incompatível. Escolha um backup compatível do Katto.</string>
+    <string name="backup_export_failed">Não foi possível salvar o backup. Escolha outro local e tente novamente.</string>
+    <string name="backup_read_failed">Não foi possível abrir o backup. Confira se você tem acesso ao arquivo e tente novamente.</string>
+    <string name="backup_restore_failed">Não foi possível restaurar o backup. Confira o espaço disponível e tente novamente.</string>
+    <string name="investment_archive">Arquivar posição</string>
+    <string name="investment_reactivate">Reativar posição</string>
+    <string name="investment_delete">Excluir posição</string>
+    <string name="investment_delete_title">Excluir esta posição?</string>
+    <string name="investment_delete_description">A posição será removida do Katto. Essa ação não movimenta o caixa.</string>
+    <string name="investment_archive_help">O histórico será preservado. A posição sai do patrimônio ativo até ser reativada.</string>
+    <string name="investment_archived_heading">Posições arquivadas</string>
+    <string name="investment_no_active">Nenhuma posição ativa</string>
+    <string name="investment_no_active_hint">Adicione uma posição ou reative uma posição arquivada.</string>
+    <string name="investment_active_total">Patrimônio ativo informado</string>
+    <string name="investment_archived_feedback">Posição arquivada.</string>
+    <string name="investment_reactivated_feedback">Posição reativada.</string>
+    <string name="investment_deleted_feedback">Posição excluída.</string>
+    <string name="investment_confirm_delete">Excluir</string>
+    <string name="investment_cancel_delete">Cancelar</string>
+</resources>

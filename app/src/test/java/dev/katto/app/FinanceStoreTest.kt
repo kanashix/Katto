@@ -628,12 +628,8 @@ class FinanceStoreTest {
         store.saveEntry(expense())
         // Fixture direta no banco evita criar dezenas de milhares de objetos para testar o limite.
         store.writableDatabase.execSQL("UPDATE entries SET body = ?", arrayOf("x".repeat(FinanceStore.MAX_BACKUP_BYTES + 1)))
-        try {
-            store.exportBackup()
-            fail("Um arquivo maior que o limite de restauração não deve ser exportado.")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message.orEmpty().contains("10 MB"))
-        }
+        val problem = assertThrows(BackupProblem::class.java) { store.exportBackup() }
+        assertEquals(R.string.backup_export_too_large, problem.messageId)
     }
     @Test fun orphanCategoriesInEntriesOrRulesAreRejectedWithoutChangingData() {
         store.saveEntry(expense())
@@ -664,6 +660,47 @@ class FinanceStoreTest {
             assertEquals(before, store.read())
         }
         expectInvalid { store.deleteInvestment("fund") }
+        assertEquals(before, store.read())
+    }
+
+    @Test fun investmentRemovalPreservesMovementsAcrossArchiveAndBackup() {
+        store.saveInvestment(Investment("unused", "Posição sem lançamentos", 1200, 1200))
+        store.saveInvestment(Investment("fund", "Fundo", 1000, 1000))
+        store.contributeInvestment("fund", 500)
+        val before = store.read()
+        val legacy = store.exportBackup()
+        val legacyPosition = JSONObject(legacy).getJSONArray("investments").getJSONObject(0)
+        assertFalse(legacyPosition.has("archived"))
+        store.importBackup(legacy)
+        assertTrue(store.read().investments.none { it.archived })
+
+        store.deleteInvestment("unused")
+        expectInvalid { store.deleteInvestment("fund") }
+        store.setInvestmentArchived("fund", true)
+        expectInvalid { store.contributeInvestment("fund", 100) }
+        assertEquals(before.entries, store.read().entries)
+        assertTrue(store.read().investments.single().archived)
+
+        val backup = store.exportBackup()
+        store.importBackup(backup)
+        store.close()
+        store = FinanceStore(context)
+        assertEquals(before.entries, store.read().entries)
+        assertEquals(before.investments.first { it.id == "fund" }.copy(archived = true), store.read().investments.single())
+        store.setInvestmentArchived("fund", false)
+        assertEquals(before.investments.first { it.id == "fund" }, store.read().investments.single())
+        assertEquals(before.entries, store.read().entries)
+    }
+
+    @Test fun invalidBackupsReturnFriendlyReasonsAndLeaveDataIntact() {
+        store.saveEntry(expense("existing"))
+        val before = store.read()
+        val unsupported = JSONObject(store.exportBackup()).put("version", 999)
+        val tooNew = assertThrows(BackupProblem::class.java) { store.importBackup(unsupported.toString()) }
+        assertEquals(R.string.backup_incompatible, tooNew.messageId)
+
+        val incomplete = assertThrows(BackupProblem::class.java) { store.importBackup("""{"format":"katto-backup"}""") }
+        assertEquals(R.string.backup_invalid_file, incomplete.messageId)
         assertEquals(before, store.read())
     }
 

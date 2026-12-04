@@ -267,9 +267,15 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         db.delete("investments", "id = ?", arrayOf(id))
         Unit
     }
+    @Synchronized fun setInvestmentArchived(id: String, archived: Boolean) = transaction { db ->
+        val investment = read().investments.firstOrNull { it.id == id }
+            ?: error("Investimento não encontrado.")
+        insert(db, "investments", id, Json.investment(investment.copy(archived = archived)))
+    }
     @Synchronized fun contributeInvestment(id: String, amount: Long) = transaction { db ->
         require(amount in 1..Finance.MAX_AMOUNT) { "Informe um aporte positivo." }
         val investment = read().investments.firstOrNull { it.id == id } ?: error("Investimento não encontrado.")
+        require(!investment.archived) { "Reative o investimento antes de registrar um aporte." }
         val updated = investment.copy(contributed = investment.contributed + amount, current = investment.current + amount)
         Finance.validate(updated)
         val entry = Entry(title = "Aporte • ${investment.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "investment-transfer", paid = true, assetId = "investment:$id")
@@ -307,8 +313,8 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
                 bodyBytes += cursor.getLong(1)
             }
         }
-        require(recordCount <= MAX_ROWS) { "Não foi possível exportar: o backup excederia o limite de 100 mil registros aceito na restauração." }
-        require(bodyBytes <= MAX_BACKUP_BYTES) { "Não foi possível exportar: o backup excederia o limite de 10 MB aceito na restauração." }
+        if (recordCount > MAX_ROWS) throw BackupProblem(R.string.backup_export_too_many_records)
+        if (bodyBytes > MAX_BACKUP_BYTES) throw BackupProblem(R.string.backup_export_too_large)
         val json = JSONObject().put("format", "katto-backup").put("version", BACKUP_VERSION).put("currency", "BRL")
         TABLES.forEach { table ->
             // Explicita os campos opcionais inferidos de um banco legado, sem reescrevê-lo.
@@ -323,12 +329,25 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
         val content = json.toString(2)
         // A mesma validação de tipos, datas, IDs, referências e limites vale nos dois sentidos.
+        if (content.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) {
+            throw BackupProblem(R.string.backup_export_too_large)
+        }
         validateBackup(content)
         content
     }
 
     @Synchronized fun importBackup(content: String) {
-        val (version, decoded) = validateBackup(content)
+        val (version, decoded) = try {
+            validateBackup(content)
+        } catch (problem: BackupProblem) {
+            throw problem
+        } catch (invalid: org.json.JSONException) {
+            throw BackupProblem(R.string.backup_invalid_file, invalid)
+        } catch (invalid: IllegalArgumentException) {
+            throw BackupProblem(R.string.backup_invalid_file, invalid)
+        } catch (invalid: java.time.DateTimeException) {
+            throw BackupProblem(R.string.backup_invalid_file, invalid)
+        }
         // Nada é excluído até que todas as coleções tenham passado pela validação.
         transaction { db ->
             TABLES.forEach { table ->
@@ -343,13 +362,15 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     private data class ValidatedBackup(val version: Int, val tables: Map<String, List<JSONObject>>)
 
     private fun validateBackup(content: String): ValidatedBackup {
-        require(content.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Backup excede 10 MB." }
+        if (content.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) throw BackupProblem(R.string.backup_read_too_large)
         // Check the object with a streaming reader before materializing it.
         // The standard JSON grammar keeps container depth independent of text.
         checkBackupStructure(content)
         val json = JSONObject(content)
         val version = json.get("version")
-        require(json.getString("format") == "katto-backup" && version is Int && version in 1..BACKUP_VERSION && json.getString("currency") == "BRL") { "Formato ou versão de backup incompatível." }
+        if (json.getString("format") != "katto-backup" || version !is Int || version !in 1..BACKUP_VERSION || json.getString("currency") != "BRL") {
+            throw BackupProblem(R.string.backup_incompatible)
+        }
         require(version != 1 || !json.has("preferences")) { "Backup versão 1 não pode conter preferências da versão 2." }
         val decoded = TABLES.associateWith { table ->
             val array = if (table == "preferences" && version == 1) JSONArray() else json.getJSONArray(table)
@@ -526,8 +547,14 @@ private object Json {
         targetDate = optionalString(j, "targetDate", ""),
         archived = j.has("archived") && bool(j, "archived"),
     )
-    fun investment(i: Investment) = JSONObject().put("id", i.id).put("name", i.name).put("contributed", i.contributed).put("current", i.current)
-    fun investment(j: JSONObject) = Investment(j.getString("id"), j.getString("name"), long(j, "contributed"), long(j, "current"))
+    fun investment(i: Investment) = JSONObject().put("id", i.id).put("name", i.name)
+        .put("contributed", i.contributed).put("current", i.current).apply {
+            if (i.archived) put("archived", true)
+        }
+    fun investment(j: JSONObject) = Investment(
+        j.getString("id"), j.getString("name"), long(j, "contributed"), long(j, "current"),
+        archived = j.has("archived") && bool(j, "archived"),
+    )
     private fun long(j: JSONObject, key: String): Long {
         val value = j.get(key)
         require(value is Int || value is Long) { "Campo $key deve ser um inteiro em centavos." }
