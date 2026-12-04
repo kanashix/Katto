@@ -301,7 +301,7 @@ class MainActivity : ComponentActivity() {
                     Icon(kattoIconVector("bell"),description)
                 }
             }
-            IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
+            if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
         bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;page=it } },
         floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(kattoIconVector("plus"),"Novo lançamento") } },

@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,8 +54,8 @@ internal fun Modifier.fieldIssue(message: String?): Modifier {
 }
 
 @Composable
-internal fun FieldIssueText(message: String) {
-    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+internal fun FieldIssueText(message: String, style: TextStyle = LocalTextStyle.current) {
+    Text(message, color = MaterialTheme.colorScheme.error, style = style, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +89,7 @@ fun FormSheet(
     val fields: @Composable ColumnScope.() -> Unit = {
         CompositionLocalProvider(LocalFormIssues provides issues) { content() }
         (error ?: operation.error)?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            FieldIssueText(it, style = MaterialTheme.typography.bodyMedium)
         }
         if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -62,10 +63,10 @@ private fun pending(entry: Entry, bills: Map<Pair<String, YearMonth>, Long>): Bo
         if(action!=null) TextButton(onClick=onAction){Text(action)}
     }
 }
-@Composable fun EmptyState(title:String,body:String,action:String?=null,onAction:()->Unit={}) {
+@Composable fun EmptyState(title:String,body:String?=null,action:String?=null,onAction:()->Unit={}) {
     Column(Modifier.fillMaxWidth().padding(vertical=Space.lg),verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         Text(title,style=MaterialTheme.typography.titleMedium)
-        Text(body,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(body!=null) Text(body,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(action!=null) OutlinedButton(onClick=onAction){Text(action)}
     }
 }
@@ -454,7 +455,7 @@ fun Ledger(
             }
         }
         if (visibleGroups.isEmpty()) item {
-            if (hasFilters) EmptyState("Nenhum lançamento encontrado", "Os filtros aplicados não retornaram lançamentos.", "Limpar filtros", clear)
+            if (hasFilters) EmptyState("Nenhum lançamento encontrado", action = "Limpar filtros", onAction = clear)
             else EmptyState("Nenhum lançamento neste mês", "Use o botão + para registrar uma receita ou despesa.")
         }
         ledgerDays(visibleGroups, s, { pending(it, bills) }, onEntry)
@@ -989,8 +990,12 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
     }
 }
 @Composable fun SettingsScreen(onBackup:()->Unit,onRestore:()->Unit,onImportOfx:()->Unit,importingOfx:Boolean,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
+    val context = LocalContext.current
+    val version = remember(context) {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item{Text("Seus dados, sob seu controle.",style=MaterialTheme.typography.headlineSmall)}
         item{Text("Os registros manuais ficam na área privada do aplicativo. Open Finance usa sua conta e um servidor protegido para consultar as instituições autorizadas. Desinstalar o app apaga os dados locais. O Katto não tem anúncios.")}
         item{AppearanceSettings()}
         item{HorizontalDivider()}
@@ -1014,6 +1019,6 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
         item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
         item{MenuRow("Open Finance",kattoIconVector("bank"),"Contas e transações com Pluggy",onOpenFinance)}
-        item{Text("Katto · versão de desenvolvimento",style=MaterialTheme.typography.bodySmall)}
+        if (!version.isNullOrBlank()) item { Text("Katto · versão $version", style = MaterialTheme.typography.bodySmall) }
     }
 }
