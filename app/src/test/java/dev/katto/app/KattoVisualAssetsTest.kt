@@ -38,6 +38,25 @@ class KattoVisualAssetsTest {
         assertNull(subscriptionFor("NETFLIX", "subscriptions", "transfer"))
         assertNull(subscriptionFor("NETFLIX SPOTIFY", "subscriptions", "expense"))
     }
+
+    @Test fun bankServiceBrandIconDoesNotChangeFinancialClassification() {
+        assertNull(subscriptionFor("Google One", "bank-services", "expense"))
+        assertEquals("googleone", subscriptionVisualFor("Google One", "bank-services", "expense")?.id)
+        assertEquals("googleone", subscriptionVisualFor("GOOGLE *GOOGLE ONE", "bank-services", "expense")?.id)
+        assertNull(subscriptionVisualFor("GOOGLE ONE", "bank-services", "transfer"))
+        assertNull(subscriptionVisualFor("ESTORNO GOOGLE ONE", "bank-services", "expense"))
+        assertNull(subscriptionVisualFor("Google One", "bank-fees", "expense"))
+    }
+
+    @Test fun ledgerRowsUseIconsThatMatchTheirFinancialCategory() {
+        assertEquals("receipt", ledgerEntryIcon("bank-fees", "expense", false))
+        assertEquals("card", ledgerEntryIcon(BankLedger.CARD_PAYMENT, "transfer", true))
+        assertEquals("bag", ledgerEntryIcon("bank-shopping", "expense", false))
+        assertEquals("cloud", ledgerEntryIcon("bank-services", "expense", false))
+        assertEquals("repeat", ledgerEntryIcon(BankLedger.OWN_TRANSFER, "transfer", false))
+        assertEquals("down", ledgerEntryIcon("bank-salary", "income", false))
+    }
+
     @Test fun catalogAndAnalyticalColorsRemainStable() {
         assertEquals(34, subscriptionCatalog.size)
         assertEquals(34, subscriptionCatalog.map { it.id }.toSet().size)
@@ -61,7 +80,7 @@ class KattoVisualAssetsTest {
     }
 
     @Test fun allBundledIconPathsParseBeforeDisplay() {
-        val names=listOf("target","flag","dashboard","receipt","calendar","wallet","card","grid","grip","home","food","cart","car","heart","play","health","plane","bag","trend","pig","repeat","chart","bank","sun","moon","eye","eyeoff","plus","left","right","up","down","back","close","clock","check","edit","search","settings","shield","info","download","bell","dots","contactless","delete","upload","tune","arrow-up","arrow-down")
+        val names=listOf("cloud","target","flag","dashboard","receipt","calendar","wallet","card","grid","grip","home","food","cart","car","heart","play","health","plane","bag","trend","pig","repeat","chart","bank","sun","moon","eye","eyeoff","plus","left","right","up","down","back","close","clock","check","edit","search","settings","shield","info","download","bell","dots","contactless","delete","upload","tune","arrow-up","arrow-down")
         assertEquals(names.toSet(), solarLinearPaths.keys)
         names.forEach { name ->
             val icon = kattoIconVector(name)

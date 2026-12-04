@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0 — formulários, Extrato e temas
+
+- Mantém Salvar e Cancelar no rodapé do cadastro de cartão, acima do teclado e da navegação. Os campos rolam dentro do painel.
+- Usa uma única compensação para o teclado nos painéis de formulário e destaca as opções selecionadas com preenchimento e marca de seleção.
+- Alinha as cores do cabeçalho, do fundo e da navegação ao tema escolhido.
+- Mostra ícones Solar Linear por tipo de lançamento e usa os logos locais para serviços reconhecidos, como Google One e Spotify.
+
 ## 0.44.0 — correções da auditoria Smugan
 
 - Permite excluir investimentos sem lançamentos e arquivar ou reativar posições com histórico. Arquivados ficam em uma seção própria e saem do patrimônio ativo.

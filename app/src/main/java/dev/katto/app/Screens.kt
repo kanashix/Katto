@@ -266,11 +266,33 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     }
 }
 
+internal fun ledgerEntryIcon(category: String, kind: String, transferIn: Boolean): String = when {
+    category == BankLedger.CARD_PAYMENT -> "card"
+    kind == "transfer" -> "repeat"
+    kind == "income" || transferIn -> "down"
+    category == "bank-fees" || category == "bank-taxes" -> "receipt"
+    category == "bank-shopping" || category == "shopping-bag" -> "bag"
+    category == "bank-services" -> "cloud"
+    category == "bank-insurance" -> "shield"
+    category == "bank-education" || category == "school" -> "school"
+    category == "bank-travel" || category == "plane" -> "plane"
+    category == "food" || category == "shopping-cart" -> "cart"
+    category == "restaurant" -> "food"
+    category == "home" -> "home"
+    category == "transport" || category == "bus" -> "car"
+    category == "health" -> "health"
+    category == "leisure" || category == "gamepad" -> "gamepad"
+    category == "personal-spending" || category == "personal" -> "personal"
+    category == "subscriptions" || category == "repeat" -> "repeat"
+    else -> "receipt"
+}
+
 @Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,showDate:Boolean=true,tabularDigits:Boolean=false,onClick:()->Unit) {
     val isIncome=e.kind=="income" || (e.kind=="transfer" && e.transferIn)
     val card=s.cards.firstOrNull{it.id==e.cardId}
     val knownSubscription=s.recurring.any { it.subscription && it.title.equals(e.title, ignoreCase=true) }
     val service=subscriptionFor(e.title,e.category,e.kind,knownSubscription)
+        ?: subscriptionVisualFor(e.title,e.category,e.kind)
     ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
         val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
         val style = LocalTextStyle.current
@@ -279,7 +301,7 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
     },leadingContent={
         Box(if (showDate) Modifier else Modifier.width(Space.xxl), contentAlignment = Alignment.Center) {
             if(service!=null) SubscriptionBadge(service)
-            else KattoIcon(when{e.kind=="transfer"->"repeat";isIncome->"down";else->"up"},
+            else KattoIcon(ledgerEntryIcon(e.category,e.kind,e.transferIn),
                 tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }, trailingContent = {

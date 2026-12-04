@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalConfiguration
 import java.time.LocalDate
 
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
@@ -96,11 +95,10 @@ fun FormSheet(
     }
 
     if (cardCreation) {
-        val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.86f
         CardCreationPanel(operation.busy, cardSaved, onClose) { close, closing, dragHandle ->
             Column(
-                Modifier.fillMaxWidth().heightIn(max = maxHeight)
-                    .padding(horizontal = Space.lg).padding(top = Space.sm, bottom = Space.lg),
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = Space.lg).padding(top = Space.sm, bottom = Space.md),
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Row(Modifier.fillMaxWidth().then(dragHandle), verticalAlignment = Alignment.CenterVertically) {
@@ -121,16 +119,24 @@ fun FormSheet(
             }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = { if (!operation.busy) onClose() }, sheetState = sheetState) {
-            Column(
-                Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = Space.lg).padding(bottom = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
-                fields()
-                Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
-                TextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+        ModalBottomSheet(
+            onDismissRequest = { if (!operation.busy) onClose() },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // The modal already subtracts the IME. Cap tall forms against that viewport.
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.8f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Space.lg).padding(bottom = Space.lg),
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                ) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall)
+                    fields()
+                    Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
+                    TextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+                }
             }
         }
     }
@@ -154,8 +160,33 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, numeric: Boo
         },
     )
 }
+@Composable
+internal fun FormChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = {
+            Box(Modifier.size(Space.md), contentAlignment = Alignment.Center) {
+                if (selected) KattoIcon("check", Modifier.fillMaxSize(), colors.onPrimary)
+            }
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+        ),
+        modifier = Modifier.heightIn(min = Space.xxl),
+    )
+}
+
 @Composable fun Choices(items:List<Pair<String,String>>,selected:String,onSelect:(String)->Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(Space.sm)){items.forEach{(id,label)->FilterChip(selected=selected==id,onClick={onSelect(id)},label={Text(label)})}}
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        items.forEach { (id, label) -> FormChoice(label, selected == id) { onSelect(id) } }
+    }
 }
 fun validTitle(title:String):String=title.trim().also{require(it.isNotBlank()&&it.length<=160){"Informe um nome de até 160 caracteres."}}
 fun validDay(day:String)=day.toIntOrNull()?.also{require(it in 1..31){"O dia deve estar entre 1 e 31."}} ?: error("Informe um dia entre 1 e 31.")
@@ -222,7 +253,7 @@ fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave
         Text("Textura da capa", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             CardTexture.entries.forEach { choice ->
-                FilterChip(selected = texture == choice, onClick = { texture = choice }, label = { Text(choice.label) })
+                FormChoice(choice.label, texture == choice) { texture = choice }
             }
         }
         if (initial == null) {

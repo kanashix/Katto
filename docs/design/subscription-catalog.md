@@ -2,7 +2,9 @@
 
 O arquivo `preview/v7/data/subscriptions.json` contém 34 serviços de vídeo, música, nuvem, produtividade, jogos, educação e saúde, com ID estável, nome, grupo, página oficial e aliases conservadores para busca. O catálogo foi organizado em 20/11/2026 como referência de identificação, sem preços ou afirmação de que o usuário assina os serviços. As URLs de cada registro apontam ao serviço; dados de um extrato nunca são enviados a esses endereços.
 
-A identificação retorna um serviço explícito (`serviceId`) ou, apenas para movimentos já categorizados em `subscriptions` ou marcados `isSubscription`, uma correspondência inequívoca de descrição e alias; dois serviços ou texto genérico como `APPLE.COM/BILL`, `AMAZON` e `GOOGLE` retornam desconhecido. Transferências, estornos e reembolsos não são automaticamente identificados por este mecanismo. O identificador é uma sugestão visual: ocorrência, nome do comerciante ou uso de ícone não prova renovação, assinatura ativa, preço, titularidade ou categorização financeira.
+A identificação retorna um serviço explícito (`serviceId`) ou, para movimentos já categorizados em `subscriptions` ou marcados `isSubscription`, uma correspondência inequívoca de descrição e alias. Dois serviços ou texto genérico como `APPLE.COM/BILL`, `AMAZON` e `GOOGLE` retornam desconhecido. Transferências, estornos e reembolsos ficam fora desse mecanismo.
+
+O Extrato do Android também aceita correspondência integral para despesas bancárias em Serviços, como Google One. Essa regra decide só o logo exibido. Categoria, valores, recorrência e origem do lançamento continuam registrados da mesma forma.
 
 Aliases são normalizados (caixa, acentos, pontuação e `+`) e comparados por palavras delimitadas, sem busca por substrings arbitrárias. A busca do catálogo é independente de transações. Marcas ausentes ou descrição ambígua permanecem com ícone genérico, permitindo correção pelo usuário. Identificadores e aliases devem ser revisados conforme apareçam novas descrições reais, sem registrar descrições ou dados pessoais nesta base.
 

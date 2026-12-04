@@ -54,6 +54,7 @@ object ThemeSettings {
     }
     return palette
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun AppearanceSettings() {
     val context=LocalContext.current
     val mode=currentThemeMode()
@@ -61,19 +62,16 @@ object ThemeSettings {
     Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         Text("Aparência",style=MaterialTheme.typography.titleLarge)
         Text("Escolha o tema ou acompanhe a configuração do Android.",style=MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-            ThemeMode.entries.forEach { option -> FilterChip(selected=mode==option,onClick={ThemeSettings.save(context,option)},label={Text(option.label)}) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            ThemeMode.entries.forEach { option ->
+                FormChoice(option.label, mode == option) { ThemeSettings.save(context, option) }
+            }
         }
         Text("Paleta de cores", style = MaterialTheme.typography.titleMedium)
         ThemePalette.entries.chunked(2).forEach { options ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 options.forEach { option ->
-                    FilterChip(
-                        selected = palette == option,
-                        onClick = { ThemeSettings.savePalette(context, option) },
-                        label = { Text(option.label) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+                    FormChoice(option.label, palette == option) { ThemeSettings.savePalette(context, option) }
                 }
             }
         }

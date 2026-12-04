@@ -19,11 +19,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,7 +93,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         financeReturn.receive(intent)
-        setContent { KattoTheme { KattoApp(financeReturn.count, financeReturn.loginStatus, financeReturn::consume) } }
+        setContent {
+            KattoTheme {
+                val lightBars = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lightBars
+                        isAppearanceLightNavigationBars = lightBars
+                    }
+                }
+                KattoApp(financeReturn.count, financeReturn.loginStatus, financeReturn::consume)
+            }
+        }
     }
 }
 
@@ -298,8 +311,10 @@ class MainActivity : ComponentActivity() {
     val pendingDuplicates = latestReviews.count { !it.automatic }
     var duplicateFeedback by remember { mutableStateOf<OpenFinanceStore.DuplicateUndo?>(null) }
     BackHandler(page !in tabs) { if (page != "Revisar OFX" || !busy) backFromPage() }
+    val canvasColor = MaterialTheme.colorScheme.background
     Scaffold(
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
+        containerColor = canvasColor,
+        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, colors = TopAppBarDefaults.topAppBarColors(containerColor = canvasColor, scrolledContainerColor = canvasColor), navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
             if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
                 val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
                 BadgedBox(badge={ if (pendingDuplicates > 0) Badge { Text(if (pendingDuplicates > 99) "99+" else pendingDuplicates.toString()) } }) {

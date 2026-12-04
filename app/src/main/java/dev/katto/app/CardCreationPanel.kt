@@ -109,7 +109,9 @@ internal fun CardCreationPanel(
             }
             transition.AnimatedVisibility(
                 visible = { it },
-                modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(top = Space.md),
                 enter = slideInVertically(cardPanelMotion()) { it },
                 exit = slideOutVertically(cardPanelMotion()) { it },
             ) {
@@ -120,7 +122,7 @@ internal fun CardCreationPanel(
                     shape = RoundedCornerShape(topStart = Space.xl, topEnd = Space.xl),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Box(Modifier.navigationBarsPadding()) { content(close, !visible.targetState, dragHandle) }
+                    content(close, !visible.targetState, dragHandle)
                 }
             }
         }

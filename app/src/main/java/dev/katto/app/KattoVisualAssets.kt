@@ -65,11 +65,19 @@ val subscriptionCatalog = listOf(
 )
 private fun norm(value:String):String = Normalizer.normalize(value,Normalizer.Form.NFKD).replace(Regex("[\\u0300-\\u036f]"),"").uppercase(Locale.ROOT).replace("+"," PLUS ").replace(Regex("[^A-Z0-9]+")," ").trim().replace(Regex("\\s+")," ")
 fun subscriptionFor(title:String, category:String, kind:String, knownSubscription:Boolean=false): SubscriptionService? {
+    if (category != "subscriptions" && !knownSubscription) return null
     val t=norm(title)
     if (kind != "expense" || Regex("(^| )(ESTORNO|REEMBOLSO|DEVOLUCAO)( |$)").containsMatchIn(t)) return null
-    if (category != "subscriptions" && !knownSubscription) return null
     val matches=subscriptionCatalog.filter { service -> service.aliases.any { (" $t ").contains(" ${norm(it)} ") } }
     return matches.singleOrNull()
+}
+
+/** Matches a brand for display only. This does not classify or recategorize a transaction. */
+internal fun subscriptionVisualFor(title: String, category: String, kind: String): SubscriptionService? {
+    if (kind != "expense" || category != "bank-services") return null
+    val descriptor = norm(title)
+    val merchant = if (descriptor == "GOOGLE GOOGLE ONE") "GOOGLE ONE" else descriptor
+    return subscriptionCatalog.singleOrNull { service -> service.aliases.any { merchant == norm(it) } }
 }
 fun searchSubscriptions(query:String):List<SubscriptionService> {
     val words=norm(query).split(' ').filter { it.isNotEmpty() }
@@ -175,7 +183,7 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
 }
 @Composable fun KattoExpandableNavigation(tabs:List<String>, selected:String, onSelect:(String)->Unit) {
     val names=mapOf("Resumo" to "dashboard","Extrato" to "receipt","Agenda" to "calendar","Planejar" to "pig")
-    Surface(color=MaterialTheme.colorScheme.surface, modifier=Modifier.fillMaxWidth(),tonalElevation=0.dp) {
+    Surface(color=MaterialTheme.colorScheme.background, modifier=Modifier.fillMaxWidth(),tonalElevation=0.dp) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(Space.sm).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(50)).padding(Space.xs),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 val active=selected==tab
