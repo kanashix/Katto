@@ -1,4 +1,13 @@
-# APK Android — versão atual 0.42.0
+# APK Android — versão atual 0.43.0
+
+[Baixar APK](Katto-0.43.0.apk) · [Google Drive](https://drive.google.com/file/d/1Ple_g2_75ztxukxfJCSM914n_cFJy0vm/view?usp=drivesdk).
+
+- `dev.katto.app`, código 44, minSdk 26 e targetSdk 35.
+- 7.787.442 bytes. SHA-256 `d57c9c6279d04c5370a007fb4af69d8ac44cd21df95efc285a8e2611a391cf9e`.
+- Certificado de assinatura preservado da versão 0.42.0.
+- 179 testes da suíte local aprovados. A validação em aparelho foi dispensada nesta entrega.
+
+## 0.42.0
 
 [Baixar APK](Katto-0.42.0.apk) · [Google Drive](https://drive.google.com/file/d/1Y6u8airttBl_vugKQjTt-Uu6Fs001T7Y/view?usp=drivesdk).
 

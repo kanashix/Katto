@@ -1,0 +1,128 @@
+package dev.katto.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.unit.dp
+
+internal fun <T> cardPanelMotion(): TweenSpec<T> =
+    tween(MotionTokens.cardPanel, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
+
+internal fun cardScrimAlpha(offset: Float, panelHeight: Int): Float =
+    if (panelHeight <= 0) 0f else .32f * (1f - offset.coerceIn(0f, panelHeight.toFloat()) / panelHeight)
+
+@Composable
+internal fun CardCreationPanel(
+    busy: Boolean,
+    saved: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable (close: () -> Unit, closing: Boolean, dragHandle: Modifier) -> Unit,
+) {
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    val dismiss by rememberUpdatedState(onDismiss)
+    val blocked by rememberUpdatedState(busy)
+    val close = remember {
+        {
+            if (!blocked) visible.targetState = false
+        }
+    }
+    val snapBack = remember { Animatable(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var panelHeight by remember { mutableIntStateOf(0) }
+    fun sheetOffset() = if (dragging) dragOffset else snapBack.value
+    val dragThreshold = with(LocalDensity.current) { Space.huge.toPx() }
+    val dragHandle = Modifier.draggable(
+        state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+        orientation = Orientation.Vertical,
+        enabled = !busy && visible.currentState && visible.targetState,
+        onDragStarted = {
+            snapBack.stop()
+            dragOffset = snapBack.value
+            dragging = true
+        },
+        onDragStopped = { velocity ->
+            snapBack.snapTo(dragOffset)
+            dragging = false
+            if (!blocked && (dragOffset >= dragThreshold || (dragOffset > 0f && velocity > dragThreshold * 12f))) {
+                close()
+            } else {
+                snapBack.animateTo(0f, cardPanelMotion())
+            }
+        },
+    )
+    LaunchedEffect(saved) {
+        if (saved) visible.targetState = false
+    }
+    LaunchedEffect(visible.isIdle, visible.currentState, visible.targetState) {
+        if (visible.isIdle && !visible.currentState && !visible.targetState) dismiss()
+    }
+
+    Dialog(
+        onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.setWindowAnimations(0)
+            window?.setDimAmount(0f)
+        }
+        val transition = rememberTransition(visible, label = "Cadastro de cartão")
+        Box(Modifier.fillMaxSize()) {
+            transition.AnimatedVisibility(
+                visible = { it },
+                enter = fadeIn(tween(MotionTokens.cardPanel)),
+                exit = fadeOut(tween(MotionTokens.cardPanel)),
+            ) {
+                Box(Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = cardScrimAlpha(sheetOffset(), panelHeight) }
+                    .background(MaterialTheme.colorScheme.scrim)
+                    .pointerInput(Unit) { detectTapGestures { close() } })
+            }
+            transition.AnimatedVisibility(
+                visible = { it },
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+                enter = slideInVertically(cardPanelMotion()) { it },
+                exit = slideOutVertically(cardPanelMotion()) { it },
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                        .onSizeChanged { panelHeight = it.height }
+                        .graphicsLayer { translationY = sheetOffset() },
+                    shape = RoundedCornerShape(topStart = Space.xl, topEnd = Space.xl),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Box(Modifier.navigationBarsPadding()) { content(close, !visible.targetState, dragHandle) }
+                }
+            }
+        }
+    }
+}

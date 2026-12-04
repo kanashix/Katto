@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
     var ofxBusy by remember { mutableStateOf(false) }
     var ofxError by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf("") }
+    var newCardSaved by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
     var selectedSubscription by remember { mutableStateOf<Recurring?>(null) }
     var selectedCard by remember { mutableStateOf<Card?>(null) }
@@ -383,7 +384,7 @@ class MainActivity : ComponentActivity() {
                     dialog = if (it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
                 }
                 "Planejar" -> Planner { page=it }
-                "Cartões" -> CardsScreen(combined,month,onAdd={dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
+                "Cartões" -> CardsScreen(combined,month,onAdd={newCardSaved=false;dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
                 "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}},onChangePayment={selectedSubscription=it;dialog="subscription-payment"})
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
@@ -409,7 +410,12 @@ class MainActivity : ComponentActivity() {
             "entry", "purchase" -> EntryForm(s,if(dialog=="purchase") selectedCard else null,{dialog=""}) {title,amount,kind,date,category,paid,card,count ->
                 saveForm{ if(card!=null) store.saveEntries(Finance.installmentEntries(title,amount,count,LocalDate.parse(date),card,category)) else store.saveEntry(Entry(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid)) }
             }
-            "card" -> CardForm(null, { dialog = "" }) { card -> saveForm { store.saveCard(card) } }
+            "card" -> CardForm(null, { dialog = "" }, saved = newCardSaved) { card ->
+                formError = null
+                mutate(afterSuccess = { newCardSaved = true }, onFailure = { formError = it }) {
+                    store.saveCard(card)
+                }
+            }
             "remove-card" -> selectedCard?.let { card ->
                 val hasHistory = s.entries.any { it.cardId == card.id }
                 AlertDialog(

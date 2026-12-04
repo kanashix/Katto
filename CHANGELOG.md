@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.43.0 — transições no Android
+
+- Adiciona gesto lateral entre Reservas e Metas e conserva a rolagem de cada aba.
+- Sincroniza o escurecimento com o arrasto do cadastro de cartão.
+- Expande e recolhe o cálculo do saldo previsto abaixo do valor, com o ícone fixo.
+
 ## Prévia web v7
 
 - Move a escolha de tema para as configurações e abre o detalhamento do saldo previsto pelo ícone ao lado do valor.

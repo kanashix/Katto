@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalConfiguration
 import java.time.LocalDate
 
 data class FormOperation(val busy:Boolean=false,val error:String?=null)
@@ -57,31 +58,78 @@ internal fun FieldIssueText(message: String) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun FormSheet(title:String,onClose:()->Unit,onSave:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    var error by remember{mutableStateOf<String?>(null)}
+@Composable
+fun FormSheet(
+    title: String,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
+    cardCreation: Boolean = false,
+    cardSaved: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var error by remember { mutableStateOf<String?>(null) }
     val issues = remember { FormIssues() }
-    val operation=LocalFormOperation.current
-    val busyNow=rememberUpdatedState(operation.busy)
-    val canChangeSheet=remember { { next:SheetValue -> !busyNow.value || next != SheetValue.Hidden } }
-    ModalBottomSheet(onDismissRequest={if(!operation.busy)onClose()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange=canChangeSheet)) {
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=Space.lg).padding(bottom=Space.lg),verticalArrangement=Arrangement.spacedBy(Space.md)) {
-            Text(title,style=MaterialTheme.typography.headlineSmall)
-            CompositionLocalProvider(LocalFormIssues provides issues) { content() }
-            (error ?: operation.error)?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)}
-            if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-            Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                error = null
-                try {
-                    onSave()
-                    issues.current = null
-                } catch (issue: FieldIssue) {
-                    issues.current = issue
-                } catch (e: Exception) {
-                    issues.current = null
-                    error = e.message ?: "Confira os campos e tente novamente."
+    val operation = LocalFormOperation.current
+    val busyNow = rememberUpdatedState(operation.busy)
+    val canChangeSheet = remember { { next: SheetValue -> !busyNow.value || next != SheetValue.Hidden } }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = canChangeSheet)
+    val save = {
+        error = null
+        try {
+            onSave()
+            issues.current = null
+        } catch (issue: FieldIssue) {
+            issues.current = issue
+        } catch (e: Exception) {
+            issues.current = null
+            error = e.message ?: "Confira os campos e tente novamente."
+        }
+    }
+    val fields: @Composable ColumnScope.() -> Unit = {
+        CompositionLocalProvider(LocalFormIssues provides issues) { content() }
+        (error ?: operation.error)?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+
+    if (cardCreation) {
+        val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.86f
+        CardCreationPanel(operation.busy, cardSaved, onClose) { close, closing, dragHandle ->
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = maxHeight)
+                    .padding(horizontal = Space.lg).padding(top = Space.sm, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                Row(Modifier.fillMaxWidth().then(dragHandle), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    IconButton(onClick = close, enabled = !operation.busy && !closing) {
+                        Icon(kattoIconVector("close"), "Fechar cadastro do cartão")
+                    }
                 }
-            }) { Text("Salvar") }
-            TextButton(enabled=!operation.busy,onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Cancelar")}
+                Column(
+                    Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                    content = fields,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                    OutlinedButton(onClick = close, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    Button(onClick = save, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Salvar") }
+                }
+            }
+        }
+    } else {
+        ModalBottomSheet(onDismissRequest = { if (!operation.busy) onClose() }, sheetState = sheetState) {
+            Column(
+                Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.lg).padding(bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                fields()
+                Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
+                TextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+            }
         }
     }
 }
@@ -148,7 +196,7 @@ fun validDay(day:String)=day.toIntOrNull()?.also{require(it in 1..31){"O dia dev
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
+fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave: (Card) -> Unit) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var closing by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
@@ -164,7 +212,7 @@ fun CardForm(initial: Card?, onClose: () -> Unit, onSave: (Card) -> Unit) {
             color = color,
             texture = texture,
         ))
-    }) {
+    }, cardCreation = initial == null, cardSaved = saved) {
         CardVisual(name, color, texture)
         Field("Apelido do cartão", name, { name = it })
         Text("Cor da capa", style = MaterialTheme.typography.titleSmall)

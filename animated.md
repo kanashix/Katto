@@ -77,3 +77,7 @@ A confirmação aparece abaixo do título ao salvar a decisão. A entrada usa op
 ## Extrato e status bancário — 0.34.0
 
 O Extrato apresenta os lançamentos agrupados por data. O status bancário e o botão Atualizar dividem uma faixa compacta. O texto de status é anunciado na mudança de estado e o horário permanece disponível durante a consulta ou após uma falha. A atualização visual é imediata, como nas abas existentes.
+
+## Transições no Android 0.43.0
+
+Cofrinhos usa um paginador horizontal em Reservas e Metas. As abas continuam acionáveis por toque e cada página conserva a posição da lista. A folha de cadastro de cartão desliza em 250 ms. Ao arrastar pelo cabeçalho, o fundo clareia na proporção da altura deslocada e recupera o escurecimento junto da folha no retorno. O cálculo do saldo previsto expande em 180 ms e recolhe em 120 ms abaixo do saldo, com o ícone fixo. A escala de animação zero do Android leva as transições ao estado final sem deslocamento automático.

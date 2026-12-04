@@ -1,5 +1,9 @@
 package dev.katto.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +12,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
@@ -34,6 +41,7 @@ import java.time.ZoneId
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 internal val ScreenHorizontalPadding = Space.lg
 private val contentPadding = PaddingValues(start=ScreenHorizontalPadding,end=ScreenHorizontalPadding,top=Space.md,bottom=Space.huge+Space.xl+Space.sm)
@@ -96,41 +104,49 @@ fun Overview(
                     }
                     Text(money(balance), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
-                            Text(money(projection.total), style = MaterialTheme.typography.titleLarge)
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
+                                Text(money(projection.total), style = MaterialTheme.typography.titleLarge)
+                            }
+                            IconButton(
+                                onClick = { showProjection = !showProjection },
+                                modifier = Modifier.size(Space.xxl),
+                            ) {
+                                Icon(
+                                    kattoIconVector("info"),
+                                    contentDescription = if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
                         }
-                        IconButton(
-                            onClick = { showProjection = !showProjection },
-                            modifier = Modifier.size(Space.xxl),
+                        AnimatedVisibility(
+                            visible = showProjection,
+                            enter = expandVertically(tween(MotionTokens.standard), expandFrom = Alignment.Top),
+                            exit = shrinkVertically(tween(MotionTokens.fast), shrinkTowards = Alignment.Top),
                         ) {
-                            Icon(
-                                kattoIconVector("info"),
-                                contentDescription = if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
+                            Column(Modifier.padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                                val current = projection.cashDate == today
+                                val invoiceIds = s.entries.filter {
+                                    it.kind == "expense" && it.cardId.isNotEmpty() && it.bankAccountId.isEmpty() &&
+                                        (it.cardId to YearMonth.from(LocalDate.parse(it.date))) in projection.invoices &&
+                                        !LocalDate.parse(it.date).isAfter(m.atEndOfMonth())
+                                }.map(Entry::id)
+                                ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash))
+                                ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}")
+                                if (projection.incoming.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                    onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
+                                }) { Text("Ver entradas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                                ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}")
+                                if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                    onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
+                                        projection.invoices.values.sum()))
+                                }) { Text("Ver saídas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                                ProjectionAmount("Saldo projetado", money(projection.total))
+                                Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
-                    }
-                    if (showProjection) {
-                        val current = projection.cashDate == today
-                        val invoiceIds = s.entries.filter {
-                            it.kind == "expense" && it.cardId.isNotEmpty() && it.bankAccountId.isEmpty() &&
-                                (it.cardId to YearMonth.from(LocalDate.parse(it.date))) in projection.invoices &&
-                                !LocalDate.parse(it.date).isAfter(m.atEndOfMonth())
-                        }.map(Entry::id)
-                        ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash))
-                        ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}")
-                        if (projection.incoming.isNotEmpty()) TextButton(onClick = {
-                            onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
-                        }) { Text("Ver entradas previstas", color = MaterialTheme.colorScheme.onPrimary) }
-                        ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}")
-                        if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(onClick = {
-                            onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
-                                projection.invoices.values.sum()))
-                        }) { Text("Ver saídas previstas", color = MaterialTheme.colorScheme.onPrimary) }
-                        ProjectionAmount("Saldo projetado", money(projection.total))
-                        Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -855,18 +871,58 @@ fun CardsScreen(
     remove?.let{r->AlertDialog(onDismissRequest={remove=null},title={Text("Encerrar ${r.title}?")},text={Text("Novas ocorrências deixarão de ser geradas. Os lançamentos já criados serão preservados e podem ser excluídos pelo Extrato. Isso não cancela um serviço contratado com a empresa.")},confirmButton={TextButton(onClick={onDelete(r);remove=null}){Text("Encerrar recorrência")}},dismissButton={TextButton(onClick={remove=null}){Text("Voltar")}})}
 }
 
-@Composable fun GoalsScreen(s:Snapshot,tab:Boolean,onTab:(Boolean)->Unit,onAdd:(Boolean)->Unit,onDeposit:(Goal)->Unit,onEdit:(Goal)->Unit) {
-    val visible=s.goals.filter { !it.archived && (it.targetDate.isNotEmpty()) == tab }
-    LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item {
-            KattoTabs(listOf("Reservas", "Metas"), if (tab) 1 else 0, { onTab(it == 1) }, KattoTabStyle.PILL)
+@Composable
+fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boolean) -> Unit,
+    onDeposit: (Goal) -> Unit, onEdit: (Goal) -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = if (tab) 1 else 0) { 2 }
+    val scope = rememberCoroutineScope()
+    val onTabChanged by rememberUpdatedState(onTab)
+    val selectedTab by rememberUpdatedState(tab)
+    val reservesScroll = rememberLazyListState()
+    val goalsScroll = rememberLazyListState()
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page ->
+            if ((page == 1) != selectedTab) onTabChanged(page == 1)
         }
-        item { Text(if(tab) "Metas com prazo" else "Suas reservas",style=MaterialTheme.typography.headlineSmall) }
-        item { Text(if(tab) "Planeje quanto guardar por mês para chegar ao objetivo." else "Guarde no seu ritmo, sem prazo obrigatório.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { FilledTonalButton(onClick={onAdd(tab)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if(tab) "Criar meta" else "Criar reserva") } }
-        if(visible.isEmpty()) item { EmptyState(if(tab) "Nenhuma meta com prazo" else "Nenhuma reserva criada",if(tab) "Defina um objetivo e um prazo para calcular o valor mensal sugerido." else "Crie uma reserva e guarde dinheiro quando quiser.") }
-        items(visible,key={it.id}) { goal -> GoalProgressCard(goal,onDeposit={onDeposit(goal)},onEdit={onEdit(goal)}) }
-        item { Text("Planejar não movimenta o caixa. Aportes e resgates são registrados quando você os confirma.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    LaunchedEffect(tab) {
+        val page = if (tab) 1 else 0
+        if (pager.settledPage != page) pager.scrollToPage(page)
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(horizontal = ScreenHorizontalPadding).padding(top = Space.md)) {
+            KattoTabs(listOf("Reservas", "Metas"), pager.currentPage,
+                { page -> scope.launch {
+                    if (android.animation.ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(page)
+                    else pager.scrollToPage(page)
+                } }, KattoTabStyle.PILL)
+        }
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { page ->
+            val planned = page == 1
+            val visible = s.goals.filter { !it.archived && it.targetDate.isNotEmpty() == planned }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = if (planned) goalsScroll else reservesScroll,
+                contentPadding = PaddingValues(start = ScreenHorizontalPadding, end = ScreenHorizontalPadding,
+                    top = Space.lg, bottom = Space.huge + Space.xl + Space.sm),
+                verticalArrangement = Arrangement.spacedBy(Space.lg),
+            ) {
+                item { Text(if (planned) "Metas com prazo" else "Suas reservas", style = MaterialTheme.typography.headlineSmall) }
+                item { Text(if (planned) "Planeje quanto guardar por mês para chegar ao objetivo." else "Guarde no seu ritmo, sem prazo obrigatório.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { FilledTonalButton(onClick = { onAdd(planned) }, modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl)) {
+                    Text(if (planned) "Criar meta" else "Criar reserva")
+                } }
+                if (visible.isEmpty()) item {
+                    EmptyState(if (planned) "Nenhuma meta com prazo" else "Nenhuma reserva criada",
+                        if (planned) "Defina um objetivo e um prazo para calcular o valor mensal sugerido." else "Crie uma reserva e guarde dinheiro quando quiser.")
+                }
+                items(visible, key = { it.id }) { goal -> GoalProgressCard(goal, onDeposit = { onDeposit(goal) }, onEdit = { onEdit(goal) }) }
+                item { Text("Planejar não movimenta o caixa. Aportes e resgates são registrados quando você os confirma.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
     }
 }
 @Composable fun InvestmentsScreen(s:Snapshot,onAdd:()->Unit,onEdit:(Investment)->Unit) {

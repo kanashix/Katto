@@ -88,7 +88,7 @@ object ShapeTokens {
     val sheet=RoundedCornerShape(32.dp)
 }
 object ElevationTokens { val none=0.dp;val raised=4.dp;val modal=8.dp }
-object MotionTokens { const val fast=120;const val standard=180;const val enter=220;const val exit=160 }
+object MotionTokens { const val fast=120;const val standard=180;const val enter=220;const val exit=160;const val cardPanel=250 }
 object Space { val xs=4.dp; val sm=8.dp; val md=16.dp; val lg=24.dp; val xl=32.dp; val xxl=48.dp; val huge=64.dp }
 enum class InvoiceStatus(val label: String, val symbol: String) {
     OPEN("Em aberto", "clock"),
