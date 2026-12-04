@@ -293,24 +293,40 @@ internal fun ledgerEntryIcon(category: String, kind: String, transferIn: Boolean
     val knownSubscription=s.recurring.any { it.subscription && it.title.equals(e.title, ignoreCase=true) }
     val service=subscriptionFor(e.title,e.category,e.kind,knownSubscription)
         ?: subscriptionVisualFor(e.title,e.category,e.kind)
-    ListItem(modifier=Modifier.clickable(onClick=onClick),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent),headlineContent={Text(e.title)},supportingContent={
-        val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
-        val style = LocalTextStyle.current
-        val label = listOfNotNull(e.recurringTag?.label, e.bankInstallment?.summary(e.date)).joinToString(" · ")
-        Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Conciliado" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}${if(label.isNotEmpty()) "\n$label" else ""}", style = if (tabularDigits) style.withTabularDigits() else style)
-    },leadingContent={
-        Box(if (showDate) Modifier else Modifier.width(Space.xxl), contentAlignment = Alignment.Center) {
-            if(service!=null) SubscriptionBadge(service)
-            else KattoIcon(ledgerEntryIcon(e.category,e.kind,e.transferIn),
-                tint=MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }, trailingContent = {
-        val style = MaterialTheme.typography.labelLarge
-        Text(
-            (if (isIncome) "+" else "−") + (if (e.bankAccountId.isNotEmpty()) bankMoney(e.amount, e.bankCurrency) else money(e.amount)),
-            style = if (tabularDigits) style.withTabularDigits() else style,
+    val entryIcon: @Composable () -> Unit = {
+        if (service != null) SubscriptionBadge(service)
+        else KattoIcon(ledgerEntryIcon(e.category, e.kind, e.transferIn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Box {
+        ListItem(
+            modifier = Modifier.clickable(onClick = onClick),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            headlineContent = { Text(e.title) },
+            supportingContent = {
+                val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
+                val style = LocalTextStyle.current
+                val label = listOfNotNull(e.recurringTag?.label, e.bankInstallment?.summary(e.date)).joinToString(" · ")
+                Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Conciliado" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}${if(label.isNotEmpty()) "\n$label" else ""}", style = if (tabularDigits) style.withTabularDigits() else style)
+            },
+            leadingContent = {
+                if (showDate) entryIcon() else Spacer(Modifier.size(Space.xxl))
+            },
+            trailingContent = {
+                val style = MaterialTheme.typography.labelLarge
+                Text(
+                    (if (isIncome) "+" else "−") + (if (e.bankAccountId.isNotEmpty()) bankMoney(e.amount, e.bankCurrency) else money(e.amount)),
+                    style = if (tabularDigits) style.withTabularDigits() else style,
+                )
+            },
         )
-    })
+        if (!showDate) {
+            // Material places multiline leading content at the top. Keep its slot and center the icon over it.
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(start = Space.md).size(Space.xxl),
+                contentAlignment = Alignment.Center,
+            ) { entryIcon() }
+        }
+    }
 }
 private val ledgerDirections = listOf("Todos", "Receitas", "Despesas")
 private val ledgerFilters = listOf("Pendentes", "Parceladas", "Revisar categoria", "Bancários", "Manuais")

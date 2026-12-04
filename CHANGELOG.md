@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.2 — ícones do Extrato
+
+- Centraliza verticalmente os ícones Solar Linear e os logos de marca em cada lançamento, inclusive quando a descrição ocupa várias linhas.
+
 ## 0.45.1 — áreas do sistema no cadastro de cartão
 
 - Faz a janela inteira do cadastro receber a área ocupada pelo teclado e pelas barras do Android, para que o rodapé possa se posicionar acima delas.
