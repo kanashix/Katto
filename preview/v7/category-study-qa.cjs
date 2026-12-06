@@ -6,6 +6,17 @@ const { chromium } = require(process.env.KATTO_PLAYWRIGHT_MODULE || 'playwright'
 const preview = new URL(process.env.KATTO_PREVIEW_URL || 'http://127.0.0.1:8916/v7/');
 const screenshots = process.env.KATTO_SCREENSHOTS_DIR;
 
+async function assertNeutralCategoryIcons(icons, context) {
+  const styles = await icons.evaluateAll(nodes => nodes.map(icon => {
+    const style = getComputedStyle(icon);
+    return [style.backgroundColor, style.outlineStyle, icon.querySelector('svg').getAttribute('stroke-width')];
+  }));
+  assert.ok(styles.length > 1, context);
+  assert.equal(new Set(styles.map(([background]) => background)).size, 1, context);
+  assert.ok(styles.every(([background, outline, stroke]) =>
+    background !== 'rgb(242, 47, 22)' && outline === 'none' && stroke === '2'), context);
+}
+
 async function assertGoogleOneTransparent(row, context) {
   const badge = row.locator('[data-brand="googleone"]');
   await badge.waitFor();
@@ -77,10 +88,24 @@ async function review(page, theme) {
   await capture('extrato');
   await button('Remover filtro Moradia').click();
   assert.ok(await ledger.locator('[data-entry]').count() > 1);
+  await assertNeutralCategoryIcons(ledger.locator('.category-icon-neutral'), `${theme} · Extrato`);
   await assertGoogleOneTransparent(row('google-one'), `${theme} · Extrato`);
 
   await page.getByRole('tab', {name:'Planejar', exact:true}).click();
   await button('Categorias').click();
+  await assertNeutralCategoryIcons(page.locator('.category-row .category-icon-neutral'), `${theme} · Categorias`);
+  assert.equal(await button('Criar categoria').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 47, 22)');
+  await button('Selecionar').click();
+  const food = page.locator('[data-category-toggle="food"]');
+  const foodIcon = food.locator('.category-icon-neutral');
+  assert.equal(await food.getAttribute('aria-pressed'), 'true');
+  assert.equal(await foodIcon.evaluate(el => getComputedStyle(el).outlineColor), 'rgb(242, 47, 22)');
+  await food.click();
+  assert.equal(await food.getAttribute('aria-pressed'), 'false');
+  assert.equal(await foodIcon.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await food.click();
+  await button('Lista').click();
+  process.stdout.write(`${theme}: ícones neutros, seleção e ação principal Keyline aprovados\n`);
   await button('Regras de categorização').click();
   const editRule = button('Editar regra de Mercado da semana');
   await editRule.click();

@@ -686,3 +686,26 @@ section+.goal-card{margin-top:var(--space-3)}
 .study-scope .check-row{min-height:var(--space-6)}
 .study-matches{margin:0;padding-inline-start:var(--space-4);display:grid;gap:var(--space-2)}
 #study-rule-form .form-error:empty,#bank-category-form .form-error:empty{display:none}
+
+/* Category and ledger icons keep the original row and icon dimensions. */
+body[data-keyline-categories] .category-icon-neutral{
+  background:color-mix(in srgb,var(--color-ink) 9%,var(--color-surface));
+  color:var(--color-ink);
+  outline:none;
+}
+body[data-keyline-categories] .category-tile.selected .category-icon-neutral{
+  outline:var(--stroke-strong) solid var(--color-action);
+}
+body[data-keyline-categories] .category-tile .tile-check{
+  border-color:var(--color-outline);
+}
+body[data-keyline-categories] .category-tile.selected .tile-check,
+body[data-keyline-categories] .category-view-tabs .selected,
+body[data-keyline-categories] .button.add-category{
+  background:var(--color-action);
+  color:var(--color-on-action);
+}
+body[data-keyline-categories] .add-category>.circle-icon{
+  background:transparent;
+  color:inherit;
+}
