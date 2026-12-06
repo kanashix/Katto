@@ -4,6 +4,11 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.46.2 — Keyline em Categorias e Extrato
+
+- O Android adota o Keyline Stroke Rounded em Categorias e Extrato. Os ícones de categoria usam fundos neutros e o destaque do tema identifica seleções e ações principais.
+- As linhas do Extrato preservam o alinhamento e os logos de assinatura nas cores das marcas, incluindo o Google One com fundo transparente.
+
 ## 0.46.1 — regras e conexão bancária
 
 - No editor de regras, o rótulo **Atual** indica a categoria salva e os ícones têm mais espaço ao lado do seletor.

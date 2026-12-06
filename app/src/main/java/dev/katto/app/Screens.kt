@@ -343,6 +343,27 @@ internal fun ledgerEntryIcon(category: String, kind: String, transferIn: Boolean
     else -> "receipt"
 }
 
+internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
+    if (entry.category == BankLedger.CARD_PAYMENT) return "credit-card"
+    if (entry.kind == "transfer") return "repeat"
+    if (entry.category == "bank-fees" || entry.category == "bank-taxes") return "receipt"
+    if (category != null && (category.icon != "category" || !category.id.startsWith("bank-"))) {
+        return keylineCategorySymbol(category.icon, category.id)
+    }
+    return when (val legacy = ledgerEntryIcon(entry.category, entry.kind, entry.transferIn)) {
+        "down" -> "wallet"
+        "bag" -> "shopping-bag"
+        "cart" -> keylineCategorySymbol("shopping-cart", entry.category)
+        "food" -> "utensils"
+        "home" -> "house"
+        "health" -> "briefcase-medical"
+        "school" -> "book-open"
+        "shield" -> "shield-check"
+        "personal" -> "user"
+        else -> legacy
+    }
+}
+
 @Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,showDate:Boolean=true,tabularDigits:Boolean=false,onClick:()->Unit) {
     val isIncome=e.kind=="income" || (e.kind=="transfer" && e.transferIn)
     val card=s.cards.firstOrNull{it.id==e.cardId}
@@ -351,7 +372,8 @@ internal fun ledgerEntryIcon(category: String, kind: String, transferIn: Boolean
         ?: subscriptionVisualFor(e.title,e.category,e.kind)
     val entryIcon: @Composable () -> Unit = {
         if (service != null) SubscriptionBadge(service)
-        else KattoIcon(ledgerEntryIcon(e.category, e.kind, e.transferIn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (showDate) KattoIcon(ledgerEntryIcon(e.category, e.kind, e.transferIn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        else KeylineCategoryBadge(keylineLedgerSymbol(e, s.categories.firstOrNull { it.id == e.category }))
     }
     Box {
         ListItem(
@@ -500,15 +522,16 @@ fun Ledger(
         onClearSpendingCategory()
     }
     fun closeFilters() { filtersOpen = false; choosingDay = false }
+    val filterColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     LazyColumn(contentPadding = contentPadding) {
         item(key = "ledger-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
-                    leadingIcon = { Icon(kattoIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    leadingIcon = { Icon(keylineIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        TextButton(onClick = { filtersOpen = true }) { Text("Filtros") }
+                        TextButton(onClick = { filtersOpen = true }, colors = filterColors) { Text("Filtros") }
                         DropdownMenu(expanded = filtersOpen, onDismissRequest = ::closeFilters) {
                             if (choosingDay) {
                                 DropdownMenuItem(text = { Text("Voltar aos filtros") }, onClick = { choosingDay = false })
@@ -527,7 +550,7 @@ fun Ledger(
                         }
                     }
                     Box {
-                        TextButton(onClick = { categoriesOpen = true }) { Text("Categoria") }
+                        TextButton(onClick = { categoriesOpen = true }, colors = filterColors) { Text("Categoria") }
                         DropdownMenu(expanded = categoriesOpen, onDismissRequest = { categoriesOpen = false }) {
                             s.categories.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.id; categoriesOpen = false })
@@ -1105,23 +1128,25 @@ private fun InvestmentRow(investment: Investment, onEdit: (Investment) -> Unit) 
 @Composable
 fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit, onMove: (Category, Int) -> Unit, onRules: () -> Unit = {}) {
     var reordering by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val secondaryColors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface)
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (reordering) "Alterar ordem" else "Suas categorias", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { reordering = !reordering }) { Text(if (reordering) "Concluir" else "Reordenar") }
+                TextButton(onClick = { reordering = !reordering }, colors = secondaryColors) { Text(if (reordering) "Concluir" else "Reordenar") }
             }
         }
         item {
             if (reordering) Text("Segure a alça e arraste. Você também pode usar as setas; a ordem é salva automaticamente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
+                Surface(color = colors.primary, contentColor = colors.onPrimary, shape = ShapeTokens.surface) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(kattoIconVector("plus"), null) } }
+                        Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(keylineIconVector("plus"), null) }
                         Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                TextButton(onClick = onRules) { Text(stringResource(R.string.manage_category_rules)) }
+                TextButton(onClick = onRules, colors = secondaryColors) { Text(stringResource(R.string.manage_category_rules)) }
             }
         }
         if (reordering) {
@@ -1129,13 +1154,13 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                     Column(Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            CategoryBadge(category)
+                            KeylineCategoryBadge(keylineCategorySymbol(category.icon, category.id))
                             Text(category.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            DragHandle(category.name) { onMove(category, it) }
+                            DragHandle(category.name, keylineIconVector("grip-horizontal")) { onMove(category, it) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            IconButton(onClick = { onMove(category, -1) }, enabled = category != s.categories.first()) { Icon(kattoIconVector("arrow-up"), "Mover ${category.name} para cima") }
-                            IconButton(onClick = { onMove(category, 1) }, enabled = category != s.categories.last()) { Icon(kattoIconVector("arrow-down"), "Mover ${category.name} para baixo") }
+                            IconButton(onClick = { onMove(category, -1) }, enabled = category != s.categories.first()) { Icon(keylineIconVector("arrow-up"), "Mover ${category.name} para cima") }
+                            IconButton(onClick = { onMove(category, 1) }, enabled = category != s.categories.last()) { Icon(keylineIconVector("arrow-down"), "Mover ${category.name} para baixo") }
                         }
                     }
                 }
@@ -1148,9 +1173,9 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                     items(categories, key = { it.id }) { category ->
                         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
                             Row(Modifier.fillMaxWidth().clickable { onEdit(category) }.padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                                CategoryBadge(category)
+                                KeylineCategoryBadge(keylineCategorySymbol(category.icon, category.id))
                                 Text(category.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                Icon(kattoIconVector("right"), "Editar ${category.name}")
+                                Icon(keylineIconVector("chevron-right"), "Editar ${category.name}")
                             }
                         }
                     }

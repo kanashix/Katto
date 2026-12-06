@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,7 +38,8 @@ class LedgerIconAlignmentTest {
 
     private fun checkCentered(title: String, category: String, mode: ThemeMode) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val canvas = paletteScheme(ThemePalette.ORIGINAL, mode == ThemeMode.DARK).surfaceContainerLow
+        val scheme = paletteScheme(ThemePalette.ORIGINAL, mode == ThemeMode.DARK)
+        val canvas = scheme.surfaceContainerLow
         val entry = Entry(title = title, amount = 2399, kind = "expense", date = "2026-12-01",
             category = category, bankAccountId = "test-bank", bankStatus = "PENDING")
         var row = Rect.Zero
@@ -68,6 +70,18 @@ class LedgerIconAlignmentTest {
             val center = (inkRows.first() + inkRows.last() + 1) / 2f
             assertTrue("$title / $mode: artwork center=$center, row midpoint=${row.center.y}",
                 abs(center - row.center.y) <= 2f)
+            val badgeColor = bitmap.getPixel(20, row.center.y.toInt())
+            if (title == "Google One") {
+                assertTrue("$mode: Google One has no background tile", badgeColor == background)
+                val logoPixels = (30 until 50).flatMap { x ->
+                    (row.center.y.toInt() - 12 until row.center.y.toInt() + 12).map { y -> bitmap.getPixel(x, y) }
+                }
+                assertTrue("$mode: brand logo preserves its colors",
+                    logoPixels.count { pixel -> android.graphics.Color.blue(pixel) > android.graphics.Color.red(pixel) + 40 } > 5)
+            } else {
+                assertTrue("$mode: category icon has a neutral tile",
+                    badgeColor == lerp(canvas, scheme.onSurface, 0.09f).toArgb())
+            }
         } finally {
             bitmap.recycle()
             controller.destroy()

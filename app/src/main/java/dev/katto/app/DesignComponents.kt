@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +74,33 @@ fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
         Box(contentAlignment = Alignment.Center) {
             Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null, tint = paletteForeground(color))
         }
+    }
+}
+
+internal fun keylineCategorySymbol(icon: String, categoryId: String): String = when (icon) {
+    "shopping-cart" -> if (categoryId == "food") "utensils" else "shopping-cart"
+    "restaurant" -> "utensils"
+    "home" -> "house"
+    "bus" -> "car"
+    "health" -> "briefcase-medical"
+    "banknote" -> "wallet"
+    "school" -> "book-open"
+    "pets" -> "paw-print"
+    "personal" -> "user"
+    "gamepad", "shopping-bag", "repeat", "plane", "coffee" -> icon
+    else -> "more-horizontal"
+}
+
+@Composable
+internal fun KeylineCategoryBadge(symbol: String, container: Color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Surface(
+        modifier = Modifier.size(Space.xxl),
+        shape = CircleShape,
+        color = lerp(container, ink, 0.09f),
+        contentColor = ink,
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(keylineIconVector(symbol), null) }
     }
 }
 
@@ -322,7 +350,7 @@ fun dashboardWidgetName(id: String) = when (id) {
 }
 
 @Composable
-fun DragHandle(label: String, onMove: (Int) -> Unit) {
+fun DragHandle(label: String, icon: ImageVector = kattoIconVector("grip"), onMove: (Int) -> Unit) {
     val density = LocalDensity.current
     val threshold = with(density) { 48.dp.toPx() }
     var movement by remember { mutableFloatStateOf(0f) }
@@ -336,7 +364,7 @@ fun DragHandle(label: String, onMove: (Int) -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(kattoIconVector("grip"), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

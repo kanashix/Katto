@@ -57,6 +57,30 @@ class KattoVisualAssetsTest {
         assertEquals("down", ledgerEntryIcon("bank-salary", "income", false))
     }
 
+    @Test fun keylineIconsPreserveTheCategoryAndTransactionMeaning() {
+        val choices = categoryIconChoices.map { (key, _) -> keylineCategorySymbol(key, "") }
+        assertEquals(choices.size, choices.toSet().size)
+        assertTrue(choices.all { keylineIconVector(it).root.size > 0 })
+        assertEquals("utensils", keylineCategorySymbol("shopping-cart", "food"))
+        assertEquals("more-horizontal", keylineCategorySymbol("category", "other"))
+
+        val symbols = mapOf(
+            "bank-fees" to "receipt",
+            "bank-services" to "cloud",
+            "bank-shopping" to "shopping-bag",
+            BankLedger.CARD_PAYMENT to "credit-card",
+            BankLedger.OWN_TRANSFER to "repeat",
+        )
+        symbols.forEach { (id, expected) ->
+            val entry = Entry(title = "Teste", amount = 100, date = "2026-12-01", category = id,
+                kind = if (id == BankLedger.OWN_TRANSFER) "transfer" else "expense")
+            val category = BankLedger.categories.firstOrNull { it.id == id }
+            val symbol = keylineLedgerSymbol(entry, category)
+            assertEquals(expected, symbol)
+            assertTrue(keylineIconVector(symbol).root.size > 0)
+        }
+    }
+
     @Test fun catalogAndAnalyticalColorsRemainStable() {
         assertEquals(46, subscriptionCatalog.size)
         assertEquals(subscriptionCatalog.size, subscriptionCatalog.map { it.id }.toSet().size)

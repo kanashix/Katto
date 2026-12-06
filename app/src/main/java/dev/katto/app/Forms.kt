@@ -5,9 +5,12 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
@@ -496,29 +499,40 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     var icon by remember { mutableStateOf(initial?.icon ?: "category") }
     var group by remember { mutableStateOf(initial?.group ?: "everyday") }
     val colors = cardColorChoices
+    val scheme = MaterialTheme.colorScheme
+    val categoryId = initial?.id.orEmpty()
     FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(atField("Nome") { validTitle(name) }, color, icon, group) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            CategoryBadge(Category(name = name.ifBlank { "Categoria" }, color = color, icon = icon, group = group), Modifier)
+            KeylineCategoryBadge(keylineCategorySymbol(icon, categoryId), container = scheme.surfaceContainer)
         }
         Field("Nome", name, { name = it })
         Text("Grupo", style = MaterialTheme.typography.titleSmall)
         Choices(categoryGroupChoices, group) { group = it }
         Text("Ícone", style = MaterialTheme.typography.titleSmall)
-        categoryIconChoices.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                row.forEach { (id, label) ->
-                    Surface(
-                        color = if (icon == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        shape = ShapeTokens.control,
-                        modifier = Modifier.weight(1f).heightIn(min = Space.huge).clickable { icon = id },
-                    ) {
-                        Column(Modifier.padding(Space.sm).semantics { contentDescription = "$label${if (icon == id) ", selecionado" else ""}" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Icon(categoryIcon(id), null)
-                            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            categoryIconChoices.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    row.forEach { (id, label) ->
+                        val selected = icon == id
+                        Surface(
+                            color = if (selected) scheme.primary else scheme.surfaceContainer,
+                            contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
+                            shape = ShapeTokens.control,
+                            modifier = Modifier.weight(1f).heightIn(min = Space.huge)
+                                .selectable(selected, role = Role.RadioButton, onClick = { icon = id }),
+                        ) {
+                            Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                Icon(keylineIconVector(keylineCategorySymbol(id, categoryId)), null)
+                                Text(
+                                    if (id == "shopping-cart" && categoryId == "food") "Alimentação" else label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
                         }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Text("Cor", style = MaterialTheme.typography.titleSmall)
