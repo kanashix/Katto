@@ -6,6 +6,38 @@ const { chromium } = require(process.env.KATTO_PLAYWRIGHT_MODULE || 'playwright'
 const preview = new URL(process.env.KATTO_PREVIEW_URL || 'http://127.0.0.1:8916/v7/');
 const screenshots = process.env.KATTO_SCREENSHOTS_DIR;
 
+async function assertGoogleOneTransparent(row, context) {
+  const badge = row.locator('[data-brand="googleone"]');
+  await badge.waitFor();
+  const result = await badge.evaluate(async element => {
+    const image = element.querySelector('img');
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let transparent = 0;
+    let colored = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) transparent++;
+      else if (data[i] !== data[i + 1] || data[i] !== data[i + 2]) colored++;
+    }
+    return {
+      source: image.getAttribute('src'),
+      backgrounds: [element, image].map(node => {
+        const style = getComputedStyle(node);
+        return [style.backgroundColor, style.backgroundImage];
+      }),
+      transparent,
+      colored,
+    };
+  });
+  assert.equal(result.source, 'assets/brands/googleone.svg', context);
+  assert.deepEqual(result.backgrounds, Array(2).fill(['rgba(0, 0, 0, 0)', 'none']), context);
+  assert.ok(result.transparent > 512 && result.colored > 50, `${context}: ${JSON.stringify(result)}`);
+}
+
 async function review(page, theme) {
   const open = screen => page.goto(new URL('?' + new URLSearchParams({ screen, theme }),preview).href);
   const button = name => page.getByRole('button', { name, exact:true });
@@ -45,6 +77,7 @@ async function review(page, theme) {
   await capture('extrato');
   await button('Remover filtro Moradia').click();
   assert.ok(await ledger.locator('[data-entry]').count() > 1);
+  await assertGoogleOneTransparent(row('google-one'), `${theme} · Extrato`);
 
   await page.getByRole('tab', {name:'Planejar', exact:true}).click();
   await button('Categorias').click();
@@ -84,6 +117,8 @@ async function review(page, theme) {
   const charges = page.locator('section:has(h2:text-is("Próximas cobranças"))');
   assert.deepEqual(await charges.locator('[data-brand]').evaluateAll(nodes=>nodes.map(el=>el.dataset.brand)), ['netflix','spotify','googleone']);
   await charges.locator('img').evaluateAll(nodes=>Promise.all(nodes.map(img=>img.decode())));
+  await assertGoogleOneTransparent(charges.locator('[data-entry="google-one"]'), `${theme} · Assinaturas`);
+  process.stdout.write(`${theme}: Google One sem fundo no Extrato e em Assinaturas\n`);
   assert.match(await charges.innerText(), /18\/11 · Fatura do cartão/);
   assert.match(await charges.innerText(), /24\/11 · Pix · anual/);
   assert.match(await page.locator('#screen').innerText(), /1\.221,60/);
