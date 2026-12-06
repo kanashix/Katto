@@ -14,7 +14,7 @@ Os 21 SVGs originais foram obtidos de [Simple Icons, commit 32e0300](https://git
 
 Os 13 serviços restantes usam arte publicada pelos respectivos titulares para identificar o serviço. Doze vêm das páginas oficiais dos desenvolvedores na App Store, incluindo o app Xbox para Game Pass, o Nintendo Switch App para Nintendo Switch Online e o app Microsoft que sucedeu o Office/Microsoft 365 mobile. Adobe Creative Cloud usa a arte publicada no [site da Adobe](https://www.adobe.com/federal/ace1201/products/submenus/design.html). A origem de cada imagem está em `iconSource` e a página de referência em `iconReference`. As novas imagens são PNGs locais de 96 px, com cores preservadas. A licença CC0 dos vetores não se aplica a essas imagens.
 
-O teste do preview verifica a igualdade de bytes das cópias PNG no repositório. O catálogo Android usa um vetor próprio para Google One. O preview mantém os 34 serviços e suas imagens. O mecanismo de identificação continua visual, inclusive nas transações do extrato já categorizadas como assinatura. Nomes desconhecidos e cobranças ambíguas conservam o ícone genérico.
+O teste do preview verifica a igualdade de bytes das cópias PNG usadas no catálogo. No navegador, a arte de aplicativo ocupa todo o selo arredondado. O Google One usa o mesmo símbolo oficial com fundo transparente do Android, adaptado para SVG. HBO Max, EA Play e Ubisoft+ usam marcas monocromáticas claras sobre fundo escuro no tema escuro. O mecanismo de identificação continua visual, inclusive nas transações do Extrato já categorizadas como assinatura. Nomes desconhecidos e cobranças ambíguas conservam o ícone genérico.
 
 ## Ampliação do catálogo Android
 

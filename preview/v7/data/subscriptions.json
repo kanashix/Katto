@@ -235,8 +235,8 @@
       "aliases": [
         "GOOGLE ONE"
       ],
-      "icon": "assets/brands/brand_googleone.png",
-      "iconSource": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/03/63/df/0363dfe4-21f3-68cc-f10f-abc29df67195/logo_one_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-0-85-220.png/100x100bb.png",
+      "icon": "assets/brands/googleone.svg",
+      "iconSource": "https://ssl.gstatic.com/subscriptions/management/home/logo_one_48dp_1147f17d6d2f67ab3a9ce3c55600631b.svg",
       "verifiedAt": "2026-11-20",
       "iconReference": "https://apps.apple.com/br/app/id1451784328"
     },

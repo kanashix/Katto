@@ -112,6 +112,28 @@ const issues = [];
         assert(await brand.evaluate(element => element.naturalWidth > 0));
         assert.equal(await page.locator('[data-service]').count(), 34);
         await page.getByText('Catálogo de assinaturas', {exact:false}).first().click();
+        const artwork = await page.locator('#subscription-catalog .brand-icon[data-artwork="true"]').evaluateAll(badges =>
+          badges.map(badge => [badge.dataset.brand, getComputedStyle(badge).backgroundColor,
+            badge.clientWidth, badge.clientHeight, badge.firstElementChild.clientWidth, badge.firstElementChild.clientHeight]));
+        for (const [id, background, width, height, imageWidth, imageHeight] of artwork) {
+          assert.equal(background, 'rgba(0, 0, 0, 0)', id);
+          assert.deepEqual([width, height, imageWidth, imageHeight], [44, 44, 44, 44], id);
+        }
+        assert(artwork.some(([id]) => id === 'disneyplus'));
+        for (const id of ['max', 'eaplay', 'ubisoftplus']) {
+          const logo = page.locator(`#subscription-catalog [data-brand="${id}"] img`);
+          assert.equal(await logo.evaluate(image => getComputedStyle(image).filter),
+            theme === 'dark' ? 'invert(1)' : 'none', id);
+        }
+        const googleOne = page.locator('#subscription-catalog [data-brand="googleone"]');
+        assert.equal(await googleOne.locator('img').getAttribute('src'), 'assets/brands/googleone.svg');
+        assert.equal(await googleOne.evaluate(badge => getComputedStyle(badge).backgroundColor), 'rgba(0, 0, 0, 0)');
+        await page.goto(url('Extrato', theme));
+        const googleOneCharge = page.locator('[data-entry="google-one"] [data-brand="googleone"]');
+        assert.equal(await googleOneCharge.locator('img').getAttribute('src'), 'assets/brands/googleone.svg');
+        assert.equal(await googleOneCharge.evaluate(badge => getComputedStyle(badge).backgroundColor), 'rgba(0, 0, 0, 0)');
+        await page.goto(url('Assinaturas', theme));
+        await page.getByText('Catálogo de assinaturas', {exact:false}).first().click();
         const search = page.getByRole('textbox', { name: 'Buscar assinatura no catálogo' });
         await search.fill('Netflix');
         assert.equal(await page.locator('[data-service]').count(), 1);

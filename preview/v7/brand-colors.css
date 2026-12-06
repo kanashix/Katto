@@ -21,3 +21,5 @@
 .brand-icon[data-brand="coursera"]{background:var(--brand-coursera-plate)}
 .brand-icon[data-brand="strava"]{background:var(--brand-strava-plate)}
 .brand-icon[data-brand="headspace"]{background:var(--brand-headspace-plate)}
+body[data-theme="dark"] .brand-icon:is([data-brand="max"],[data-brand="eaplay"],[data-brand="ubisoftplus"]){background:var(--color-canvas)}
+body[data-theme="dark"] .brand-icon:is([data-brand="max"],[data-brand="eaplay"],[data-brand="ubisoftplus"]) img{filter:invert(1)}
