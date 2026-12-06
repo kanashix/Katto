@@ -7,6 +7,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
@@ -44,8 +46,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
+import kotlin.math.atan2
+import kotlin.math.roundToInt
 
 internal val ScreenHorizontalPadding = Space.lg
+internal const val ALL_SPENDING_CATEGORIES = ""
 private val contentPadding = PaddingValues(start=ScreenHorizontalPadding,end=ScreenHorizontalPadding,top=Space.md,bottom=Space.huge+Space.xl+Space.sm)
 fun categoryName(s:Snapshot,id:String) = s.categories.firstOrNull{it.id==id}?.name ?: if(id=="card-payment") "Pagamento de fatura" else "Movimentação de patrimônio"
 fun inMonth(e:Entry,m:YearMonth) = YearMonth.from(LocalDate.parse(e.date))==m
@@ -83,6 +88,7 @@ fun Overview(
     widgets: List<String> = listOf("evolution", "accounts", "upcoming", "categories"),
     onCustomize: () -> Unit = {},
     onProjectionEntries: (ProjectionFilter) -> Unit = {},
+    onCategoryEntries: (String?) -> Unit = {},
 ) {
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val today = LocalDate.now()
@@ -192,7 +198,7 @@ fun Overview(
                     }
                     "categories" -> Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                         Heading("Gastos por categoria", "Editar") { navigate("Categorias") }
-                        KattoPanel { SpendingChart(s, m) }
+                        KattoPanel { SpendingChart(s, m, onCategoryEntries) }
                     }
                 }
             }
@@ -213,13 +219,40 @@ fun AccountSummaryRow(title: String, value: String, icon: ImageVector, supportin
     }
 }
 
+internal data class SpendingArc(val id: String, val start: Float, val sweep: Float)
+
+internal fun spendingArcs(spending: Map<String, Long>, total: Long): List<SpendingArc> {
+    if (total <= 0L) return emptyList()
+    var start = 0f
+    return spending.map { (id, value) ->
+        val sweep = (value.toDouble() / total * 360).toFloat()
+        val gap = if (spending.size == 1) 0f else minOf(5f, sweep * 0.2f)
+        SpendingArc(id, start + gap / 2, sweep - gap).also { start += sweep }
+    }
+}
+
+internal fun spendingArcAt(
+    arcs: List<SpendingArc>, x: Float, y: Float, ringRadius: Float, hitHalfWidth: Float,
+): String? {
+    val distanceSquared = x * x + y * y
+    val inner = (ringRadius - hitHalfWidth).coerceAtLeast(0f)
+    val outer = ringRadius + hitHalfWidth
+    if (distanceSquared < inner * inner || distanceSquared > outer * outer) return null
+    val angle = ((Math.toDegrees(atan2(y.toDouble(), x.toDouble())) + 450) % 360).toFloat()
+    return arcs.firstOrNull { angle >= it.start && angle < it.start + it.sweep }?.id
+}
+
 @Composable
-fun SpendingChart(s: Snapshot, m: YearMonth) {
-    val spending = Finance.spendingByCategory(s.entries, m)
+fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Unit = {}) {
+    val spending = remember(s.entries, m) { Finance.spendingByCategory(s.entries, m) }
     val total = spending.values.sum()
-    var selectedId by remember(m, spending) { mutableStateOf(spending.keys.firstOrNull()) }
+    val arcs = remember(spending, total) { spendingArcs(spending, total) }
+    var selection by rememberSaveable(m.toString()) { mutableStateOf<String?>(null) }
+    val selectedId = selection?.takeIf(spending::containsKey)
+    var showPercent by rememberSaveable { mutableStateOf(false) }
     val selectedAmount = spending[selectedId] ?: total
-    val selectedName = selectedId?.let { categoryName(s, it) } ?: "Total do mês"
+    val selectedName = selectedId?.let { categoryName(s, it) } ?: stringResource(R.string.spending_total)
+    val chartDescription = stringResource(R.string.spending_distribution)
     val chartContour = MaterialTheme.colorScheme.surfaceContainerLow
     val isDarkChart = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
@@ -229,36 +262,59 @@ fun SpendingChart(s: Snapshot, m: YearMonth) {
             return@Column
         }
         HorizontalDivider()
-        Box(Modifier.fillMaxWidth().height(232.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(216.dp).semantics { contentDescription = "Despesas por categoria: " + spending.entries.joinToString { "${categoryName(s, it.key)} ${money(it.value)}" } }) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 232.dp), contentAlignment = Alignment.Center) {
+            Canvas(
+                Modifier.widthIn(max = 216.dp).fillMaxWidth().aspectRatio(1f)
+                    .pointerInput(arcs) {
+                        detectTapGestures { point ->
+                            val center = size.width / 2f
+                            spendingArcAt(arcs, point.x - center, point.y - center, center - 10.dp.toPx(), 24.dp.toPx())
+                                ?.let { selection = if (selection == it) null else it }
+                        }
+                    }
+                    .semantics { contentDescription = chartDescription },
+            ) {
                 val stroke = 20.dp.toPx()
                 val inset = stroke / 2
                 val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-                var angle = -90f
-                spending.forEach { (id, value) ->
-                    val sweep = (value.toDouble() / total * 360).toFloat()
-                    val gap = if (spending.size == 1) 0f else kotlin.math.min(5f, sweep * 0.2f)
-                    val color = categoryChartColor(id, isDarkChart)
-                    drawArc(chartContour, angle + gap / 2, (sweep - gap).coerceAtLeast(0f), false, androidx.compose.ui.geometry.Offset(inset, inset), arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-                    drawArc(color, angle + gap / 2, (sweep - gap).coerceAtLeast(0f), false, androidx.compose.ui.geometry.Offset(inset, inset), arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-                    angle += sweep
+                val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                arcs.forEach { arc ->
+                    val width = if (arc.id == selectedId) stroke + 4.dp.toPx() else stroke
+                    val start = arc.start - 90f
+                    drawArc(chartContour, start, arc.sweep, false, topLeft, arcSize,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width + 2.dp.toPx()))
+                    drawArc(categoryChartColor(arc.id, isDarkChart), start, arc.sweep, false, topLeft, arcSize,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width))
                 }
             }
             Column(Modifier.width(152.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(money(selectedAmount), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Text(selectedName, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(money(selectedAmount), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(if (selectedId == null) stringResource(R.string.spending_period_description)
+                    else stringResource(R.string.spending_share, (selectedAmount.toDouble() / total * 100).roundToInt()),
+                    style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Box(Modifier.weight(1f)) {
+                KattoTabs(listOf(stringResource(R.string.spending_reais), stringResource(R.string.spending_percent)),
+                    if (showPercent) 1 else 0, { showPercent = it == 1 }, KattoTabStyle.SEGMENT)
+            }
+            TextButton(onClick = { onCategoryEntries(selectedId) }) { Text(stringResource(R.string.spending_view_entries)) }
+        }
+        val categories = remember(s.categories) { s.categories.associateBy(Category::id) }
         spending.forEach { (id, amount) ->
             val selected = id == selectedId
             Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, shape = ShapeTokens.control) {
-                Row(Modifier.fillMaxWidth().clickable { selectedId = id }.padding(Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    Box(Modifier.size(Space.md).background(categoryChartColor(id, isDarkChart), ShapeTokens.micro))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Text(categoryName(s, id), style = MaterialTheme.typography.bodyLarge)
-                        Text("${(amount.toDouble() / total * 100).toInt()}% do mês", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(money(amount), style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl)
+                    .selectable(selected = selected, role = Role.Button, onClick = { selection = if (selected) null else id })
+                    .padding(Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Box(Modifier.size(Space.sm).background(categoryChartColor(id, isDarkChart), ShapeTokens.micro))
+                    val mapping = categories[id]?.icon?.takeUnless { it == "category" }
+                    Icon(mapping?.let(::categoryIcon) ?: kattoIconVector(ledgerEntryIcon(id, "expense", false)), null, Modifier.size(Space.md))
+                    Text(categoryName(s, id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (showPercent) "${(amount.toDouble() / total * 100).roundToInt()}%" else money(amount),
+                        style = MaterialTheme.typography.titleSmall.withTabularDigits())
                 }
             }
         }
@@ -399,18 +455,24 @@ fun Ledger(
     projection: ProjectionFilter?,
     onClearProjection: () -> Unit,
     onCards: () -> Unit,
+    spendingCategory: String? = null,
+    onClearSpendingCategory: () -> Unit = {},
     onEntry: (Entry) -> Unit,
 ) {
-    var search by rememberSaveable(projection?.label) { mutableStateOf("") }
-    var direction by rememberSaveable(projection?.label) { mutableIntStateOf(0) }
-    var filter by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
-    var category by rememberSaveable(projection?.label) { mutableStateOf<String?>(null) }
+    var search by rememberSaveable(projection?.label, spendingCategory) { mutableStateOf("") }
+    var direction by rememberSaveable(projection?.label, spendingCategory) { mutableIntStateOf(0) }
+    var filter by rememberSaveable(projection?.label, spendingCategory) { mutableStateOf<String?>(null) }
+    var category by rememberSaveable(projection?.label, spendingCategory) { mutableStateOf<String?>(null) }
     var filtersOpen by remember { mutableStateOf(false) }
     var choosingDay by remember { mutableStateOf(false) }
     var categoriesOpen by remember { mutableStateOf(false) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
-    val groups = remember(s.entries, m, search, direction, filter, category, projection, bills) {
-        val visible = if (filter == "Manuais" || filter == "OFX" || projection != null) s.entries else BankLedgerIntegration.visibleEntries(s.entries)
+    val groups = remember(s.entries, m, search, direction, filter, category, projection, spendingCategory, bills) {
+        val visible = when {
+            spendingCategory != null -> Finance.spendingEntries(s.entries, m, spendingCategory.ifEmpty { null })
+            filter == "Manuais" || filter == "OFX" || projection != null -> s.entries
+            else -> BankLedgerIntegration.visibleEntries(s.entries)
+        }
         ledgerDayGroups(visible.filter { entry ->
             (projection?.let { entry.id in it.ids } ?: inMonth(entry, m)) &&
                 entry.title.contains(search.trim(), true) &&
@@ -427,11 +489,16 @@ fun Ledger(
                 }
         })
     }
-    var selectedDay by remember(m, search, direction, filter, category, projection) { mutableStateOf<String?>(null) }
+    var selectedDay by remember(m, search, direction, filter, category, projection, spendingCategory) { mutableStateOf<String?>(null) }
     val visibleGroups = selectedDay?.let { day -> groups.filterKeys { it == day } } ?: groups
     val count = visibleGroups.values.sumOf { it.size }
-    val hasFilters = search.isNotBlank() || direction != 0 || filter != null || category != null || selectedDay != null || projection != null
-    val clear = { search = ""; direction = 0; filter = null; category = null; selectedDay = null; onClearProjection() }
+    val hasFilters = search.isNotBlank() || direction != 0 || filter != null || category != null ||
+        selectedDay != null || projection != null || spendingCategory != null
+    val clear = {
+        search = ""; direction = 0; filter = null; category = null; selectedDay = null
+        onClearProjection()
+        onClearSpendingCategory()
+    }
     fun closeFilters() { filtersOpen = false; choosingDay = false }
     LazyColumn(contentPadding = contentPadding) {
         item(key = "ledger-controls") {
@@ -484,6 +551,11 @@ fun Ledger(
                     category?.let { LedgerFilterChip(categoryName(s, it)) { category = null } }
                     selectedDay?.let { LedgerFilterChip(LocalDate.parse(it).displayDate()) { selectedDay = null } }
                     projection?.let { LedgerFilterChip(it.label, onClearProjection) }
+                    spendingCategory?.let {
+                        val label = it.takeUnless(String::isEmpty)?.let { id -> categoryName(s, id) }
+                            ?: stringResource(R.string.spending_scope)
+                        LedgerFilterChip(label, onClearSpendingCategory)
+                    }
                 }
                 projection?.takeIf { it.invoices > 0 }?.let {
                     Text("Faturas em aberto: ${money(it.invoices)}. A lista mostra as compras. Pagamentos parciais reduzem o total devido.", style = MaterialTheme.typography.bodySmall)
@@ -828,6 +900,7 @@ fun CardsScreen(
     subscriptions: Boolean,
     month: YearMonth,
     onBankEntry: (Entry) -> Unit,
+    onUpcomingEntry: (Entry) -> Unit,
     onAdd: () -> Unit,
     onDelete: (Recurring) -> Unit,
     onChangePayment: (Recurring) -> Unit,
@@ -835,6 +908,10 @@ fun CardsScreen(
     val rules=s.recurring.filter{it.subscription==subscriptions}
     val salaries = remember(s.entries, month, subscriptions) {
         if (subscriptions) emptyList() else BankLedgerIntegration.detectedSalaries(s.entries, month)
+    }
+    val today = LocalDate.now()
+    val upcomingCharges = remember(s.entries, s.recurring, s.deletedRecurringOccurrences, month, subscriptions, today) {
+        if (subscriptions) upcomingSubscriptionCharges(s, month, today) else emptyList()
     }
     var remove by remember{mutableStateOf<Recurring?>(null)}
     var catalogSearch by remember { mutableStateOf("") }
@@ -864,6 +941,37 @@ fun CardsScreen(
     }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item{FilledTonalButton(onClick=onAdd){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
+        if (subscriptions) {
+            item { Heading(stringResource(R.string.subscription_upcoming_title)) }
+            if (upcomingCharges.isEmpty()) {
+                item { Text(stringResource(R.string.subscription_upcoming_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                items(upcomingCharges, key = { "upcoming-${it.entry.id}" }) { charge ->
+                    val paymentLabel = when (charge.payment) {
+                        SubscriptionPayment.CARD -> stringResource(R.string.subscription_upcoming_card)
+                        SubscriptionPayment.PIX -> stringResource(R.string.subscription_upcoming_pix)
+                        null -> stringResource(R.string.subscription_upcoming_method_unknown)
+                    }
+                    val clickModifier = if (charge.persisted) Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.subscription_upcoming_open, charge.entry.title),
+                    ) { onUpcomingEntry(charge.entry) } else Modifier
+                    ListItem(
+                        modifier = clickModifier,
+                        leadingContent = { SubscriptionBadge(subscriptionFor(charge.rule.title, charge.rule.category, charge.rule.kind, true)) },
+                        headlineContent = { Text(charge.entry.title) },
+                        supportingContent = {
+                            Text(if (charge.persisted) {
+                                stringResource(R.string.subscription_upcoming_date, LocalDate.parse(charge.entry.date).displayDate(), paymentLabel)
+                            } else {
+                                stringResource(R.string.subscription_upcoming_forecast, LocalDate.parse(charge.entry.date).displayDate(), paymentLabel)
+                            })
+                        },
+                        trailingContent = { Text(money(charge.entry.amount), style = MaterialTheme.typography.labelLarge) },
+                    )
+                }
+            }
+        }
         if (subscriptions && rules.isNotEmpty()) item {
             val total = rules.sumOf(Recurring::annualCost)
             KattoPanel {
@@ -993,7 +1101,7 @@ private fun InvestmentRow(investment: Investment, onEdit: (Investment) -> Unit) 
     )
 }
 @Composable
-fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit, onMove: (Category, Int) -> Unit) {
+fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit, onMove: (Category, Int) -> Unit, onRules: () -> Unit = {}) {
     var reordering by remember { mutableStateOf(false) }
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
@@ -1004,11 +1112,14 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         }
         item {
             if (reordering) Text("Segure a alça e arraste. Você também pode usar as setas; a ordem é salva automaticamente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
-                Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(kattoIconVector("plus"), null) } }
-                    Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
+            else Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = ShapeTokens.surface) {
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) { Box(Modifier.size(Space.xxl), contentAlignment = Alignment.Center) { Icon(kattoIconVector("plus"), null) } }
+                        Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
+                TextButton(onClick = onRules) { Text(stringResource(R.string.manage_category_rules)) }
             }
         }
         if (reordering) {

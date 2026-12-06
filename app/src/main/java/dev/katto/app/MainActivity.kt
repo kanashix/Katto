@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -151,6 +152,7 @@ class MainActivity : ComponentActivity() {
     }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var projectionFilter by remember { mutableStateOf<ProjectionFilter?>(null) }
+    var spendingCategory by remember { mutableStateOf<String?>(null) }
     var ofxReview by remember { mutableStateOf<OfxReview?>(null) }
     var ofxBusy by remember { mutableStateOf(false) }
     var ofxError by remember { mutableStateOf<String?>(null) }
@@ -302,6 +304,7 @@ class MainActivity : ComponentActivity() {
     fun backFromPage() {
         page = when (page) {
             "Notificações" -> notificationsFrom
+            "category-rules" -> "Categorias"
             "Revisar OFX" -> { ofxReview = null; "Dados e privacidade" }
             else -> "Planejar"
         }
@@ -314,7 +317,11 @@ class MainActivity : ComponentActivity() {
     val canvasColor = MaterialTheme.colorScheme.background
     Scaffold(
         containerColor = canvasColor,
-        topBar={ TopAppBar(title={Text(if(page=="Resumo") "Katto" else page)}, colors = TopAppBarDefaults.topAppBarColors(containerColor = canvasColor, scrolledContainerColor = canvasColor), navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
+        topBar={ TopAppBar(title={Text(when(page) {
+            "Resumo" -> "Katto"
+            "category-rules" -> stringResource(R.string.manage_category_rules)
+            else -> page
+        })}, colors = TopAppBarDefaults.topAppBarColors(containerColor = canvasColor, scrolledContainerColor = canvasColor), navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
             if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
                 val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
                 BadgedBox(badge={ if (pendingDuplicates > 0) Badge { Text(if (pendingDuplicates > 99) "99+" else pendingDuplicates.toString()) } }) {
@@ -323,7 +330,7 @@ class MainActivity : ComponentActivity() {
             }
             if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
-        bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;page=it } },
+        bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;spendingCategory=null;page=it } },
         floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(kattoIconVector("plus"),"Novo lançamento") } },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
@@ -369,9 +376,10 @@ class MainActivity : ComponentActivity() {
                         feedback = bankStore.reviewDuplicate(store.read(), pair, duplicate)
                     }
                 }
-                "Resumo" -> Overview(combined,month,{projectionFilter=null;page=it},{dialog="entry"},
+                "Resumo" -> Overview(combined,month,{projectionFilter=null;spendingCategory=null;page=it},{dialog="entry"},
                     widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"},
-                    onProjectionEntries={projectionFilter=it;page="Extrato"})
+                    onProjectionEntries={spendingCategory=null;projectionFilter=it;page="Extrato"},
+                    onCategoryEntries={projectionFilter=null;spendingCategory=it ?: ALL_SPENDING_CATEGORIES;page="Extrato"})
                 "Extrato" -> Ledger(
                     combined, month, bankPhase,
                     bankSyncError ?: bankReadError ?: bankState?.bank?.partialSyncDetail(),
@@ -380,6 +388,7 @@ class MainActivity : ComponentActivity() {
                     bankState?.bank?.let(::confirmedBankDates).orEmpty(), ::refreshBanks,
                     projection=projectionFilter, onClearProjection={ projectionFilter=null },
                     onCards={ page="Cartões" },
+                    spendingCategory=spendingCategory, onClearSpendingCategory={ spendingCategory=null },
                 ) {
                     selectedEntry=s.entries.firstOrNull { entry -> entry.id == it.id } ?: it
                     dialog=if(it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
@@ -393,6 +402,7 @@ class MainActivity : ComponentActivity() {
                         mutate(afterSuccess = {
                             ofxReview = null
                             projectionFilter = null
+                            spendingCategory = null
                             month = YearMonth.from(LocalDate.parse(entries.maxOf(Entry::date)))
                             page = "Extrato"
                             message(if (imported == 1) "1 lançamento importado." else "$imported lançamentos importados.")
@@ -405,10 +415,48 @@ class MainActivity : ComponentActivity() {
                 }
                 "Planejar" -> Planner { page=it }
                 "Cartões" -> CardsScreen(combined,month,onAdd={newCardSaved=false;dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
-                "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}},onChangePayment={selectedSubscription=it;dialog="subscription-payment"})
+                "Recorrências", "Assinaturas" -> RecurringScreen(combined,page=="Assinaturas",YearMonth.now(),onBankEntry={selectedEntry=it;dialog="bank-detail"},onAdd={dialog=if(page=="Assinaturas") "subscription" else "recurring"},onDelete={r->mutate{store.deleteRecurring(r.id)}},onChangePayment={selectedSubscription=it;dialog="subscription-payment"},
+                    onUpcomingEntry={
+                        val stored = if (it.bankAccountId.isNotEmpty()) it else s.entries.firstOrNull { entry -> entry.id == it.id }
+                        if (stored != null) {
+                            selectedEntry = stored
+                            dialog = if (stored.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
+                        }
+                    })
                 "Cofrinhos" -> GoalsScreen(s,tab=goalsTab,onTab={goalsTab=it},onAdd={planned->selectedGoal=null;goalPlanned=planned;dialog="goal"},onDeposit={selectedGoal=it;dialog="deposit"},onEdit={selectedGoal=it;goalPlanned=it.targetDate.isNotEmpty();dialog="goal"})
                 "Investimentos" -> InvestmentsScreen(s,onAdd={selectedInvestment=null;dialog="investment"},onEdit={selectedInvestment=it;dialog="investment"})
-                "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}})
+                "Categorias" -> CategoriesScreen(s,onAdd={categoryEdit=null;dialog="category"},onEdit={categoryEdit=it;dialog="category"},onMove={c,delta->mutate{store.moveCategory(c.id,delta)}},onRules={page="category-rules"})
+                "category-rules" -> {
+                    var retry by remember { mutableIntStateOf(0) }
+                    var result by remember { mutableStateOf<Result<List<OpenFinanceStore.CategoryRuleSummary>>?>(null) }
+                    LaunchedEffect(bankRevision, retry, s.categories) {
+                        result = try {
+                            Result.success(withContext(Dispatchers.IO) { bankStore.categoryRules(bankStore.read(), s.categories) })
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (error: Exception) { Result.failure(error) }
+                    }
+                    val rules = result?.getOrNull()
+                    val saved = stringResource(R.string.category_rule_saved)
+                    val deleted = stringResource(R.string.category_rule_deleted)
+                    when {
+                        rules != null -> CategoryRulesScreen(rules, s.categories,
+                            onUpdate = { id, categoryId -> mutate(afterSuccess = { message(saved) }) {
+                                bankStore.updateCategoryRule(id, categoryId, store.read().categories)
+                            } },
+                            onDelete = { id -> mutate(afterSuccess = { message(deleted) }) {
+                                bankStore.deleteCategoryRule(id)
+                            } },
+                            busy = busy,
+                        )
+                        result == null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        else -> Box(Modifier.padding(Space.lg)) {
+                            EmptyState(stringResource(R.string.category_rules_load_error),
+                                action = stringResource(R.string.category_rules_retry)) { retry++ }
+                        }
+                    }
+                }
                 "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},onImportOfx={ofxPicker.launch(arrayOf("*/*"))},importingOfx=ofxBusy,notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
                 "Open Finance" -> OpenFinanceScreen(combined, loginStatus, onLoginStatusConsumed) {
                     selectedEntry = it

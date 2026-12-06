@@ -1,0 +1,25 @@
+# Auditoria visual das referências de 6 de dezembro
+
+Foram examinados a captura de Categorias do Calen (690 × 1601) e os dois vídeos enviados (528 × 1296, com 2min25s e 1min03s). O FFmpeg gerou uma sequência de um quadro por segundo e amostras mais frequentes nas mudanças de tela. Os vídeos mostram interfaces no tema escuro. A fonte exata, o desenho vetorial original dos ícones e seus estados fora da gravação ficam indeterminados.
+
+| Elemento | O que aparece nos anexos | Como aproveitar no Katto |
+| --- | --- | --- |
+| Hierarquia | No Calen, período e total ocupam o centro da atenção. A lista vem depois do anel e mostra valores à direita. O texto do tutorial sobrepõe a lista e reduz a leitura de cartões inferiores. | Manter o gráfico no Resumo. Na área do anel, dar prioridade ao total, à legenda e ao acesso ao Extrato. Colocar instruções junto do controle a que pertencem. |
+| Construção do anel | Seis arcos largos, proporcionais ao gasto, com pontas arredondadas e pequenas separações. O rótulo central mostra o total e o escopo. Ícones em discos coloridos parecem exceder o espaço de fatias pequenas. | Preservar proporções e abertura entre arcos. Usar destaque de contorno/espessura na seleção. Um futuro estudo pode testar símbolos dentro apenas dos arcos que comportem o disco inteiro, com a legenda como acesso equivalente. |
+| Desenho dos ícones | A captura do Calen mostra pictogramas preenchidos, em duas tonalidades ou branco, apoiados numa placa da cor da categoria. O vídeo longo usa glifos pequenos em círculos coloridos nas categorias e subcategorias, com a cor repetida no grupo. | Usar o Solar Linear atual em uma grade de tamanho consistente, com centralização óptica. A categoria recebe uma amostra de cor, e o desenho usa a cor de texto do tema. Logos de serviços mantêm a arte original e sua própria placa. |
+| Cor | Fundo quase preto esverdeado e superfícies pouco mais claras. Azul, verde, ciano, âmbar, violeta e rosa identificam as fatias. Âmbar aparece novamente como progresso do limite. Cor de categoria e cor de estado cumprem funções diferentes. | Manter os tokens analíticos do Katto e as variantes clara e escura. Repetir cor, nome e símbolo na legenda. Usar cor semântica para estado, sempre acompanhada de texto. |
+| Tipografia | Sans de aparência geométrica, com título moderado, algarismos grandes no total e textos auxiliares menores. Nos vídeos, linhas secundárias cinza sobre fundo escuro e filtros estreitos têm menos destaque. | Manter Figtree. Usar números tabulares em colunas comparáveis, contraste suficiente para os textos auxiliares e espaço para títulos longos ou fontes ampliadas. |
+| Navegação | O vídeo longo tem muitas abas roláveis e combina filtros, categorias e relatórios na mesma hierarquia. O vídeo curto mantém setas e indicador no rodapé do tutorial. O painel de cadastro sobe e preserva a tela de origem ao fundo. | Manter a navegação inferior do Katto. Abrir o Extrato já filtrado pelo gráfico, com chip removível. Abrir regras a partir de Categorias e voltar ao mesmo contexto. Conservar os controles no lugar em trocas de seleção. |
+| Categorias e subcategorias | O vídeo longo separa níveis, agrupa subcategorias pela categoria mãe e repete a cor do grupo. Há busca e alternância entre itens ativos e ocultos. As listas ficam extensas quando todos os grupos aparecem expandidos. | Para um estudo futuro, testar um único nível opcional. Ex.: Moradia → Aluguel, Condomínio e Internet. Manter o total na categoria mãe, permitir expandi-la sob demanda e fazer cada lançamento contribuir uma vez. A regra deve indicar claramente qual nível será aplicado. |
+
+### Contraste nas fatias
+
+Em pontos internos dos arcos, a captura JPEG forneceu aproximadamente azul `#3A83F4`, verde `#2FB22E`, ciano `#04B6D2`, âmbar `#F2A00C`, violeta `#7C3CEB` e rosa `#EC499C`. São amostras da imagem e podem variar com compressão, posição e placa do ícone. Branco puro sobre verde, ciano e âmbar medidos resulta em cerca de 2,8:1, 2,4:1 e 2,1:1, respectivamente. Portanto, uma versão com ícones dentro do gráfico deve medir o contraste contra a placa efetivamente usada, escolher tinta escura ou uma placa de maior contraste nos tons claros e manter o rótulo na legenda. Sobrepor um ícone grande a uma fatia menor ampliaria visualmente sua participação.
+
+A revisão com UI/UX Pro Max reforça dois critérios para o Android: linhas da legenda com pelo menos 48 dp para toque e acesso ao valor ou percentual sem depender da cor. Se houver muitas fatias pequenas, uma lista ordenada com barras horizontais é uma alternativa para comparar categorias com precisão.
+
+### Decisões para esta implementação
+
+- O anel começa no total do mês. Tocar na fatia ou na linha da legenda destaca a categoria. O Extrato usa os mesmos lançamentos que compõem o gráfico.
+- A legenda mantém os ícones do Katto. O controle **R$ / %** muda a leitura da lista de categorias. O centro mantém o total em reais.
+- Regras de categorização têm acesso em Categorias. Próximas cobranças usam a tela de Assinaturas e as marcas já disponíveis no catálogo.

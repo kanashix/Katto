@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_rules_intro">Ajuste a categoria aplicada a movimentos bancários semelhantes.</string>
+    <string name="category_rules_empty">As regras que você criar no Extrato aparecerão aqui.</string>
+    <string name="category_rule_unknown">Regra salva</string>
+    <plurals name="category_rule_matches">
+        <item quantity="one">%1$d lançamento correspondente</item>
+        <item quantity="other">%1$d lançamentos correspondentes</item>
+    </plurals>
+    <string name="category_rule_current_category">Categoria: %1$s</string>
+    <string name="category_rule_change_category">Alterar</string>
+    <string name="category_rule_delete">Excluir regra</string>
+    <string name="category_rule_selected">Atual</string>
+    <string name="category_rule_example">%1$s · %2$s</string>
+    <string name="category_rule_manual_override">Revisão individual preservada · %1$s</string>
+    <string name="category_rule_manual_linked"> · vínculo manual preservado</string>
+    <string name="category_rule_no_recent_matches">Sem correspondências recentes. O nome original da regra não está disponível.</string>
+    <string name="category_rule_missing_category">Categoria indisponível</string>
+    <string name="category_rule_edit_unavailable">Não dá para identificar com segurança o tipo de movimento desta regra. Você ainda pode excluí-la.</string>
+    <string name="category_rule_delete_title">Excluir esta regra?</string>
+    <string name="category_rule_delete_message">A regra deixará de classificar movimentos semelhantes. Os movimentos sem revisão individual voltam à categoria identificada pelo banco; as categorias revisadas e os vínculos manuais são mantidos.</string>
+    <string name="category_rule_delete_confirm">Excluir regra</string>
+    <string name="category_rule_save">Salvar regra</string>
+    <string name="category_rule_cancel">Cancelar</string>
+    <string name="bank_category_scope_single">Só neste lançamento</string>
+    <string name="bank_category_scope_similar">Aplicar a semelhantes</string>
+    <string name="bank_category_scope_help">Semelhantes têm a mesma descrição, tipo de conta e direção.</string>
+</resources>

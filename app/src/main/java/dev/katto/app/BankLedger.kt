@@ -62,10 +62,23 @@ object BankLedger {
         return categories.filter { isAllowed(it, direction) }
     }
 
-    private fun isAllowed(category: Category, direction: BankCategoryDirection): Boolean = when (direction) {
+    internal fun isAllowed(category: Category, direction: BankCategoryDirection): Boolean = when (direction) {
         BankCategoryDirection.PAYMENT -> category.id == CARD_PAYMENT
         BankCategoryDirection.DEBIT, BankCategoryDirection.ADJUSTMENT -> category.id in movementCategories || category.group != "income"
         BankCategoryDirection.CREDIT -> category.id in movementCategories || category.group == "income"
+    }
+
+    internal fun inferRuleDirection(categoryId: String, categories: List<Category>): BankCategoryDirection? = when (categoryId) {
+        CARD_PAYMENT -> BankCategoryDirection.PAYMENT
+        REFUND, CARD_CREDIT -> BankCategoryDirection.ADJUSTMENT
+        else -> {
+            val category = (categories + this.categories).associateBy(Category::id)[categoryId]
+            when {
+                category == null || categoryId in movementCategories -> null
+                category.group == "income" -> BankCategoryDirection.CREDIT
+                else -> BankCategoryDirection.DEBIT
+            }
+        }
     }
 
     fun project(

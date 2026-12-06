@@ -129,6 +129,7 @@ data class Snapshot(
     val dashboard: DashboardLayout = DashboardLayout(),
     val bankBalance: Long? = null,
     val duplicateReviews: List<DuplicateReview> = emptyList(),
+    val deletedRecurringOccurrences: Set<String> = emptySet(),
 )
 
 /** Valores em centavos de BRL. Nenhuma função depende de saldo ou cotação remotos. */
@@ -237,10 +238,16 @@ object Finance {
         projection(entries, through).total
 
     /** Gastos por competência do lançamento/parcela; pagamentos de fatura são transferências. */
-    fun spendingByCategory(entries: List<Entry>, month: YearMonth): Map<String, Long> = entries
-        .filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankStatus == "POSTED" && it.bankCurrency == "BRL" && it.bankManualEntryId.isEmpty()) && YearMonth.from(LocalDate.parse(it.date)) == month }
-        .groupBy { it.category }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
+    fun spendingByCategory(entries: List<Entry>, month: YearMonth): Map<String, Long> =
+        spendingEntries(entries, month).groupBy { it.category }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
         .toList().sortedByDescending { it.second }.toMap()
+
+    internal fun spendingEntries(entries: List<Entry>, month: YearMonth, category: String? = null): List<Entry> =
+        entries.filter {
+            it.kind == "expense" && (category == null || it.category == category) &&
+                (it.bankAccountId.isEmpty() || it.bankStatus == "POSTED" && it.bankCurrency == "BRL" && it.bankManualEntryId.isEmpty()) &&
+                YearMonth.from(LocalDate.parse(it.date)) == month
+        }
 
     internal fun ofxInvoicePayments(entries: List<Entry>, amount: Long, today: LocalDate = LocalDate.now()): List<Entry> =
         if (amount <= 0) emptyList() else entries.filter { entry ->

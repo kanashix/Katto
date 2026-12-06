@@ -48,6 +48,9 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             rows("cards").map(Json::card), rows("recurring").map(Json::recurring),
             rows("goals").map(Json::goal), rows("investments").map(Json::investment),
             rows("preferences").firstOrNull { it.getString("id") == "dashboard" }?.let(Json::dashboard) ?: DashboardLayout(),
+            deletedRecurringOccurrences = readableDatabase.rawQuery(
+                "SELECT id FROM deleted_occurrences WHERE id GLOB 'recurring:*'", null,
+            ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } },
         )
     }
 
@@ -176,7 +179,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized fun deleteRecurring(id: String) { writableDatabase.delete("recurring", "id = ?", arrayOf(id)) }
     @Synchronized fun generateMonth(month: YearMonth) = transaction { db ->
         val snapshot = read()
-        val existing = snapshot.entries.map { it.id }.toSet() + rows("deleted_occurrences").map { it.getString("id") }
+        val existing = snapshot.entries.map { it.id }.toSet() + snapshot.deletedRecurringOccurrences
         val generated = mutableListOf<Entry>()
         snapshot.recurring.forEach { rule ->
             Finance.validate(rule)

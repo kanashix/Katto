@@ -150,6 +150,110 @@ class OpenFinanceStore(
         val hex="0123456789abcdef"
         return buildString(64) { digest.forEach { byte -> val value=byte.toInt() and 255;append(hex[value ushr 4]);append(hex[value and 15]) } }
     }
+    data class CategoryRuleExample(
+        val transaction: BankTransaction,
+        val accountName: String,
+        val explicitCategoryId: String?,
+        val manualEntryLinked: Boolean,
+    )
+    data class CategoryRuleSummary(
+        val id: String,
+        val categoryId: String,
+        val matchCount: Int,
+        val examples: List<CategoryRuleExample>,
+        val direction: BankCategoryDirection?,
+    )
+
+    /** Resolves legacy hash-only rules from current bank rows without persisting merchant labels. */
+    @Synchronized fun categoryRules(snapshot: BankSnapshot, categories: List<Category> = emptyList()): List<CategoryRuleSummary> {
+        val rules = readableDatabase.rawQuery("SELECT id,category_id FROM category_rules", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1)) }
+        }
+        if (rules.isEmpty()) return emptyList()
+        val explicit = readableDatabase.rawQuery(
+            "SELECT account_id,transaction_id,category_id,manual_id FROM classifications", null,
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) put(
+                    BankTransactionKey(cursor.getString(0), cursor.getString(1)),
+                    (cursor.getString(2) to !cursor.isNull(3)),
+                )
+            }
+        }
+        val accounts = snapshot.accounts.associateBy(BankAccount::id)
+        val ruleIds = rules.mapTo(HashSet()) { it.first }
+        val matches = HashMap<String, MutableList<CategoryRuleExample>>()
+        val matchedTransactions = ArrayList<BankTransaction>()
+        snapshot.transactions.forEach { transaction ->
+            val account = accounts[transaction.accountId] ?: return@forEach
+            val id = ruleKey(transaction, account)
+            if (id !in ruleIds) return@forEach
+            val decision = explicit[BankTransactionKey(transaction.accountId, transaction.id)]
+            matches.getOrPut(id) { mutableListOf() }.add(
+                CategoryRuleExample(transaction, account.name, decision?.first, decision?.second == true),
+            )
+            matchedTransactions += transaction
+        }
+        val effectiveDirections = BankLedger.project(
+            snapshot.copy(transactions = matchedTransactions),
+            categories + BankLedger.categories,
+            emptyMap(),
+        ).mapNotNull { entry ->
+            BankLedger.transactionKey(entry)?.let { it to entry.bankCategoryDirection }
+        }.toMap()
+        return rules.map { (id, categoryId) ->
+            val examples = matches[id].orEmpty()
+            val directions = examples.mapNotNull { example ->
+                effectiveDirections[BankTransactionKey(example.transaction.accountId, example.transaction.id)]
+            }.toSet()
+            val direction = when {
+                examples.isNotEmpty() && directions.size == 1 -> directions.single()
+                examples.isNotEmpty() -> null
+                else -> BankLedger.inferRuleDirection(categoryId, categories)
+            }
+            CategoryRuleSummary(id, categoryId, examples.size, examples.take(3), direction)
+        }.sortedWith(compareBy<CategoryRuleSummary> { it.examples.firstOrNull()?.transaction?.description?.lowercase(Locale.ROOT) ?: "" }.thenBy { it.id })
+    }
+
+    private fun requireRuleId(id: String) {
+        require(id.matches(Regex("[0-9a-f]{64}"))) { "A regra de categoria não é válida." }
+    }
+
+    @Synchronized fun updateCategoryRule(id: String, categoryId: String, categories: List<Category> = emptyList()) {
+        requireRuleId(id)
+        require(categoryId.isNotBlank() && categoryId.length <= 160)
+        val rule = categoryRules(read(), categories).firstOrNull { it.id == id }
+            ?: error("Esta regra não está mais disponível. Atualize a lista e tente novamente.")
+        val direction = rule.direction
+            ?: error("Não é possível editar esta regra com segurança sem identificar o tipo de movimento.")
+        val available = (categories + BankLedger.categories).associateBy(Category::id)
+        val category = available[categoryId]
+            ?: error("A categoria escolhida não está mais disponível.")
+        require(BankLedger.isAllowed(category, direction)) { "Esta categoria não pode ser usada neste tipo de movimento." }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            check(db.update("category_rules", ContentValues().apply { put("category_id", categoryId) }, "id=?", arrayOf(id)) == 1) {
+                "Esta regra não está mais disponível. Atualize a lista e tente novamente."
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+    }
+
+    @Synchronized fun deleteCategoryRule(id: String) {
+        requireRuleId(id)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            check(db.delete("category_rules", "id=?", arrayOf(id)) == 1) {
+                "Esta regra não está mais disponível. Atualize a lista e tente novamente."
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        changed()
+    }
+
     @Synchronized fun classifications(snapshot: BankSnapshot): Map<BankTransactionKey,String> {
         val rules = readableDatabase.rawQuery("SELECT id,category_id FROM category_rules",null).use { c -> buildMap { while(c.moveToNext())put(c.getString(0),c.getString(1)) } }
         val accounts = snapshot.accounts.associateBy { it.id }
@@ -311,8 +415,20 @@ class OpenFinanceStore(
                 val linked=db.rawQuery("SELECT account_id,transaction_id FROM classifications WHERE manual_id=?",arrayOf(manualId)).use { c -> if(c.moveToFirst()) BankTransactionKey(c.getString(0),c.getString(1)) else null }
                 require(linked==null || linked==key) { "Este registro manual já está vinculado a outro movimento." }
             }
-            saveClassification(db, key, Classification(categoryId, manualId))
-            if(applyToSimilar) db.insertWithOnConflict("category_rules",null,ContentValues().apply { put("id",ruleKey(item,account));put("category_id",categoryId) },SQLiteDatabase.CONFLICT_REPLACE)
+            if (applyToSimilar) {
+                check(db.insertWithOnConflict("category_rules", null, ContentValues().apply {
+                    put("id", ruleKey(item, account))
+                    put("category_id", categoryId)
+                }, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Não foi possível salvar a regra." }
+            }
+            if (applyToSimilar && manualId == null) {
+                // Let the shared rule control this row too; keep every other explicit review intact.
+                if (classification(db, key)?.manualId == null) {
+                    db.delete("classifications", "account_id=? AND transaction_id=?", arrayOf(key.accountId, key.transactionId))
+                }
+            } else {
+                saveClassification(db, key, Classification(categoryId, manualId))
+            }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
         changed()

@@ -23,4 +23,12 @@
     <string name="investment_deleted_feedback">Posição excluída.</string>
     <string name="investment_confirm_delete">Excluir</string>
     <string name="investment_cancel_delete">Cancelar</string>
+    <string name="subscription_upcoming_title">Próximas cobranças</string>
+    <string name="subscription_upcoming_empty">Nenhuma próxima cobrança.</string>
+    <string name="subscription_upcoming_date">Vence em %1$s · %2$s</string>
+    <string name="subscription_upcoming_forecast">Previsão · vence em %1$s · %2$s</string>
+    <string name="subscription_upcoming_card">Cartão</string>
+    <string name="subscription_upcoming_pix">Pix</string>
+    <string name="subscription_upcoming_method_unknown">Forma de pagamento a definir</string>
+    <string name="subscription_upcoming_open">Abrir cobrança de %1$s</string>
 </resources>

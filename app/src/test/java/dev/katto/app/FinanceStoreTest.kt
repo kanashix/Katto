@@ -592,7 +592,9 @@ class FinanceStoreTest {
         store.deleteEntry("recurring:rent:2026-01")
         store.generateMonth(start.plusMonths(3))
         store.generateMonth(start.plusMonths(3))
-        val entries = store.read().entries
+        val restored = store.read()
+        assertEquals(setOf("recurring:rent:2026-01"), restored.deletedRecurringOccurrences)
+        val entries = restored.entries
         assertEquals(listOf("2026-04-30", "2026-03-31", "2026-02-28"), entries.map { it.date })
         assertEquals(-3000L, Finance.projected(entries, LocalDate.of(2026, 4, 30)))
     }

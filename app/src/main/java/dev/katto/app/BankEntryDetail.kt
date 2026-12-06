@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManualIds: Set<String>, onClose: () -> Unit,
@@ -45,9 +46,21 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().clickable { similar=!similar }) {
-                    Checkbox(checked=similar,onCheckedChange={similar=it})
-                    Text("Usar em movimentos com a mesma descrição e direção",modifier=Modifier.weight(1f).padding(top=Space.sm))
+                Column(verticalArrangement=Arrangement.spacedBy(Space.xs)) {
+                    Row(Modifier.fillMaxWidth().clickable { similar = false }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = !similar, onClick = { similar = false })
+                        Text(stringResource(R.string.bank_category_scope_single), modifier = Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { similar = true }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = similar, onClick = { similar = true })
+                        Text(stringResource(R.string.bank_category_scope_similar), modifier = Modifier.weight(1f))
+                    }
+                    Text(
+                        stringResource(R.string.bank_category_scope_help),
+                        modifier = Modifier.padding(start = Space.xl),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if(candidates.isNotEmpty()) TextButton(onClick={linking=true}) { Text("Já registrei este movimento manualmente") }
                 Text("O valor e a data são fornecidos pelo banco. Alterar a categoria não modifica sua conta bancária.",style=MaterialTheme.typography.bodySmall)

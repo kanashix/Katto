@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 — categorias e próximas cobranças
+
+- No Resumo, permite selecionar fatias ou itens da legenda, alternar valores e percentuais e abrir os lançamentos no Extrato com o filtro aplicado.
+- Em Categorias, permite consultar, editar e remover regras bancárias, preservando classificações individuais e conciliações.
+- Em Assinaturas, mostra a próxima cobrança por serviço, com data, forma de pagamento e logotipo quando disponível.
+- Registra a [auditoria de ícones, cor e navegação das referências de 6 de dezembro](docs/design/auditoria-categorias-2026-12-06.md).
+
 ## 0.45.2 — ícones do Extrato
 
 - Centraliza verticalmente os ícones Solar Linear e os logos de marca em cada lançamento, inclusive quando a descrição ocupa várias linhas.

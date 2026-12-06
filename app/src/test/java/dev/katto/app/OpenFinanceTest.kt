@@ -297,6 +297,79 @@ class OpenFinanceTest {
         assertEquals("manual-1", cache.manualLinks()[key])
     }
 
+    @Test fun categoryRulesCanBeReviewedEditedAndDeletedWithoutChangingExplicitReviewsOrManualLinks() {
+        val mixedCaseMatch = transaction.copy(id = "transaction-2", description = "  mercado   ")
+        val unreviewedMatch = transaction.copy(id = "transaction-3", description = "Mercado")
+        val linkedMatch = transaction.copy(id = "transaction-4", description = "Mercado")
+        val oppositeDirection = transaction.copy(id = "transaction-5", direction = "CREDIT")
+        val otherAccountType = account.copy(id = "44444444-4444-4444-8444-444444444444", name = "Cartão", type = "CREDIT")
+        val otherTypeMatch = transaction.copy(id = "transaction-6", accountId = otherAccountType.id)
+        val categories = listOf(
+            Category("food", "Alimentação", group = "everyday"),
+            Category("personal-spending", "Gastos pessoais", group = "lifestyle"),
+            Category("home", "Moradia", group = "everyday"),
+            Category("transport", "Transporte", group = "everyday"),
+        )
+        val snapshot = BankSnapshot(
+            listOf(connection),
+            listOf(account, otherAccountType),
+            listOf(transaction, mixedCaseMatch, linkedMatch, unreviewedMatch, oppositeDirection, otherTypeMatch),
+        )
+        cache.replace(snapshot)
+        val first = BankTransactionKey(account.id, transaction.id)
+        val second = BankTransactionKey(account.id, mixedCaseMatch.id)
+        cache.classify(first, "food", applyToSimilar = true)
+        cache.classify(second, "personal-spending", manualId = "manual-second")
+        val linked = BankTransactionKey(account.id, linkedMatch.id)
+        cache.classify(linked, "transport", applyToSimilar = true, manualId = "manual-linked")
+        cache.classify(linked, "food", applyToSimilar = true)
+
+        val rule = cache.categoryRules(snapshot, categories).single()
+        assertEquals(4, rule.matchCount)
+        assertEquals(BankCategoryDirection.DEBIT, rule.direction)
+        assertEquals(3, rule.examples.size)
+        assertTrue(rule.examples.all { it.transaction.direction == "DEBIT" })
+        assertTrue(rule.examples.all { it.transaction.accountId == account.id })
+        assertEquals("Conta de teste", rule.examples.first().accountName)
+        assertTrue(rule.examples.any { it.transaction.id == linkedMatch.id && it.manualEntryLinked })
+
+        cache.updateCategoryRule(rule.id, "home", categories)
+        expectFailure { cache.updateCategoryRule(rule.id, "bank-salary", categories) }
+        val edited = cache.classifications(snapshot)
+        assertEquals("home", edited[first])
+        assertEquals("personal-spending", edited[second])
+        assertEquals("home", edited[BankTransactionKey(account.id, unreviewedMatch.id)])
+        assertEquals("transport", edited[linked])
+        assertEquals(mapOf(second to "manual-second", linked to "manual-linked"), cache.manualLinks())
+
+        cache.deleteCategoryRule(rule.id)
+        val afterDelete = cache.classifications(snapshot)
+        assertFalse(afterDelete.containsKey(first))
+        assertEquals("personal-spending", afterDelete[second])
+        assertFalse(afterDelete.containsKey(BankTransactionKey(account.id, unreviewedMatch.id)))
+        assertEquals("transport", afterDelete[linked])
+        assertEquals(mapOf(second to "manual-second", linked to "manual-linked"), cache.manualLinks())
+    }
+
+    @Test fun orphanedHashOnlyRulesStayUnnamedAndStaleRuleChangesFailSafely() {
+        val snapshot = BankSnapshot(listOf(connection), listOf(account), listOf(transaction))
+        cache.replace(snapshot)
+        cache.classify(BankTransactionKey(account.id, transaction.id), "food", applyToSimilar = true)
+        cache.replace(snapshot.copy(transactions = emptyList()))
+
+        val categories = listOf(Category("food", "Alimentação", group = "everyday"), Category("home", "Moradia", group = "everyday"))
+        val orphan = cache.categoryRules(cache.read(), categories).single()
+        assertEquals(0, orphan.matchCount)
+        assertTrue(orphan.examples.isEmpty())
+        assertEquals(BankCategoryDirection.DEBIT, orphan.direction)
+        expectFailure { cache.updateCategoryRule(orphan.id, "", categories) }
+        expectFailure { cache.updateCategoryRule("unknown", "home", categories) }
+        expectFailure { cache.updateCategoryRule(orphan.id, "bank-salary", categories) }
+        cache.updateCategoryRule(orphan.id, "home", categories)
+        cache.deleteCategoryRule(orphan.id)
+        assertTrue(cache.categoryRules(cache.read(), categories).isEmpty())
+    }
+
     @Test fun accountListWithoutAValidVersionCannotReadTransactionsOrReplaceCache() = runBlocking {
         val original = BankSnapshot(listOf(connection), listOf(account), listOf(transaction), Instant.now().toString())
         cache.replace(original)
