@@ -7,7 +7,7 @@ const preview = new URL(process.env.KATTO_PREVIEW_URL || 'http://127.0.0.1:8916/
 const screenshots = process.env.KATTO_SCREENSHOTS_DIR;
 
 async function review(page, theme) {
-  const open = screen => page.goto(new URL('?' + new URLSearchParams({ study:'categories', screen, theme }),preview).href);
+  const open = screen => page.goto(new URL('?' + new URLSearchParams({ screen, theme }),preview).href);
   const button = name => page.getByRole('button', { name, exact:true });
   const dialog = page.getByRole('dialog');
   const category = dialog.getByLabel('Categoria', { exact:true });
@@ -15,8 +15,9 @@ async function review(page, theme) {
   const ledger = page.locator('#ledger-list');
   const row = id => ledger.locator(`[data-entry="${id}"]`);
 
-  await open('Gráficos');
+  await page.goto(preview.href);
   await page.locator(`body[data-theme="${theme}"]`).waitFor();
+  await button('Ver meus gastos').click();
   await page.getByText('Total do mês', { exact:true }).waitFor();
   const measure = button('% do total');
   await measure.scrollIntoViewIfNeeded();
@@ -45,7 +46,8 @@ async function review(page, theme) {
   await button('Remover filtro Moradia').click();
   assert.ok(await ledger.locator('[data-entry]').count() > 1);
 
-  await open('Categorias');
+  await page.getByRole('tab', {name:'Planejar', exact:true}).click();
+  await button('Categorias').click();
   await button('Regras de categorização').click();
   const editRule = button('Editar regra de Mercado da semana');
   await editRule.click();
@@ -77,7 +79,8 @@ async function review(page, theme) {
   await open('Regras de categorização');
   assert.match(await editRule.innerText(), /Outros/);
 
-  await open('Assinaturas');
+  await page.getByRole('tab', {name:'Planejar', exact:true}).click();
+  await button('Assinaturas').click();
   const charges = page.locator('section:has(h2:text-is("Próximas cobranças"))');
   assert.deepEqual(await charges.locator('[data-brand]').evaluateAll(nodes=>nodes.map(el=>el.dataset.brand)), ['netflix','spotify','googleone']);
   await charges.locator('img').evaluateAll(nodes=>Promise.all(nodes.map(img=>img.decode())));
@@ -106,17 +109,33 @@ async function review(page, theme) {
   const browser = await chromium.launch({args:['--no-sandbox']});
   try {
     for (const theme of ['light','dark']) {
-      const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:theme==='light'?'reduce':'no-preference'});
+      const page = await browser.newPage({viewport:{width:390,height:844},colorScheme:theme,reducedMotion:theme==='light'?'reduce':'no-preference'});
       const errors = [];
       page.on('pageerror', error=>errors.push(error.message));
       page.on('response', response=>{if(response.status()>=400)errors.push(response.url());});
       await review(page,theme);
-      await page.goto(preview.href);
-      assert.equal(await page.locator('[data-chart-measure]').count(),0);
       assert.deepEqual(errors,[]);
       await page.close();
       process.stdout.write(`${theme}: gráfico, Extrato, regras e assinaturas aprovados\n`);
     }
+    const legacy = await browser.newPage();
+    await legacy.addInitScript(() => {
+      const key = 'katto-preview-v7';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+        theme:'dark',
+        bankCategories:{market:'leisure'},
+        bankRules:{'mercado da semana|expense':'other'},
+      }));
+    });
+    await legacy.goto(new URL('?screen=Extrato', preview).href);
+    const oldRow = legacy.locator('#ledger-list [data-entry="market"]');
+    assert.match(await oldRow.innerText(), /Lazer/);
+    assert.match(await legacy.locator('#ledger-list [data-entry="market-second"]').innerText(), /Outros/);
+    await legacy.getByRole('button', {name:'Próximo mês'}).click();
+    assert.match(await oldRow.innerText(), /Lazer/);
+    assert.equal(await legacy.locator('body').getAttribute('data-theme'), 'dark');
+    await legacy.close();
+    process.stdout.write('Preferências e correções locais anteriores preservadas\n');
   } finally {
     await browser.close();
   }

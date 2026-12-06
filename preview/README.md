@@ -2,15 +2,15 @@
 
 [Abra a prévia pública atual do Katto](https://katto-preview.pages.dev/). Ela usa dados fictícios e oferece os temas claro e escuro.
 
-## Estudo de categorias e cobranças
+## Categorias e próximas cobranças
 
-Na raiz do repositório, rode `python3 -m http.server 8916 --bind 127.0.0.1 --directory preview` e abra o estudo em [claro](http://127.0.0.1:8916/v7/?study=categories&theme=light) ou [escuro](http://127.0.0.1:8916/v7/?study=categories&theme=dark). O parâmetro `study=categories` habilita os fluxos e os dados fictícios do estudo. Edições de regra ficam em um armazenamento local separado.
+Os três fluxos fazem parte da prévia principal. As edições usam o armazenamento local da prévia e os lançamentos são fictícios.
 
-- Em **Gráficos**, selecione uma fatia ou uma linha da legenda e toque em **Ver lançamentos**. O Extrato mantém o mês e mostra o filtro aplicado.
+- Em **Resumo → Ver meus gastos**, selecione uma fatia ou uma linha da legenda e toque em **Ver lançamentos**. O Extrato mantém o mês e mostra o filtro aplicado.
 - Em **Planejar → Categorias → Regras de categorização**, abra a regra de Mercado da semana. Confira as correspondências e altere ou remova a regra. No Extrato, a correção individual tem prioridade sobre a regra geral.
 - Em **Planejar → Assinaturas**, compare as datas de Pix e cartão. O Spotify abre a fatura correspondente. O Google One aparece apenas no mês do vencimento anual, com o custo contado na média mensal ao longo do ano.
 
-O teste de navegador `preview/v7/category-study-qa.cjs` cobre os três fluxos nos dois temas.
+O teste de navegador `preview/v7/category-study-qa.cjs` parte da prévia principal e cobre os três fluxos nos dois temas e a leitura de classificações salvas em versões anteriores.
 
 ## Executar localmente
 

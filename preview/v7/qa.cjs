@@ -93,15 +93,15 @@ function contrast(foreground, background) {
     assert.deepEqual(await ids(), ['freelance', 'salary']);
     await mobile.keyboard.press('End');
     await selected(ledgerTab('Pendentes'));
-    assert.deepEqual(await ids(), ['freelance', 'health', 'installment', 'subscription']);
+    assert.deepEqual(await ids(), ['freelance', 'google-one', 'health', 'installment', 'spotify', 'subscription']);
     await mobile.keyboard.press('Home');
     await selected(ledgerTab('Todos'));
     await ledgerTab('Despesas').click();
     await mobile.locator('#ledger-more summary').click();
     await mobile.selectOption('#origin-filter', 'Bancários');
-    assert.deepEqual(await ids(), ['market', 'transport']);
+    assert.deepEqual(await ids(), ['market', 'market-second', 'transport']);
     await mobile.selectOption('#category-filter', 'food');
-    assert.deepEqual(await ids(), ['market']);
+    assert.deepEqual(await ids(), ['market', 'market-second']);
     const movement = mobile.locator('[data-entry="market"]');
     await movement.click();
     const dialog = mobile.getByRole('dialog');
@@ -117,7 +117,7 @@ function contrast(foreground, background) {
     await movement.click();
     await dialog.locator('[name="bank-category"]').selectOption('transport');
     await dialog.getByRole('button', { name: 'Salvar categoria' }).click();
-    assert.deepEqual(await ids(), []);
+    assert.deepEqual(await ids(), ['market-second']);
     await mobile.reload();
     await navTab('Extrato').click();
     await mobile.locator('[data-entry="market"]').click();

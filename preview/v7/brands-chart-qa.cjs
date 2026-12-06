@@ -54,7 +54,7 @@ const issues = [];
           const background = luminance(getComputedStyle(element).backgroundColor);
           const parts = [...element.querySelectorAll('[data-chart-category]')].map(segment => {
             const id = segment.dataset.chartCategory;
-            const legend = element.querySelector(`[data-segment="${CSS.escape(id)}"]`);
+            const legend = element.querySelector(`button[data-segment="${CSS.escape(id)}"]`);
             const swatch = legend?.querySelector('.swatch-dot');
             const color = getComputedStyle(segment).stroke;
             const foreground = luminance(color);
@@ -73,7 +73,7 @@ const issues = [];
           });
           return { total, parts, amountFits: amount.getBoundingClientRect().width <= ringInnerDiameter + 1, horizontalOverflow: element.scrollWidth > element.clientWidth + 1 };
         });
-        assert.match(ring.total, /3\.867,00/);
+        assert.match(ring.total, /4\.176,40/);
         assert.equal(ring.parts.length, 6);
         assert.equal(new Set(ring.parts.map(part => part.color)).size, 6);
         assert.equal(ring.horizontalOverflow, false);
@@ -87,7 +87,7 @@ const issues = [];
           assert(part.target >= 44, part.id);
           assert.equal(part.overflow, false, part.id);
         }
-        const home = card.locator('[data-segment="home"]');
+        const home = card.locator('button[data-segment="home"]');
         await home.focus();
         await home.press('Enter');
         assert.equal(await home.getAttribute('aria-pressed'), 'true');
@@ -150,7 +150,7 @@ const issues = [];
     if (parseFloat(await tinySegment.getAttribute('stroke-dasharray')) <= 0) {
       issues.push('Segmento de R$ 0,01 perdeu todo o comprimento por causa da lacuna fixa');
     }
-    assert.match(await page.locator('[data-segment="other"]').innerText(), /0,01/);
+    assert.match(await page.locator('button[data-segment="other"]').innerText(), /0,01/);
 
     await page.goto(url('Extrato', 'dark'));
     assert.equal(await page.locator('[data-entry="subscription"] img').getAttribute('src'), 'assets/brands/netflix.svg');
