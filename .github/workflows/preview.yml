@@ -39,7 +39,7 @@ jobs:
         run: |
           npx --yes pnpm@11.25.0 install --frozen-lockfile --ignore-scripts
           npx --yes pnpm@11.25.0 exec playwright install --with-deps --only-shell chromium
-      - name: Testar botões e dígitos do Extrato em claro e escuro
+      - name: Testar layout e fluxos da prévia em claro e escuro
         env:
           KATTO_PREVIEW_URL: http://127.0.0.1:8916/v7/index.html
         run: |
@@ -47,6 +47,7 @@ jobs:
           trap 'kill "$!"' EXIT
           curl --fail --silent --show-error --retry 5 --retry-connrefused "$KATTO_PREVIEW_URL" --output /dev/null
           node preview/v7/typography-qa.cjs
+          node preview/v7/category-study-qa.cjs
       - name: Localizar último deploy validado
         id: previous
         env:
