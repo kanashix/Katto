@@ -24,8 +24,10 @@ body[data-screen="Extrato"] :is(#app-header,#screen,#editor){
 button,input,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.4}
-button,a,input,select{outline-offset:var(--stroke-frame)}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:var(--stroke-focus) solid var(--focus)}
+button,a,input,select,summary{outline-offset:var(--stroke-frame)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:var(--stroke-focus) solid var(--focus)}
+.skip-to-screen{position:fixed;z-index:1000;inset-block-start:var(--space-3);inset-inline-start:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)}
+.skip-to-screen:not(:focus){clip-path:inset(50%);pointer-events:none}
 button{color:inherit}
 button svg{pointer-events:none}
 svg{display:block;flex-shrink:0}
@@ -618,18 +620,17 @@ body[data-theme="dark"]{--chart-1:#56B4E9;--chart-2:#A494FF;--chart-3:#FF9561;--
 .donut-center strong{font-size:var(--chart-value-size);max-width:var(--chart-value-width);line-height:1.15;text-align:center;overflow-wrap:anywhere}
 
 /* Goal cards: real progress remains legible without animation. */
-:root{--goal-track-height:12px;--goal-progress-transition:width var(--motion-enter) var(--motion-ease)}
+:root{--goal-track-height:12px}
 .goal-tabs{display:flex;gap:var(--space-2)}
 .goal-add{margin-top:var(--space-3)}
 .goal-card{padding:var(--space-3);display:grid;gap:var(--space-3)}
 .goal-card h3{margin:0;font-size:18px}
 .goal-amount{font-size:20px;overflow-wrap:anywhere}
 .goal-progress{height:var(--goal-track-height);border-radius:var(--radius-pill);background:var(--color-canvas);overflow:hidden}
-.goal-progress span{display:block;height:100%;width:var(--goal-progress);border-radius:var(--radius-pill);background:var(--color-action);transition:var(--goal-progress-transition)}
+.goal-progress span{display:block;height:100%;border-radius:var(--radius-pill);background:var(--color-action);transform:scaleX(var(--goal-progress));transform-origin:left}
 .goal-history{padding:var(--space-3);gap:var(--space-2)}
 .goal-history+.goal-history{border-top:var(--border-default)}
 .goal-history small{display:block;color:var(--color-muted);margin-top:var(--space-1)}
-@media(prefers-reduced-motion:reduce){.goal-progress span{transition:none}}
 .goal-card+.goal-card{margin-top:var(--space-3)}
 section+.goal-card{margin-top:var(--space-3)}
 /* Contrast on the alternate navigation hover surface in both themes. */
@@ -665,3 +666,20 @@ section+.goal-card{margin-top:var(--space-3)}
 .projection-details dl > div{display:flex;justify-content:space-between;gap:var(--space-2)}
 .projection-details dd{margin:0;font-variant-numeric:tabular-nums}
 .projection-details .text-btn{color:inherit;text-decoration:underline;margin-top:var(--space-2)}
+
+.study-chart-controls{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-2);
+  margin-block:var(--space-3);
+}
+.study-chart-controls .category-view-tabs{margin:0}
+.donut-segment[data-segment]{cursor:pointer;pointer-events:visibleStroke}
+.study-active-filter .button{min-height:var(--space-6);padding:var(--space-2) var(--space-3)}
+.study-scope{min-inline-size:0;border:var(--border-default);border-radius:var(--radius-sm);padding:var(--space-3);margin:0}
+.study-scope legend{padding-inline:var(--space-1)}
+.study-scope .check-row{min-height:var(--space-6)}
+.study-matches{margin:0;padding-inline-start:var(--space-4);display:grid;gap:var(--space-2)}
+#study-rule-form .form-error:empty,#bank-category-form .form-error:empty{display:none}

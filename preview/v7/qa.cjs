@@ -60,6 +60,11 @@ function contrast(foreground, background) {
     };
 
     await mobile.goto(previewUrl);
+    await mobile.keyboard.press('Tab');
+    const skip = mobile.getByRole('link', { name: 'Ir para o conteúdo' });
+    assert.equal(await skip.evaluate(element => element === document.activeElement), true);
+    await mobile.keyboard.press('Enter');
+    assert.equal(await mobile.locator('#screen').evaluate(element => element === document.activeElement), true);
     await navTab('Resumo').focus();
     await mobile.keyboard.press('End');
     await selected(navTab('Planejar'));
