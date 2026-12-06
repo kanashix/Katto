@@ -35,19 +35,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun CategoryRulesScreen(
     rules: List<OpenFinanceStore.CategoryRuleSummary>,
     categories: List<Category>,
-    onUpdate: (ruleId: String, categoryId: String) -> Unit,
+    onUpdate: (ruleId: String, categoryId: String, onResult: (String?) -> Unit) -> Unit,
     onDelete: (ruleId: String) -> Unit,
     modifier: Modifier = Modifier,
     busy: Boolean = false,
 ) {
     var editingRule by rememberSaveable { mutableStateOf<String?>(null) }
     var draftCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     var deletingRule by remember { mutableStateOf<OpenFinanceStore.CategoryRuleSummary?>(null) }
     val options = remember(categories) { (categories + BankLedger.categories).distinctBy(Category::id) }
     val categoryNames = remember(options) { options.associate { it.id to it.name } }
@@ -112,6 +116,7 @@ fun CategoryRulesScreen(
                         TextButton(
                             enabled = !busy && rule.direction != null,
                             onClick = {
+                                saveError = null
                                 if (editingRule == rule.id) {
                                     editingRule = null
                                     draftCategoryId = null
@@ -151,6 +156,7 @@ fun CategoryRulesScreen(
                                         .heightIn(min = Space.xxl)
                                         .selectable(selected = draftCategoryId == category.id, enabled = !busy, role = Role.RadioButton) {
                                             draftCategoryId = category.id
+                                            saveError = null
                                         }
                                         .padding(vertical = Space.xs),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -160,10 +166,14 @@ fun CategoryRulesScreen(
                                         enabled = !busy,
                                         onClick = null,
                                     )
+                                    Spacer(Modifier.size(Space.sm))
                                     Icon(categoryIcon(category.icon), contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.size(Space.sm))
                                     Text(category.name, modifier = Modifier.weight(1f))
-                                    if (draftCategoryId == category.id) Text(stringResource(R.string.category_rule_selected))
+                                    if (rule.categoryId == category.id) {
+                                        Spacer(Modifier.size(Space.sm))
+                                        Text(stringResource(R.string.category_rule_selected))
+                                    }
                                 }
                             }
                         }
@@ -171,15 +181,30 @@ fun CategoryRulesScreen(
                             TextButton(
                                 enabled = !busy && draftCategoryId != rule.categoryId,
                                 onClick = {
-                                    draftCategoryId?.let { onUpdate(rule.id, it) }
-                                    editingRule = null
-                                    draftCategoryId = null
+                                    saveError = null
+                                    draftCategoryId?.let { draft ->
+                                        onUpdate(rule.id, draft) { error ->
+                                            if (error == null) {
+                                                editingRule = null
+                                                draftCategoryId = null
+                                            } else {
+                                                saveError = error
+                                            }
+                                        }
+                                    }
                                 },
                             ) { Text(stringResource(R.string.category_rule_save)) }
                             TextButton(
                                 enabled = !busy,
                                 onClick = { editingRule = null; draftCategoryId = null },
                             ) { Text(stringResource(R.string.category_rule_cancel)) }
+                        }
+                        saveError?.let { error ->
+                            Text(error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                     if (rule.examples.isNotEmpty()) {

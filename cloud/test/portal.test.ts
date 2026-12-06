@@ -16,7 +16,15 @@ function inlineScript(html: string) {
 }
 
 /** Execute only our gateway script, with no SDK, storage or external network. */
-async function gateway(options: { ticket?: string; completeFailures?: number; sdkFailure?: boolean; destroyFailure?: boolean; oauthReturn?: boolean } = {}) {
+async function gateway(options: {
+  ticket?: string;
+  completeFailures?: number;
+  sdkFailure?: boolean;
+  sdkStalls?: boolean;
+  duringInit?: 'load-error' | 'success';
+  destroyFailure?: boolean;
+  oauthReturn?: boolean;
+} = {}) {
   const response = connectPortal(options.oauthReturn);
   const html = await response.text(), script = inlineScript(html);
   const operations: string[] = [];
@@ -31,7 +39,11 @@ async function gateway(options: { ticket?: string; completeFailures?: number; sd
   let destroyed = false;
   class SyntheticConnect {
     constructor(config: Record<string, any>) { widgetOptions = config; }
-    async init() { operations.push('widget:init'); }
+    async init() {
+      operations.push('widget:init');
+      if (options.duringInit === 'load-error') widgetOptions?.onLoadError();
+      if (options.duringInit === 'success') await widgetOptions?.onSuccess({ item: { id: ITEM } });
+    }
     async destroy() {
       destroyed = true;
       operations.push('widget:destroy');
@@ -45,10 +57,15 @@ async function gateway(options: { ticket?: string; completeFailures?: number; sd
     history: { replaceState: (_state: unknown, _title: string, url: string) => { operations.push('history:clear'); assert.equal(url, '/open-finance/connect'); } },
     document: {
       getElementById: (id: string) => { if (id === 'status') return status; if (id === 'start') return start; throw new Error('Unexpected DOM lookup.'); },
-      createElement: (name: string) => { assert.equal(name, 'script'); return {}; },
+      createElement: (name: string) => {
+        assert.equal(name, 'script');
+        return { remove: () => operations.push('sdk:remove') };
+      },
       head: { appendChild: (element: Record<string, any>) => {
         operations.push('sdk:append'); sdkScripts.push(element);
-        if (options.sdkFailure) element.onerror(); else element.onload();
+        if (!options.sdkStalls) {
+          if (options.sdkFailure) element.onerror(); else element.onload();
+        }
       } },
     },
     fetch: async (path: string, init: BrowserRequestInit) => {
@@ -65,6 +82,11 @@ async function gateway(options: { ticket?: string; completeFailures?: number; sd
       throw new Error('Unexpected gateway request.');
     },
     AbortSignal,
+    setTimeout: (callback: () => void, milliseconds: number) => {
+      assert.equal(milliseconds, 10_000);
+      return setTimeout(callback, 5);
+    },
+    clearTimeout,
     window: { PluggyConnect: SyntheticConnect },
     localStorage: new Proxy({}, { get() { throw new Error('Browser capability must not persist.'); } }),
     sessionStorage: new Proxy({}, { get() { throw new Error('Browser capability must not persist.'); } }),
@@ -187,6 +209,31 @@ test('a blocked or invalid SDK never opens the widget or forwards a capability e
   assert.equal(page.start.hidden, true);
   assert.match(page.status.textContent, /Volte ao Katto/);
   assert(!page.operations.includes('widget:init'));
+});
+
+test('a stalled SDK leaves the loading state and removes its script at the deadline', { timeout: 500 }, async () => {
+  const page = await gateway({ sdkStalls: true });
+  await page.click();
+  assert.match(page.status.textContent, /Volte ao Katto/);
+  assert.equal(page.calls.length, 1);
+  assert(page.operations.includes('sdk:remove'));
+  assert(!page.operations.includes('widget:init'));
+});
+
+test('results reported while the widget opens survive initialization', async () => {
+  const failed = await gateway({ duringInit: 'load-error' });
+  await failed.click();
+  assert.match(failed.status.textContent, /Não foi possível abrir o Connect/);
+  const succeeded = await gateway({ duringInit: 'success' });
+  await succeeded.click();
+  assert.match(succeeded.status.textContent, /Autorização confirmada/);
+  const retry = await gateway({ duringInit: 'success', completeFailures: 1 });
+  await retry.click();
+  assert.equal(retry.start.hidden, false);
+  assert.equal(retry.start.disabled, false);
+  await retry.click();
+  assert.match(retry.status.textContent, /Autorização confirmada/);
+  assert.equal(retry.calls.filter(call => call.path.endsWith('/bootstrap')).length, 1);
 });
 
 test('OAuth return clears response parameters and does not load scripts or issue provider requests', async () => {

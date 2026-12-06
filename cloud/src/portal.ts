@@ -37,37 +37,57 @@ const connectScript = String.raw`
     return new Promise((resolve,reject) => {
       const script = document.createElement('script');
       script.src = '${SDK}'; script.integrity = '${INTEGRITY}'; script.crossOrigin = 'anonymous';
-      script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
+      function finish(loaded) {
+        clearTimeout(deadline);
+        script.onload = script.onerror = null;
+        if (loaded) { resolve(); return; }
+        script.remove();
+        reject(new Error('Connect script failed to load.'));
+      }
+      const deadline = setTimeout(() => finish(false), 10_000);
+      script.onload = () => finish(true);
+      script.onerror = () => finish(false);
+      document.head.appendChild(script);
     });
   }
   start.addEventListener('click', async () => {
     if (itemId && browserToken) { await complete(); return; }
     start.disabled = true;
     message('Preparando a conexão…');
+    let widgetResponded = false;
     try {
       const result = await post('bootstrap', {ticket}, false);
       browserToken = result.accessToken;
       await loadSdk();
+      start.hidden = true;
       widget = new window.PluggyConnect({
         connectToken: result.connectToken, includeSandbox: false, forceOauthInBrowser: true,
         language: 'pt', countries: ['BR'],
         onSuccess: async (data) => {
           if (!data || !data.item || typeof data.item.id !== 'string') return;
+          widgetResponded = true;
           itemId = data.item.id; await complete();
         },
-        onError: () => { message('A instituição não concluiu a conexão. Siga as orientações do Connect ou volte ao Katto.'); },
+        onError: () => {
+          widgetResponded = true;
+          message('A instituição não concluiu a conexão. Siga as orientações do Connect ou volte ao Katto.');
+        },
         onClose: async () => {
           if (finishing) return;
+          widgetResponded = true;
           try { await post('cancel', {}, true); } catch (_) {}
           message('Conexão encerrada. Você pode abrir uma nova tentativa no Katto.');
           start.hidden = true;
         },
-        onLoadError: () => { message('Não foi possível abrir o Connect. Confira a internet e inicie uma nova conexão no Katto.'); }
+        onLoadError: () => {
+          widgetResponded = true;
+          message('Não foi possível abrir o Connect. Confira a internet e inicie uma nova conexão no Katto.');
+        }
       });
       await widget.init();
-      start.hidden = true;
-      message('Escolha sua instituição no Pluggy Connect.');
+      if (!widgetResponded) message('Escolha sua instituição no Pluggy Connect.');
     } catch (_) {
+      if (widgetResponded) return;
       start.hidden = true;
       message('Não foi possível preparar esta tentativa. Volte ao Katto e abra uma nova conexão.');
     }

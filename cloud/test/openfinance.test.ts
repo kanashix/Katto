@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { DeviceAuthStore, randomToken, tokenHash } from '../src/device-auth';
 import { cleanupOpenFinance, createOpenFinanceApi, LINKED_MEUPLUGGY } from '../src/openfinance';
-import { ProviderError, type createPluggyReader } from '../src/provider';
+import { createPluggyReader, ProviderError } from '../src/provider';
 import type { BankAccount, TransactionsPage } from '../src/bank-normalizers';
 import type { Env } from '../src/types';
 import { createD1Fixture } from './d1-fixture';
@@ -431,6 +431,34 @@ test('failed provider deletion stays pending without exposing bank data and can 
   assert((await f.handle(path, 'DELETE', owner.accessToken)).ok);
   assert.deepEqual(await (await f.handle(list, 'GET', owner.accessToken)).json(), { connections: [] });
   assert.equal(f.provider.calls.filter(c => c.operation === 'deleteItem').length, 2);
+});
+
+test('an authentication 404 leaves disconnection pending until the provider confirms Item absence', async (t) => {
+  const f = fixture(t);
+  const owner = await f.device(OWNER_A);
+  await f.connection(owner.accessToken);
+  const path = '/api/open-finance/connections/' + ITEM_A;
+  const calls: string[] = [];
+  let authAvailable = false;
+  const provider = createPluggyReader({ clientId: CLIENT, clientSecret: 'synthetic-provider-secret' }, async (input, init) => {
+    const upstreamPath = new URL(String(input)).pathname;
+    calls.push(`${init?.method} ${upstreamPath}`);
+    if (upstreamPath === '/auth' && authAvailable) return Response.json({ apiKey: 'synthetic-provider-key' });
+    return new Response(null, { status: 404 });
+  }, f.now);
+  const api = createOpenFinanceApi(f.env, provider, f.now);
+  const disconnect = () => api.handle(request(path, 'DELETE', owner.accessToken));
+  const status = () => f.row('SELECT status FROM app_connections WHERE id=?', ITEM_A)?.status;
+  assert.equal((await disconnect())?.status, 502);
+  assert.equal(status(), 'KATTO_DISCONNECT_PENDING');
+  assert.deepEqual(calls, ['POST /auth']);
+  authAvailable = true;
+  const retry = await disconnect();
+  assert(retry);
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { disconnected: true });
+  assert.equal(status(), 'KATTO_DISCONNECTED');
+  assert.deepEqual(calls, ['POST /auth', 'POST /auth', 'DELETE /items/' + ITEM_A]);
 });
 
 test('scheduled recovery finalizes a deletion after upstream success and local commit failure', async (t) => {

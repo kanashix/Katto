@@ -101,14 +101,15 @@ test('401 clears the cached key and lets the next queue attempt authenticate aga
   assert.equal(itemCalls, 2);
 });
 
-test('404 is terminal, while all other HTTP failures are retryable and sanitized', async () => {
+test('an Item 404 is terminal, while authentication 404 and other HTTP failures are retryable', async () => {
   for (const status of [400, 401, 403, 404, 408, 429, 500, 503]) {
     for (const stage of ['auth', 'item']) {
+      const itemMissing = status === 404 && stage === 'item';
       const request: typeof fetch = async (input) => String(input).endsWith('/auth') && stage !== 'auth'
         ? json({ apiKey: 'synthetic-api-key' }) : json({ detail: 'synthetic-private-response' }, status);
       await assert.rejects(
         () => createPluggyReader(credentials, request).fetchItem(ITEM_ID),
-        rejectsCode(status === 404 ? 'provider_not_found' : 'provider_unavailable', status !== 404),
+        rejectsCode(itemMissing ? 'provider_not_found' : 'provider_unavailable', !itemMissing),
       );
     }
   }

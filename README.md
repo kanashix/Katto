@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.46.0
+## APK Android atual — 0.46.1
 
-[Baixar APK](downloads/Katto-0.46.0.apk) · [Google Drive](https://drive.google.com/file/d/1RmKV2whPnjxvZ7I5vWFfwXVWiT3lAUxk/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.46.1.apk) · [Google Drive](https://drive.google.com/file/d/135lVh6Rdlm_imYg191DYyy6Fyn57iKST/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 No Resumo, selecione uma categoria no gráfico de gastos e toque em **Ver lançamentos** para abrir o Extrato filtrado. Em **Planejar → Categorias**, revise e edite as regras de categorização. Em **Assinaturas**, consulte as próximas cobranças com data e forma de pagamento. [Auditoria de design](docs/design/auditoria-categorias-2026-12-06.md).
 
@@ -64,7 +64,7 @@ Nova paleta: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16`, Black Oliv
 
 O gráfico de categorias usa cores analíticas próprias, diferentes nos temas claro/escuro, com todos os rótulos, valores e percentuais. IDs iniciais mantêm suas cores; categorias personalizadas têm escolha determinística e podem reutilizar uma das oito cores. Esses tons não mudam as cores da interface ou dos cartões.
 
-Ícones funcionais foram unificados em 41 desenhos Keyline locais, estilo stroke/rounded, grade 24 e traço de 2 px. [Origem e licença MIT](preview/v7/assets/keyline/manifest.json) acompanham os SVGs. Marcas usam símbolos próprios. O [catálogo de assinaturas](docs/design/subscription-catalog.md) tem 34 serviços, 21 logotipos locais e fallback genérico nos demais; fica acessível em Planejar → Assinaturas. A cobrança fictícia Netflix mostra a aplicação no extrato e agenda. Identificação por alias só em movimento já classificado como assinatura e com descrição inequívoca; sem chamadas externas, preços, mudança automática de categoria ou prova de contratação. O banco de referência é JSON versionado, com módulo JS derivado e busca local; Android 0.8.0 utiliza o catálogo local para identificação visual; isso não altera o processamento financeiro da Pluggy.
+Os ícones funcionais da prévia usam vetores [Keyline sob licença MIT](preview/v7/assets/keyline/manifest.json). O Android usa Solar Linear. O [catálogo de assinaturas](docs/design/subscription-catalog.md) reúne 34 marcas na prévia e 46 no Android, com busca local em **Planejar → Assinaturas**. A identificação visual usa o nome do serviço e aliases inequívocos e preserva a categoria financeira do lançamento.
 
 [Skills instaladas e decisões aplicadas](docs/design/skills-icons-chart-review.md) e [validação desta revisão](docs/validation-charts-subscriptions.md) registram origem, uso e limites.
 
@@ -166,7 +166,7 @@ O diretório `app/src/main/java/dev/katto/app` separa domínio (`Finance`), pers
 
 ## Limites e evolução
 
-Uso pessoal em BRL, com caixa agregado único. Sem consolidação de contas bancárias no caixa manual, importação OFX/CSV, sincronização de lançamentos manuais, ciclos anuais de assinatura, juros/rotativo, estornos completos, cotação ou negociação de investimentos. Compras no dia do fechamento entram no ciclo atual; alguns emissores têm regras diferentes. A UI registra quitação integral da fatura; não interpreta dívida bancária automaticamente.
+Uso pessoal em BRL, com caixa manual separado das contas bancárias. O Android importa arquivos OFX compatíveis e aceita assinaturas mensais e anuais. Importação CSV, sincronização dos lançamentos manuais entre aparelhos, juros do rotativo, estornos completos e negociação de investimentos ficam fora do escopo atual. Compras no dia do fechamento entram no ciclo atual. Alguns emissores adotam outras regras. O Katto registra a quitação integral da fatura.
 
 Investimentos são acompanhamento manual, sem recomendação financeira. Bloqueio biométrico, backup criptografado, acessibilidade em dispositivos reais, tamanho de fonte ampliado, orientação, dobráveis e publicação na Play Store precisam de uma rodada própria antes de distribuição ampla. A conexão Pluggy depende de backend autenticado, conta/contrato do provedor, consentimento e testes reais.
 

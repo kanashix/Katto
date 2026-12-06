@@ -281,7 +281,7 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         require(!investment.archived) { "Reative o investimento antes de registrar um aporte." }
         val updated = investment.copy(contributed = investment.contributed + amount, current = investment.current + amount)
         Finance.validate(updated)
-        val entry = Entry(title = "Aporte • ${investment.name}", amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "investment-transfer", paid = true, assetId = "investment:$id")
+        val entry = Entry(title = transferTitle("Aporte", investment.name), amount = amount, kind = "transfer", date = java.time.LocalDate.now().toString(), category = "investment-transfer", paid = true, assetId = "investment:$id")
         Finance.validate(entry)
         insert(db, "investments", id, Json.investment(updated))
         insert(db, "entries", entry.id, Json.entry(entry))

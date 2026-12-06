@@ -254,11 +254,26 @@ class MainActivity : ComponentActivity() {
             if (snapshot == null) loadError = message else snackbar.showSnackbar(message)
         }
     }
+    var exportingBackup by remember { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if(uri != null) scope.launch {
-            try { withContext(Dispatchers.IO) { val content=store.exportBackup(); context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) } ?: error("Não foi possível abrir o arquivo.") }; snackbar.showSnackbar("Backup salvo. Guarde o arquivo em um local privado.") }
-            catch(cancelled: CancellationException) { throw cancelled }
-            catch(e:Exception) { snackbar.showSnackbar(context.getString(backupErrorMessage(e, R.string.backup_export_failed))) }
+        if (uri != null && !exportingBackup) {
+            exportingBackup = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val content = store.exportBackup()
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                            ?: error("Não foi possível abrir o arquivo.")
+                    }
+                    message("Backup salvo. Guarde o arquivo em um local privado.")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    message(context.getString(backupErrorMessage(error, R.string.backup_export_failed)))
+                } finally {
+                    exportingBackup = false
+                }
+            }
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -305,6 +320,7 @@ class MainActivity : ComponentActivity() {
         page = when (page) {
             "Notificações" -> notificationsFrom
             "category-rules" -> "Categorias"
+            "Open Finance" -> "Dados e privacidade"
             "Revisar OFX" -> { ofxReview = null; "Dados e privacidade" }
             else -> "Planejar"
         }
@@ -437,10 +453,15 @@ class MainActivity : ComponentActivity() {
                     }
                     val rules = result?.getOrNull()
                     val saved = stringResource(R.string.category_rule_saved)
+                    val saveFailure = stringResource(R.string.category_rule_save_failed)
                     val deleted = stringResource(R.string.category_rule_deleted)
                     when {
                         rules != null -> CategoryRulesScreen(rules, s.categories,
-                            onUpdate = { id, categoryId -> mutate(afterSuccess = { message(saved) }) {
+                            onUpdate = { id, categoryId, onResult -> mutate(
+                                afterSuccess = { onResult(null); message(saved) },
+                                onFailure = { onResult(it) },
+                                errorMessage = { saveFailure },
+                            ) {
                                 bankStore.updateCategoryRule(id, categoryId, store.read().categories)
                             } },
                             onDelete = { id -> mutate(afterSuccess = { message(deleted) }) {
@@ -457,7 +478,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},onImportOfx={ofxPicker.launch(arrayOf("*/*"))},importingOfx=ofxBusy,notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
+                "Dados e privacidade" -> SettingsScreen(onBackup={export.launch("katto-backup-${LocalDate.now()}.json")},exportingBackup=exportingBackup,onRestore={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},onImportOfx={ofxPicker.launch(arrayOf("*/*"))},importingOfx=ofxBusy,notificationsEnabled=notificationsEnabled,notificationsAllowed=notificationsAllowed,onNotificationSettings={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))},onDisableNotifications={Reminders.configure(context,false);notificationsEnabled=false;message("Avisos desativados.")},onNotifications={if(Build.VERSION.SDK_INT>=33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) else {Reminders.configure(context,true);notificationsEnabled=true;message("Avisos diários ativados.")}},onOpenFinance={page="Open Finance"})
                 "Open Finance" -> OpenFinanceScreen(combined, loginStatus, onLoginStatusConsumed) {
                     selectedEntry = it
                     dialog = "bank-detail"

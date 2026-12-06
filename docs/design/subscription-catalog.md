@@ -14,7 +14,13 @@ Os 21 SVGs originais foram obtidos de [Simple Icons, commit 32e0300](https://git
 
 Os 13 serviços restantes usam arte publicada pelos respectivos titulares para identificar o serviço. Doze vêm das páginas oficiais dos desenvolvedores na App Store, incluindo o app Xbox para Game Pass, o Nintendo Switch App para Nintendo Switch Online e o app Microsoft que sucedeu o Office/Microsoft 365 mobile. Adobe Creative Cloud usa a arte publicada no [site da Adobe](https://www.adobe.com/federal/ace1201/products/submenus/design.html). A origem de cada imagem está em `iconSource` e a página de referência em `iconReference`. As novas imagens são PNGs locais de 96 px, com cores preservadas. A licença CC0 dos vetores não se aplica a essas imagens.
 
-Android e web carregam os mesmos PNGs pelo catálogo local. O teste verifica a igualdade de bytes entre o recurso Android e a imagem web. O mecanismo de identificação continua visual, inclusive nas transações do extrato já categorizadas como assinatura. Nomes desconhecidos e cobranças ambíguas conservam o fallback.
+O teste do preview verifica a igualdade de bytes das cópias PNG no repositório. O catálogo Android usa um vetor próprio para Google One. O preview mantém os 34 serviços e suas imagens. O mecanismo de identificação continua visual, inclusive nas transações do extrato já categorizadas como assinatura. Nomes desconhecidos e cobranças ambíguas conservam o ícone genérico.
+
+## Ampliação do catálogo Android
+
+O catálogo Android tem 46 marcas, incluindo MUBI, Nebula, SoundCloud, Audible, Patreon, Proton Drive, Figma, Todoist, Perplexity, Claude, 1Password e Bitwarden. Os novos vetores e as cores vêm do mesmo [commit do Simple Icons](https://github.com/simple-icons/simple-icons/tree/32e030086fdc605196391aab28519b14dc4295b4/icons), sob CC0. Cada vetor conserva a cor de referência. As placas claras ou escuras foram escolhidas pelo contraste com o símbolo.
+
+Google One usa o numeral multicolorido da [arte oficial do Google](https://ssl.gstatic.com/subscriptions/management/home/logo_one_48dp_1147f17d6d2f67ab3a9ce3c55600631b.svg) em um vetor Android com fundo transparente. Identificadores e descrições ambíguas como `AMAZON` continuam sem correspondência específica.
 
 ## Manutenção e testes
 

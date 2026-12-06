@@ -1,5 +1,17 @@
 # Changelog
 
+## Em desenvolvimento
+
+- A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
+
+## 0.46.1 — regras e conexão bancária
+
+- No editor de regras, o rótulo **Atual** indica a categoria salva e os ícones têm mais espaço ao lado do seletor.
+- O catálogo Android passa de 34 para 46 marcas e exibe o símbolo multicolorido do Google One com fundo transparente.
+- A edição de uma regra preserva a seleção se a gravação falhar. Exportar backup indica a operação em andamento, e Voltar em Open Finance retorna a Dados e privacidade.
+- Movimentações de investimentos aceitam títulos longos já presentes nas posições.
+- O portal do Open Finance limita o tempo de inicialização da Pluggy e mantém a mensagem de retorno visível. A desconexão continua pendente até o provedor confirmar a remoção.
+
 ## 0.46.0 — categorias e próximas cobranças
 
 - No Resumo, permite selecionar fatias ou itens da legenda, alternar valores e percentuais e abrir os lançamentos no Extrato com o filtro aplicado.

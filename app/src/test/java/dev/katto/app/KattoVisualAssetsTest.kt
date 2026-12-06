@@ -58,9 +58,14 @@ class KattoVisualAssetsTest {
     }
 
     @Test fun catalogAndAnalyticalColorsRemainStable() {
-        assertEquals(34, subscriptionCatalog.size)
-        assertEquals(34, subscriptionCatalog.map { it.id }.toSet().size)
+        assertEquals(46, subscriptionCatalog.size)
+        assertEquals(subscriptionCatalog.size, subscriptionCatalog.map { it.id }.toSet().size)
+        assertTrue(subscriptionCatalog.all { it.hasIcon })
         assertEquals("netflix", searchSubscriptions("Netflix").single().id)
+        assertEquals("protondrive", searchSubscriptions("Proton Drive").single().id)
+        assertEquals("claude", subscriptionFor("ANTHROPIC CLAUDE", "subscriptions", "expense")?.id)
+        assertEquals("audible", subscriptionVisualFor("AUDIBLE", "bank-services", "expense")?.id)
+        assertNull(subscriptionVisualFor("AMAZON", "bank-services", "expense"))
         assertTrue(searchSubscriptions("qqqzzzz").isEmpty())
         assertEquals(6, listOf("home","leisure","food","health","transport","subscriptions").map{categoryChartColor(it,true)}.toSet().size)
         assertEquals(6, listOf("home","leisure","food","health","transport","subscriptions").map{categoryChartColor(it,false)}.toSet().size)

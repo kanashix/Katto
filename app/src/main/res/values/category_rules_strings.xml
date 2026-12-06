@@ -21,6 +21,7 @@
     <string name="category_rule_delete_message">A regra deixará de classificar movimentos semelhantes. Os movimentos sem revisão individual voltam à categoria identificada pelo banco; as categorias revisadas e os vínculos manuais são mantidos.</string>
     <string name="category_rule_delete_confirm">Excluir regra</string>
     <string name="category_rule_save">Salvar regra</string>
+    <string name="category_rule_save_failed">Não foi possível salvar a regra. Tente novamente.</string>
     <string name="category_rule_cancel">Cancelar</string>
     <string name="bank_category_scope_single">Só neste lançamento</string>
     <string name="bank_category_scope_similar">Aplicar a semelhantes</string>

@@ -11,8 +11,8 @@ android {
         applicationId = "dev.katto.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.46.0"
+        versionCode = 51
+        versionName = "0.46.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

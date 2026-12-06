@@ -1,6 +1,6 @@
 ---
 name: Katto
-description: Finanças pessoais em português; identidade atual compartilhada pelo preview v7 e Android 0.8.0.
+description: Finanças pessoais em português com temas claro e escuro no Android e na prévia v7.
 colors:
   teal: "#F22F16"
   barley: "#E2E7EA"
@@ -79,11 +79,11 @@ components:
     padding: "24px"
 ---
 
-# Sistema visual Katto — revisão 0.3
+# Sistema visual Katto
 
 ## Overview
 
-**Escopo atual:** desde Android 0.8.0, a paleta de quatro cores no frontmatter é a atual. As chaves `teal/barley/mercury/firefly` são aliases legados compatíveis com `Theme.kt`, agora representando Red/Platinum/Black Olive/Rich Black. As descrições originais abaixo e seções 0.3/0.6 são históricas; as revisões web 07 e Android 0.8.0 prevalecem. Os tokens analíticos e marcas são exceções autorizadas à paleta da interface. A tipografia nativa segue Material 3 com Figtree desde o Android 0.24.0. `Theme.kt` define os papéis da tipografia nativa.
+**Escopo atual.** A prévia v7 e a paleta Original do Android partem de Red, Platinum, Black Olive e Rich Black. As chaves `teal/barley/mercury/firefly` no cabeçalho são aliases legados. No Android, Brasa, Maré e Musgo são opções de aparência e também têm versões clara e escura. `Theme.kt` resolve os papéis de cor e a tipografia Material 3 com Figtree. As seções numeradas registram revisões históricas.
 
 
 **Creative North Star: "Seguir estritamente a paleta do usuário."**
@@ -99,9 +99,11 @@ Interface de operação financeira pessoal em português. A direção confirmada
 
 ## Colors
 
-Teal Green fornece ação e seleção; Barley White oferece o fundo quente; Mercury separa superfícies secundárias; Firefly define texto, contornos e superfícies escuras. Os quatro HEX no frontmatter são a fonte normativa. O RGB impresso para Teal Green diverge do HEX: o valor adotado corresponde a `(4, 112, 78)`.
+Red é o acento da paleta Original. Platinum e Rich Black ancoram os fundos e o texto, com superfícies neutras derivadas e contornos definidos pelo tema. Os papéis de ação e texto são resolvidos por aparência para preservar a leitura.
 
-Os temas redistribuem os mesmos tokens. Não gerar rampas adicionais ou cores exclusivas de categoria. Sinais, ícones, texto, contornos e padrões distinguem despesas, receitas e estados sem depender apenas de cor. Transparência do backdrop usa Firefly; ela não constitui uma quinta cor de marca.
+Gráficos usam cores analíticas próprias e repetem a categoria por nome e ícone. Avisos e status combinam cor e texto. Logos de assinaturas usam a arte ou a cor de referência de cada serviço e os desenhos da interface seguem Solar Linear. [Catálogo e fontes das marcas](docs/design/subscription-catalog.md).
+
+No editor de regras, **Atual** acompanha a categoria salva. Uma tentativa de gravação que falha preserva a seleção e mostra o erro no editor. Na prévia web, o link de salto recebe o primeiro foco pelo teclado e leva ao conteúdo principal. O progresso da meta usa transformação visual com a opção de redução de movimento respeitada.
 
 ## Typography
 

@@ -98,7 +98,7 @@ export function createPluggyReader(
         cached = undefined;
         throw unavailable();
       }
-      if (response.status === 404) throw new ProviderError('provider_not_found', false);
+      if (response.status === 404 && path !== '/auth') throw new ProviderError('provider_not_found', false);
       if (!response.ok) throw unavailable();
       if (discardResponse) {
         void response.body?.cancel().catch(() => undefined);

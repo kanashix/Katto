@@ -115,7 +115,7 @@
     ],
     "sources": {
       "designDocument": "DESIGN.md",
-      "designSha256": "53048c9ccf566644c8747c90862ab8aeb529936b1f0ef6330f28cb36aae0f406",
+      "designSha256": "50a96d0e16bb15cc570a383bc597cfa878103139512c3ef165a6812e68ffaea6",
       "activeWebPreview": "preview/v7/index.html",
       "webTokens": "preview/v7/tokens.json",
       "webStyles": "preview/v7/styles.css",

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -106,7 +107,7 @@ internal fun KattoTabs(
             val fill = if (style == KattoTabStyle.PILL) colors.primary else colors.surfaceContainerHighest
             Box(Modifier.matchParentSize()) {
                 Surface(
-                    modifier = Modifier.offset(x = offset).width(slotWidth).fillMaxHeight(),
+                    modifier = Modifier.offset { IntOffset(offset.roundToPx(), 0) }.width(slotWidth).fillMaxHeight(),
                     shape = shape,
                     color = fill,
                     border = if (style == KattoTabStyle.SEGMENT) androidx.compose.foundation.BorderStroke(1.dp, colors.outline) else null,
@@ -135,7 +136,7 @@ internal fun KattoTabs(
         }
         if (!framed) {
             HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = colors.outlineVariant)
-            Box(Modifier.align(Alignment.BottomStart).offset(x = offset).width(slotWidth).height(2.dp).background(colors.primary))
+            Box(Modifier.align(Alignment.BottomStart).offset { IntOffset(offset.roundToPx(), 0) }.width(slotWidth).height(2.dp).background(colors.primary))
         }
 
     }

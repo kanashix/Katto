@@ -1006,7 +1006,9 @@ fun CardsScreen(
             item { Text("Catálogo de assinaturas",style=MaterialTheme.typography.titleLarge) }
             item { Text("Marcas ajudam a reconhecer cobranças. A identificação não confirma contratação ou cancelamento.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             item { OutlinedTextField(catalogSearch,{catalogSearch=it},label={Text("Buscar assinatura")},leadingIcon={KattoIcon("search")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
-            item { TextButton(onClick={catalogExpanded=!catalogExpanded}){Text(if(catalogExpanded) "Ocultar catálogo" else "Ver ${subscriptionCatalog.size} serviços")} }
+            if (catalogSearch.isBlank()) {
+                item { TextButton(onClick={catalogExpanded=!catalogExpanded}){Text(if(catalogExpanded) "Ocultar catálogo" else "Ver ${subscriptionCatalog.size} serviços")} }
+            }
             if(catalogExpanded || catalogSearch.isNotBlank()) {
                 val matches=searchSubscriptions(catalogSearch)
                 if(matches.isEmpty()) item { Text("Nenhuma assinatura encontrada. Tente outro nome.") }
@@ -1157,7 +1159,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         }
     }
 }
-@Composable fun SettingsScreen(onBackup:()->Unit,onRestore:()->Unit,onImportOfx:()->Unit,importingOfx:Boolean,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
+@Composable fun SettingsScreen(onBackup:()->Unit,exportingBackup:Boolean,onRestore:()->Unit,onImportOfx:()->Unit,importingOfx:Boolean,notificationsEnabled:Boolean,notificationsAllowed:Boolean,onNotificationSettings:()->Unit,onDisableNotifications:()->Unit,onNotifications:()->Unit,onOpenFinance:()->Unit) {
     val context = LocalContext.current
     val version = remember(context) {
         @Suppress("DEPRECATION")
@@ -1169,7 +1171,13 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{HorizontalDivider()}
         item{Heading("Backup")}
         item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
-        item{Button(onClick=onBackup,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("upload"),null);Spacer(Modifier.width(Space.sm));Text("Exportar backup")}}
+        item {
+            Button(onClick = onBackup, enabled = !exportingBackup, modifier = Modifier.fillMaxWidth()) {
+                Icon(kattoIconVector("upload"), null)
+                Spacer(Modifier.width(Space.sm))
+                Text(stringResource(if (exportingBackup) R.string.backup_export_running else R.string.backup_export_action))
+            }
+        }
         item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
         item{HorizontalDivider()}
         item {

@@ -6,6 +6,8 @@
     <string name="backup_invalid_file">O arquivo está incompleto ou contém dados inválidos. Escolha outro backup do Katto.</string>
     <string name="backup_incompatible">O formato ou a versão do backup é incompatível. Escolha um backup compatível do Katto.</string>
     <string name="backup_export_failed">Não foi possível salvar o backup. Escolha outro local e tente novamente.</string>
+    <string name="backup_export_action">Exportar backup</string>
+    <string name="backup_export_running">Exportando backup…</string>
     <string name="backup_read_failed">Não foi possível abrir o backup. Confira se você tem acesso ao arquivo e tente novamente.</string>
     <string name="backup_restore_failed">Não foi possível restaurar o backup. Confira o espaço disponível e tente novamente.</string>
     <string name="investment_archive">Arquivar posição</string>

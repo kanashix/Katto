@@ -740,6 +740,21 @@ class FinanceStoreTest {
         assertEquals(expectedEntries, store.read().entries)
     }
 
+    @Test fun investmentContributionAcceptsMaximumLengthPositionName() {
+        val name = "Reserva de longo prazo ".repeat(8).take(160).trimEnd()
+        store.saveInvestment(Investment("fund", name, 1_000, 1_200))
+        store.contributeInvestment("fund", 500)
+
+        val snapshot = store.read()
+        assertEquals(name, snapshot.investments.single().name)
+        assertEquals(1_500L, snapshot.investments.single().contributed)
+        assertEquals(1_700L, snapshot.investments.single().current)
+        val transfer = snapshot.entries.single()
+        assertEquals("investment:fund", transfer.assetId)
+        assertEquals(500L, transfer.amount)
+        assertEquals(160, transfer.title.length)
+    }
+
     @Test fun legacyBackupRestoresUiDefaultsAndClearsPreviousLayout() {
         store.saveEntry(expense())
         store.saveCard(Card("card", "Cartão", 100_000, 20, 5, color = "#112233"))
