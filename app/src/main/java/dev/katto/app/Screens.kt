@@ -4,10 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,22 +30,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
-import kotlin.math.atan2
-import kotlin.math.roundToInt
 
 internal val ScreenHorizontalPadding = Space.lg
 internal const val ALL_SPENDING_CATEGORIES = ""
@@ -219,106 +216,69 @@ fun AccountSummaryRow(title: String, value: String, icon: ImageVector, supportin
     }
 }
 
-internal data class SpendingArc(val id: String, val start: Float, val sweep: Float)
-
-internal fun spendingArcs(spending: Map<String, Long>, total: Long): List<SpendingArc> {
-    if (total <= 0L) return emptyList()
-    var start = 0f
-    return spending.map { (id, value) ->
-        val sweep = (value.toDouble() / total * 360).toFloat()
-        val gap = if (spending.size == 1) 0f else minOf(5f, sweep * 0.2f)
-        SpendingArc(id, start + gap / 2, sweep - gap).also { start += sweep }
-    }
-}
-
-internal fun spendingArcAt(
-    arcs: List<SpendingArc>, x: Float, y: Float, ringRadius: Float, hitHalfWidth: Float,
-): String? {
-    val distanceSquared = x * x + y * y
-    val inner = (ringRadius - hitHalfWidth).coerceAtLeast(0f)
-    val outer = ringRadius + hitHalfWidth
-    if (distanceSquared < inner * inner || distanceSquared > outer * outer) return null
-    val angle = ((Math.toDegrees(atan2(y.toDouble(), x.toDouble())) + 450) % 360).toFloat()
-    return arcs.firstOrNull { angle >= it.start && angle < it.start + it.sweep }?.id
-}
-
 @Composable
 fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Unit = {}) {
     val spending = remember(s.entries, m) { Finance.spendingByCategory(s.entries, m) }
     val total = spending.values.sum()
-    val arcs = remember(spending, total) { spendingArcs(spending, total) }
-    var selection by rememberSaveable(m.toString()) { mutableStateOf<String?>(null) }
-    val selectedId = selection?.takeIf(spending::containsKey)
-    var showPercent by rememberSaveable { mutableStateOf(false) }
-    val selectedAmount = spending[selectedId] ?: total
-    val selectedName = selectedId?.let { categoryName(s, it) } ?: stringResource(R.string.spending_total)
-    val chartDescription = stringResource(R.string.spending_distribution)
-    val chartContour = MaterialTheme.colorScheme.surfaceContainerLow
-    val isDarkChart = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = colors.background.luminance() < 0.5f
+    val categories = remember(s.categories) { s.categories.associateBy(Category::id) }
+    val percent = remember {
+        NumberFormat.getPercentInstance(Locale.forLanguageTag("pt-BR")).apply { maximumFractionDigits = 1 }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         MonthlyFlowChart(s, m)
-        if (total == 0L) {
-            Text("As despesas cadastradas aparecerão aqui, com valores e categorias.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (total <= 0L) {
+            Text(stringResource(R.string.spending_empty), color = colors.onSurfaceVariant)
             return@Column
         }
         HorizontalDivider()
-        Box(Modifier.fillMaxWidth().heightIn(min = 232.dp), contentAlignment = Alignment.Center) {
-            Canvas(
-                Modifier.widthIn(max = 216.dp).fillMaxWidth().aspectRatio(1f)
-                    .pointerInput(arcs) {
-                        detectTapGestures { point ->
-                            val center = size.width / 2f
-                            spendingArcAt(arcs, point.x - center, point.y - center, center - 10.dp.toPx(), 24.dp.toPx())
-                                ?.let { selection = if (selection == it) null else it }
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(stringResource(R.string.spending_total), style = MaterialTheme.typography.bodyMedium)
+            Text(money(total), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.spending_period_description), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+        }
+        Column {
+            spending.forEach { (id, amount) ->
+                val share = (amount.toDouble() / total).coerceIn(0.0, 1.0)
+                val icon = categories[id]?.icon?.takeUnless { it == "category" }?.let(::categoryIcon)
+                    ?: kattoIconVector(ledgerEntryIcon(id, "expense", false))
+                val color = categoryChartColor(id, isDark)
+                val track = lerp(colors.surfaceContainerLow, colors.onSurface, 0.12f)
+                val participation = if (share > 0 && share < 0.001) "<${percent.format(0.001)}" else percent.format(share)
+                HorizontalDivider(color = track)
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl).clip(ShapeTokens.small)
+                        .clickable(role = Role.Button, onClick = { onCategoryEntries(id) }).padding(Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    Box(
+                        Modifier.size(Space.xl).background(lerp(colors.surfaceContainerLow, color, 0.04f), ShapeTokens.small),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(icon, null, Modifier.size(Space.md), tint = color) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        ) {
+                            Text(categoryName(s, id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(money(amount), style = MaterialTheme.typography.titleSmall.withTabularDigits())
+                                Text(participation, style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = colors.onSurfaceVariant)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(Space.xs).clip(ShapeTokens.micro).background(track)) {
+                            Box(Modifier.fillMaxWidth(share.toFloat()).fillMaxHeight().background(color, ShapeTokens.micro))
                         }
                     }
-                    .semantics { contentDescription = chartDescription },
-            ) {
-                val stroke = 20.dp.toPx()
-                val inset = stroke / 2
-                val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-                val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-                arcs.forEach { arc ->
-                    val width = if (arc.id == selectedId) stroke + 4.dp.toPx() else stroke
-                    val start = arc.start - 90f
-                    drawArc(chartContour, start, arc.sweep, false, topLeft, arcSize,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width + 2.dp.toPx()))
-                    drawArc(categoryChartColor(arc.id, isDarkChart), start, arc.sweep, false, topLeft, arcSize,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width))
-                }
-            }
-            Column(Modifier.width(152.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(selectedName, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Text(money(selectedAmount), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Text(if (selectedId == null) stringResource(R.string.spending_period_description)
-                    else stringResource(R.string.spending_share, (selectedAmount.toDouble() / total * 100).roundToInt()),
-                    style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Box(Modifier.weight(1f)) {
-                KattoTabs(listOf(stringResource(R.string.spending_reais), stringResource(R.string.spending_percent)),
-                    if (showPercent) 1 else 0, { showPercent = it == 1 }, KattoTabStyle.SEGMENT)
-            }
-            TextButton(onClick = { onCategoryEntries(selectedId) }) { Text(stringResource(R.string.spending_view_entries)) }
-        }
-        val categories = remember(s.categories) { s.categories.associateBy(Category::id) }
-        spending.forEach { (id, amount) ->
-            val selected = id == selectedId
-            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, shape = ShapeTokens.control) {
-                Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl)
-                    .selectable(selected = selected, role = Role.Button, onClick = { selection = if (selected) null else id })
-                    .padding(Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Box(Modifier.size(Space.sm).background(categoryChartColor(id, isDarkChart), ShapeTokens.micro))
-                    val mapping = categories[id]?.icon?.takeUnless { it == "category" }
-                    Icon(mapping?.let(::categoryIcon) ?: kattoIconVector(ledgerEntryIcon(id, "expense", false)), null, Modifier.size(Space.md))
-                    Text(categoryName(s, id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(if (showPercent) "${(amount.toDouble() / total * 100).roundToInt()}%" else money(amount),
-                        style = MaterialTheme.typography.titleSmall.withTabularDigits())
+                    Icon(kattoIconVector("right"), null, Modifier.size(Space.md), tint = colors.onSurfaceVariant)
                 }
             }
         }
-        Text("Despesas manuais e bancárias confirmadas em BRL. Transferências e faturas não repetem o gasto; estornos ficam separados no extrato.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { onCategoryEntries(null) }) { Text(stringResource(R.string.spending_view_entries)) }
+        Text(stringResource(R.string.spending_coverage), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 

@@ -2,7 +2,6 @@ package dev.katto.app
 
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SpendingDrillDownTest {
@@ -26,15 +25,17 @@ class SpendingDrillDownTest {
         assertEquals(mapOf("food" to 3500L, "personal" to 2000L), Finance.spendingByCategory(rows, month))
     }
 
-    @Test fun tapTargetsUseTheDrawnArcAnglesAndIgnoreTheCenterAndGaps() {
-        val arcs = spendingArcs(linkedMapOf("home" to 60L, "food" to 30L, "leisure" to 10L), 100)
-        assertEquals("home", spendingArcAt(arcs, 95f, 0f, 95f, 24f))
-        assertEquals("food", spendingArcAt(arcs, -95f, 0f, 95f, 24f))
-        assertEquals("leisure", spendingArcAt(arcs, -30f, -90f, 95f, 24f))
-        assertNull(spendingArcAt(arcs, 0f, 0f, 95f, 24f))
-        assertNull(spendingArcAt(arcs, 0f, -95f, 95f, 24f))
-        assertNull(spendingArcAt(arcs, 120f, 0f, 95f, 24f))
-        val single = spendingArcs(mapOf("home" to 10L), 10)
-        assertEquals("home", spendingArcAt(single, 0f, -95f, 95f, 24f))
+    @Test fun categoriesRankBySpendingAndRetainOneCentEntries() {
+        val month = YearMonth.of(2026, 12)
+        val expense = Entry(id = "tiny", title = "Tarifa", amount = 1L, kind = "expense",
+            date = "2026-12-10", category = "other", paid = true)
+        val rows = listOf(
+            expense,
+            expense.copy(id = "rent", title = "Aluguel", category = "home", amount = 194_400L),
+            expense.copy(id = "market", title = "Mercado", category = "food", amount = 20_000L),
+        )
+
+        assertEquals(listOf("home" to 194_400L, "food" to 20_000L, "other" to 1L),
+            Finance.spendingByCategory(rows, month).toList())
     }
 }

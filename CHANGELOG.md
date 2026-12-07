@@ -4,6 +4,11 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.47.0 — gastos por categoria no Android
+
+- O Resumo mostra barras em ordem de gasto, com o ícone, o valor e a participação de cada categoria. O comprimento de cada barra representa sua parcela do total do mês.
+- Tocar na linha abre o Extrato com a categoria selecionada, no mesmo mês. **Ver todas as despesas** abre o conjunto de lançamentos contabilizados no gráfico.
+
 ## 0.46.3 — sincronização no Extrato Android
 
 - A faixa do Extrato bancário mostra **Atualizado**, **Atualizando…** e **Falha ao atualizar** com texto e ícones Keyline. A última cópia verificada continua visível durante a tentativa e após uma falha.

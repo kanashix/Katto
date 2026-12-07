@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="spending_total">Total do mês</string>
-    <string name="spending_distribution">Distribuição dos gastos por categoria</string>
+    <string name="spending_total">Total de despesas no mês</string>
     <string name="spending_period_description">Previstos e realizados</string>
-    <string name="spending_share">%1$d%% dos gastos</string>
-    <string name="spending_reais">R$</string>
-    <string name="spending_percent" formatted="false">%</string>
-    <string name="spending_view_entries">Ver lançamentos</string>
+    <string name="spending_view_entries">Ver todas as despesas</string>
+    <string name="spending_empty">As despesas cadastradas aparecerão aqui, com valores e categorias.</string>
+    <string name="spending_coverage">Despesas manuais e bancárias confirmadas em BRL. Transferências e faturas não repetem o gasto; estornos ficam separados no extrato.</string>
     <string name="spending_scope">Gastos do gráfico</string>
     <string name="manage_category_rules">Regras de categorização</string>
     <string name="category_rules_load_error">Não foi possível abrir as regras.</string>
