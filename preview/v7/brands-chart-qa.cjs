@@ -35,13 +35,8 @@ const issues = [];
       for (const width of [320, 360, 1280]) {
         await page.setViewportSize({ width, height: width === 360 ? 1200 : width > 600 ? 1080 : 800 });
         await page.goto(url('Gráficos', theme));
-        const card = page.locator('.donut-wrap').locator('..');
-        const ring = await card.evaluate(element => {
-          const total = element.querySelector('.donut-center .money').textContent;
-          const firstSegment = element.querySelector('[data-chart-category]');
-          const svg = element.querySelector('.donut-wrap svg');
-          const amount = element.querySelector('.donut-center .money');
-          const ringInnerDiameter = (2 * Number(firstSegment.getAttribute('r')) - parseFloat(getComputedStyle(firstSegment).strokeWidth)) * svg.getBoundingClientRect().width / 208;
+        const card = page.locator('section').filter({ has: page.locator('.spending-chart') });
+        const chart = await card.evaluate(element => {
           const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
           function luminance(color) {
             context.fillStyle = color;
@@ -51,58 +46,48 @@ const issues = [];
               .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
               .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
           }
-          const background = luminance(getComputedStyle(element).backgroundColor);
-          const parts = [...element.querySelectorAll('[data-chart-category]')].map(segment => {
-            const id = segment.dataset.chartCategory;
-            const legend = element.querySelector(`button[data-segment="${CSS.escape(id)}"]`);
-            const swatch = legend?.querySelector('.swatch-dot');
-            const color = getComputedStyle(segment).stroke;
-            const foreground = luminance(color);
+          const rows = [...element.querySelectorAll('.spending-row')].map(row => {
+            const icon = row.querySelector('.spending-icon');
+            const fill = row.querySelector('.spending-bar > span');
+            const color = getComputedStyle(fill).backgroundColor;
+            const ink = luminance(getComputedStyle(icon).color);
+            const background = luminance(getComputedStyle(icon).backgroundColor);
             return {
-              id,
+              id: row.dataset.openCategory,
               color,
-              contrast: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
-              colorLegend: swatch && getComputedStyle(swatch).backgroundColor,
-              value: legend?.querySelector('.money').textContent,
-              percent: legend?.querySelector('.legend-percent').textContent,
-              label: segment.getAttribute('aria-label'),
-              dash: parseFloat(segment.getAttribute('stroke-dasharray')),
-              target: legend?.getBoundingClientRect().height || 0,
-              overflow: legend && legend.scrollWidth > legend.clientWidth + 1,
+              iconColor: getComputedStyle(icon).color,
+              iconContrast: (Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05),
+              icon: !!icon.querySelector('svg'),
+              share: parseFloat(fill.style.width),
+              barError: Math.abs(fill.parentElement.clientWidth * parseFloat(fill.style.width) / 100 - fill.getBoundingClientRect().width),
+              target: row.getBoundingClientRect().height,
+              overflow: row.scrollWidth > row.clientWidth + 1,
             };
           });
-          return { total, parts, amountFits: amount.getBoundingClientRect().width <= ringInnerDiameter + 1, horizontalOverflow: element.scrollWidth > element.clientWidth + 1 };
+          return {total: element.querySelector('.spending-total .money').textContent, rows};
         });
-        assert.match(ring.total, /4\.176,40/);
-        assert.equal(ring.parts.length, 6);
-        assert.equal(new Set(ring.parts.map(part => part.color)).size, 6);
-        assert.equal(ring.horizontalOverflow, false);
-        if (!ring.amountFits) issues.push(`Valor cruza anel em ${width}px / ${theme}`);
-        for (const part of ring.parts) {
-          assert.equal(part.color, part.colorLegend, part.id);
-          assert(part.label.includes(part.value), part.id);
-          assert(part.label.includes(part.percent.replace('%', ' por cento')), part.id);
-          assert(part.dash > 0, part.id);
-          if (part.contrast < 3) issues.push(`Contraste ${part.id} ${part.contrast.toFixed(2)}:1 em ${theme}`);
-          assert(part.target >= 44, part.id);
-          assert.equal(part.overflow, false, part.id);
+        assert.match(chart.total, /4\.176,40/);
+        assert.equal(chart.rows.length, 6);
+        assert.equal(new Set(chart.rows.map(row => row.color)).size, 6);
+        assert.ok(Math.abs(chart.rows[0].share - 180000 / 417640 * 100) < 0.001);
+        assert.ok(Math.abs(chart.rows.reduce((sum, row) => sum + row.share, 0) - 100) < 0.01);
+        for (const [index, row] of chart.rows.entries()) {
+          assert.equal(row.color, row.iconColor, row.id);
+          assert.ok(row.icon && row.target >= 48, row.id);
+          assert.ok(row.barError <= 1, row.id);
+          assert.equal(row.overflow, false, row.id);
+          if (row.iconContrast < 3) issues.push(`Contraste do ícone ${row.id}: ${row.iconContrast.toFixed(2)}:1 em ${theme}`);
+          if (index) assert.ok(chart.rows[index - 1].share >= row.share);
         }
-        const home = card.locator('button[data-segment="home"]');
-        await home.focus();
-        await home.press('Enter');
-        assert.equal(await home.getAttribute('aria-pressed'), 'true');
-        assert.match(await card.locator('.donut-center').innerText(), /Moradia/);
-        if (!await home.evaluate(element => element === document.activeElement)) {
-          issues.push(`Legenda perde foco após Enter em ${width}px / ${theme}`);
-        }
-        await home.press('Space');
-        assert.equal(await home.getAttribute('aria-pressed'), 'false');
         if (screenshots && (width === 360 || width === 1280)) {
-          await page.locator('.donut-center .money').evaluate(element => {
-            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          });
-          await card.screenshot({ path: path.join(screenshots, `katto-chart-${theme}${width === 1280 ? '-desktop' : ''}.png`) });
+          await card.screenshot({path:path.join(screenshots,`katto-chart-${theme}${width === 1280 ? '-desktop' : ''}.png`)});
         }
+        const home = card.locator('.spending-row[data-open-category="home"]');
+        await home.focus();
+        assert.ok(await home.evaluate(element => element.matches(':focus-visible')));
+        await home.press('Enter');
+        await page.getByRole('button', {name:'Remover filtro Moradia'}).waitFor();
+        assert.ok(await page.locator('.app-title').evaluate(element => element === document.activeElement));
 
         await page.goto(url('Assinaturas', theme));
         const brand = page.locator('[data-entry="subscription"] img');
@@ -168,11 +153,20 @@ const issues = [];
       localStorage.setItem(key, JSON.stringify(data));
     });
     await page.reload();
-    const tinySegment = page.locator('[data-chart-category="other"]');
-    if (parseFloat(await tinySegment.getAttribute('stroke-dasharray')) <= 0) {
-      issues.push('Segmento de R$ 0,01 perdeu todo o comprimento por causa da lacuna fixa');
-    }
-    assert.match(await page.locator('button[data-segment="other"]').innerText(), /0,01/);
+    const tinyCategory = page.locator('.spending-row[data-open-category="other"]');
+    assert.match(await tinyCategory.innerText(), /0,01.*<0,1%/s);
+    assert.equal(await tinyCategory.locator('.spending-icon svg').count(), 1);
+    await tinyCategory.click();
+    await page.locator('#ledger-list [data-entry="qa-small"]').waitFor();
+    await page.evaluate(() => {
+      const key = 'katto-preview-v7';
+      const data = JSON.parse(localStorage.getItem(key) || '{}');
+      localStorage.setItem(key, JSON.stringify({...data,hide:true}));
+    });
+    await page.goto(url('Gráficos', 'dark'));
+    assert.equal(await page.locator('.spending-bar, .spending-amount small').count(), 0);
+    assert.match(await page.locator('.spending-total').innerText(), /••••/);
+    assert.equal(await page.locator('.spending-row').count(), 7);
 
     await page.goto(url('Extrato', 'dark'));
     assert.equal(await page.locator('[data-entry="subscription"] img').getAttribute('src'), 'assets/brands/netflix.svg');

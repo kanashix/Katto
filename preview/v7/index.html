@@ -90,7 +90,7 @@
   const defaults={theme:'system',hide:false,categories:defaultCategories,order:['evolution','accounts','upcoming','categories'],hidden:[],excludedCategories:[],card:{name:'Meu cartão',color:'#F22F16'},custom:{},bankRules:{},bankCategories:{},goals:[{id:'reserve-emergency',name:'Reserva de emergência',saved:200000,target:1000000,targetDate:''},{id:'reserve-trip',name:'Próxima viagem',saved:85000,target:300000,targetDate:'2027-06-30'}],goalTransfers:[]};
   defaults.bankRules[ruleKey(bankExamples[0].name)]='food';
   let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch(_){/* Navegadores privados podem bloquear persistência. */}
-  const state={...JSON.parse(JSON.stringify(defaults)),...saved,page:'Resumo',month:1,filter:'Todos',search:'',selectedCategory:null,calendarDay:13,reorderCategories:false,categoryMode:'list',origin:'Todas',categoryFilter:'Todas',goalTab:'reserves'};
+  const state={...JSON.parse(JSON.stringify(defaults)),...saved,page:'Resumo',month:1,filter:'Todos',search:'',calendarDay:13,reorderCategories:false,categoryMode:'list',origin:'Todas',categoryFilter:'Todas',goalTab:'reserves'};
   if(!state.bankCategories || typeof state.bankCategories!=='object')state.bankCategories={};
   if(!state.bankRules || typeof state.bankRules!=='object')state.bankRules={};
   // Older previews stored one correction per example across all three months.
@@ -140,7 +140,6 @@
     :`<span class="circle-icon" style="background:${paletteVar(color)};color:${paletteVar(cardInk(color))}">${svg(icon)}</span>`;
   const dateOf=day=>`2026-${String(state.month+10).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   const displayDate=date=>`${date.slice(8,10)}/${date.slice(5,7)}`;
-  let chartMeasure='amount';
   const ledgerCount=count=>count===1?'1 lançamento neste mês':count+' lançamentos neste mês';
   const studyCharges=()=>subscriptionExamples
     .filter(e=>!e.annual||state.month===1)
@@ -212,8 +211,36 @@
   const chartSlots={home:1,leisure:2,food:3,health:4,transport:5,subscriptions:6,income:7,other:8};
   const chartSlot=id=>chartSlots[id]||([...String(id)].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,0)%8+1);
   const chartColor=id=>`var(--chart-${chartSlot(id)})`;
-  function donut(){const list=spending(),total=list.reduce((n,c)=>n+c.amount,0),selected=list.find(c=>c.id===state.selectedCategory);let acc=0;const circumference=2*Math.PI*83;const segments=list.map(c=>{const share=c.amount/total*100,start=acc;acc+=share;return `<circle class="donut-outline" cx="104" cy="104" r="83" stroke-dasharray="${share/100*circumference-Math.min(3,share/100*circumference*.25)} ${circumference}" stroke-dashoffset="${-start/100*circumference}"/><circle class="donut-segment ${selected?.id===c.id?'selected':''}" data-chart-category="${esc(c.id)}" data-segment="${esc(c.id)}" cx="104" cy="104" r="83" stroke="${chartColor(c.id)}" stroke-dasharray="${share/100*circumference-Math.min(3,share/100*circumference*.25)} ${circumference}" stroke-dashoffset="${-start/100*circumference}" aria-label="${esc(c.name)}: ${state.hide?'valor oculto':money(c.amount)}, ${Math.round(share)} por cento"/>`;}).join('');return `<div class="donut-wrap"><svg viewBox="0 0 208 208" aria-label="Distribuição dos gastos por categoria" role="group"><circle class="donut-track" cx="104" cy="104" r="83"/>${segments}</svg><div class="donut-center"><small>${selected?esc(selected.name):'Total do mês'}</small><strong class="money">${value(selected?selected.amount:total)}</strong><small>${selected?Math.round(selected.amount/total*100)+'% dos gastos':'Previstos e realizados'}</small></div></div> <div class="study-chart-controls"><div class="category-view-tabs" role="group" aria-label="Unidade do gráfico"><button data-chart-measure="amount" class="${chartMeasure==='amount'?'selected':''}" aria-pressed="${chartMeasure==='amount'}">R$</button><button data-chart-measure="percent" class="${chartMeasure==='percent'?'selected':''}" aria-pressed="${chartMeasure==='percent'}">% do total</button></div><button class="text-btn" data-open-category="${selected?.id||'Todas'}">Ver lançamentos${svg('right',16)}</button></div><div class="chart-legend">${list.map((c,index)=>`<button class="legend-row ${selected?.id===c.id?'selected':''}" data-segment="${c.id}" aria-pressed="${selected?.id===c.id}"><span class="swatch-dot" style="background:${chartColor(c.id)}"></span><span class="legend-label"><span class="chart-index">${index+1}</span>${svg(c.icon,15)}${esc(c.name)}</span><strong class="money">${chartMeasure==='percent'?Math.round(c.amount/total*100)+'%':value(c.amount)}</strong>${chartMeasure==='amount'?`<span class="legend-percent">${Math.round(c.amount/total*100)}%</span>`:''}</button>`).join('')}</div>`;}
-  function categoriesWidget(){return `<section><div class="section-head"><h2>Gastos por categoria</h2><button class="text-btn" data-page="Gráficos">Detalhes</button></div><div class="surface pad">${donut()}</div></section>`;}
+  const categoryPercentage=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
+  function spendingChart(){
+    const categories=spending().filter(category=>category.amount>0);
+    const total=categories.reduce((sum,category)=>sum+category.amount,0);
+    if(!total)return '<p class="chart-note">Nenhuma despesa neste mês.</p>';
+
+    const rows=categories.map(category=>{
+      const share=category.amount/total;
+      const percent=share<0.001?'<'+categoryPercentage.format(0.001):categoryPercentage.format(share);
+      return `<li>
+        <button type="button" class="spending-row" data-open-category="${esc(category.id)}" style="--spending-color:${chartColor(category.id)}">
+          <span class="spending-icon" aria-hidden="true">${svg(categoryIcon(category),18)}</span>
+          <span class="spending-name">${esc(category.name)}</span>
+          <span class="spending-amount"><strong class="money">${value(category.amount)}</strong>${state.hide?'':`<small>${esc(percent)}</small>`}</span>
+          <span class="spending-arrow" aria-hidden="true">${svg('right',16)}</span>
+          ${state.hide?'':`<span class="spending-bar" aria-hidden="true"><span style="width:${share*100}%"></span></span>`}
+        </button>
+      </li>`;
+    }).join('');
+    return `<div class="spending-chart">
+      <div class="spending-total">
+        <span>Total de despesas no mês</span>
+        <strong class="money">${value(total)}</strong>
+        <small>Previstas e realizadas</small>
+      </div>
+      <ul class="spending-list" aria-label="Despesas por categoria">${rows}</ul>
+      <button type="button" class="text-btn spending-all" data-open-category="Todas">Ver todas as despesas${svg('right',16)}</button>
+    </div>`;
+  }
+  function categoriesWidget(detail=false){return `<section><div class="section-head"><h2>Gastos por categoria</h2><button class="text-btn" data-page="${detail?'Categorias':'Gráficos'}">${detail?'Categorias':'Detalhes'}</button></div><div class="surface pad">${spendingChart()}</div></section>`;}
   function overview(){const widgets={evolution,accounts,upcoming,categories:categoriesWidget};return state.order.filter(x=>!state.hidden.includes(x)).map(x=>widgets[x]()).join('')+`<button class="text-btn" style="margin:auto" data-page="Editar resumo">${svg('edit',16)} Personalizar resumo</button>`;}
   function filteredEntries(){return entries().filter(e=>(state.categoryFilter==='Todas'||e.category===state.categoryFilter)&&(state.origin==='Todas'||state.origin==='Bancários'&&e.bank||state.origin==='Manuais'&&!e.bank)&&(state.filter==='Todos'||(state.filter==='Receitas'&&e.kind==='income')||(state.filter==='Despesas'&&e.kind==='expense')||(state.filter==='Pendentes'&&!e.paid))&&e.name.toLowerCase().includes(state.search.toLowerCase())).sort((a,b)=>b.day-a.day);}
   const demoSyncStates={
@@ -258,7 +285,7 @@
   function graphPage(){
     const t=totals(),max=Math.max(t.income,t.expense,t.projection,1),min=Math.min(0,t.projection),range=max-min,zero=max/range*100;
     const series=[[t.income,'var(--red)'],[t.expense,'var(--black)'],[t.projection,'var(--olive)']];
-    return `<section><div class="surface pad"><div class="section-head"><h2>O mês em perspectiva</h2></div><div class="comparison" role="img" aria-label="Receitas ${value(t.income)}, despesas ${value(t.expense)}, saldo previsto ${value(t.projection)}"><div class="zero-axis" style="top:${zero}%"><span>0</span></div>${series.map(([n,c])=>`<div class="bar-col"><div class="bar-fill" style="height:${Math.abs(n)/range*100}%;${n>=0?'bottom:'+(100-zero)+'%':'top:'+zero+'%'};border-radius:${n>=0?'var(--radius-lg) var(--radius-lg) 0 0':'0 0 var(--radius-lg) var(--radius-lg)'};background:${c}"></div></div>`).join('')}</div><div class="comparison-labels">${[[t.income,'Receitas'],[t.expense,'Despesas'],[t.projection,'Saldo previsto']].map(([n,l])=>`<div><strong class="money">${value(n)}</strong><span>${l}</span></div>`).join('')}</div><p class="chart-note">Valores previstos e realizados do cenário mensal, em reais. Saldo negativo é desenhado abaixo de zero.</p></div></section><section><div class="section-head"><h2>Para onde vai</h2><button class="text-btn" data-page="Categorias">Categorias</button></div><div class="surface pad">${donut()}<p class="chart-note">Selecione uma categoria para ver sua participação. O pagamento de uma fatura não repete o gasto.</p></div></section>`;
+    return `${categoriesWidget(true)}<section><div class="surface pad"><div class="section-head"><h2>O mês em perspectiva</h2></div><div class="comparison" role="img" aria-label="Receitas ${value(t.income)}, despesas ${value(t.expense)}, saldo previsto ${value(t.projection)}"><div class="zero-axis" style="top:${zero}%"><span>0</span></div>${series.map(([n,c])=>`<div class="bar-col"><div class="bar-fill" style="height:${Math.abs(n)/range*100}%;${n>=0?'bottom:'+(100-zero)+'%':'top:'+zero+'%'};border-radius:${n>=0?'var(--radius-lg) var(--radius-lg) 0 0':'0 0 var(--radius-lg) var(--radius-lg)'};background:${c}"></div></div>`).join('')}</div><div class="comparison-labels">${[[t.income,'Receitas'],[t.expense,'Despesas'],[t.projection,'Saldo previsto']].map(([n,l])=>`<div><strong class="money">${value(n)}</strong><span>${l}</span></div>`).join('')}</div><p class="chart-note">Valores previstos e realizados do cenário mensal, em reais. Saldo negativo é desenhado abaixo de zero.</p></div></section>`;
   }
   function walletCard(){return `<div class="wallet-card" style="--card-color:${paletteVar(state.card.color)};--card-ink:${paletteVar(cardInk(state.card.color))}"><div class="between"><span class="wallet-name">${svg('wallet',21)}${esc(state.card.name)}</span></div><div class="wallet-bottom"><div><small>Fatura de ${monthNames[state.month].toLowerCase()}</small><strong class="money">${value(totals().due)}</strong></div><span class="wallet-symbol" aria-hidden="true"></span></div></div>`;}
   function cards(){const remaining=6-state.month,used=entries().filter(e=>e.card).reduce((sum,e)=>sum+e.amount*(e.id==='installment'?remaining:1),0),limit=800000;return `<section>${walletCard()}<div class="wallet-info"><div><small>Vencimento</small><strong>18 de ${monthNames[state.month].toLowerCase()}</strong></div><div><small>Fechamento</small><strong>Dia 10 de cada mês</strong></div></div><div class="between small" style="margin-bottom:var(--space-2)"><span class="muted">Limite disponível</span><strong class="money">${value(Math.max(limit-used,0))}</strong></div><div class="progress"><span style="width:${Math.min(used/limit*100,100)}%"></span></div><p class="chart-note">${value(used)} em faturas abertas, incluindo parcelas futuras.</p><div class="actions-grid" style="margin-top:var(--space-4)"><button class="button secondary" data-action="edit-card">${svg('edit',17)}Editar cartão</button><button class="button outlined" data-action="card-info">${svg('info',17)}Ver parcelas</button></div></section><section><div class="section-head"><h2>Nesta fatura</h2></div>${entries().filter(e=>e.card).map(e=>transaction(e)).join('')}<div class="surface pad" style="margin-top:var(--space-4)"><div class="between"><span class="body-copy">Faturas ainda pendentes</span><strong>${remaining}</strong></div><p class="chart-note">Exemplo de parcelamento. O aplicativo Android registra os pagamentos; esta prévia não altera uma fatura real.</p></div></section>`;}
@@ -417,7 +444,7 @@
     document.body.dataset.screen=state.page;
     document.body.toggleAttribute('data-keyline-categories',keylineCategories());
     const renderers={Resumo:overview,Extrato:ledger,Agenda:calendar,Planejar:planner,Cartões:cards,Categorias:categoryPage,'Regras de categorização':rulesPage,'Editar resumo':feedEditor,Gráficos:graphPage,Cofrinhos:savings,Investimentos:investments,Recorrências:()=>recurring(false),Assinaturas:()=>recurring(true),'Dados e privacidade':settings,'Open Finance':openFinance,Entrar:loginPage};document.body.dataset.theme=state.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):state.theme;renderHeader();const retainedTabs=document.getElementById("ledger-tabs");const retainedFocus=retainedTabs?.contains(document.activeElement)?document.activeElement:null;if(ledgerTabsHost && ledgerTabsHost!==retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}if(retainedTabs)retainedTabs.remove();screen.innerHTML=(renderers[state.page]||overview)();if(retainedTabs && state.page==="Extrato")document.getElementById("ledger-tabs").replaceWith(retainedTabs);else if(retainedTabs){ledgerTabsControl?.unmount();ledgerTabsHost=null;ledgerTabsControl=null;}document.querySelectorAll('[data-page]').forEach(b=>{const nav=state.page==='Gráficos'?'Resumo':['Cartões','Categorias','Regras de categorização','Editar resumo','Cofrinhos','Investimentos','Recorrências','Assinaturas','Dados e privacidade','Open Finance','Entrar'].includes(state.page)?'Planejar':state.page;b.classList.toggle('active',b.closest('.aside-nav')?b.dataset.page===state.page:b.dataset.page===nav);if(b.closest('.bottom-nav'))b.setAttribute('aria-current',b.dataset.page===nav?'page':'false');});document.getElementById('fab').hidden=!['Resumo','Extrato','Agenda'].includes(state.page);initIcons();mountEaseControls();if(retainedFocus?.isConnected)retainedFocus.focus({preventScroll:true});}
-  function navigate(page){state.page=page;state.selectedCategory=null;state.reorderFeed=false;render();screen.scrollTop=0;screen.classList.remove('is-entering');void screen.offsetWidth;screen.classList.add('is-entering');announce('Tela '+page);}
+  function navigate(page){state.page=page;state.reorderFeed=false;render();screen.scrollTop=0;screen.classList.remove('is-entering');void screen.offsetWidth;screen.classList.add('is-entering');announce('Tela '+page);}
   function move(id,direction,kind){const list=kind==='order'?state.order:state.categories;const from=list.findIndex(x=>(kind==='order'?x:x.id)===id),to=Math.max(0,Math.min(list.length-1,from+direction));if(from<0||from===to)return;const [item]=list.splice(from,1);list.splice(to,0,item);save();render();
     const controls=[...screen.querySelectorAll('[data-move]:not([disabled])')].filter(button=>button.dataset.kind===kind&&button.dataset.move===id);
     (controls.find(button=>Number(button.dataset.direction)===direction)||controls[0])?.focus({preventScroll:true});
@@ -447,17 +474,10 @@
 
   function resetDialog(){openDialog(`${dialogHead('Restaurar dados de exemplo?')}<div class="form-stack"><p class="body-copy">Isso apaga as alterações feitas nesta prévia, incluindo lançamentos adicionados e personalizações.</p><button class="button full" data-action="confirm-reset">Restaurar dados de exemplo</button><button class="button outlined full" data-action="close-dialog">Cancelar</button></div>`);}
   document.addEventListener('click',event=>{
-    const b=event.target.closest('button,[data-segment]');if(!b)return;
+    const b=event.target.closest('button');if(!b)return;
     if(b.dataset.rule){ruleDialog(b.dataset.rule);return;}
     if(b.dataset.removeRule){ruleDialog(b.dataset.removeRule,true);return;}
     if(b.dataset.openCategory){openLedger(b.dataset.openCategory);return;}
-    if(b.dataset.chartMeasure){
-      chartMeasure=b.dataset.chartMeasure;
-      const position=screen.scrollTop;
-      render();screen.scrollTop=position;
-      document.querySelector(`[data-chart-measure="${chartMeasure}"]`)?.focus({preventScroll:true});
-      return;
-    }
     if(b.dataset.page){navigate(b.dataset.page);return;}
     if(b.dataset.categoryView){
       state.categoryMode=b.dataset.categoryView;
@@ -475,7 +495,6 @@
     if(b.dataset.categoryToggle){const id=b.dataset.categoryToggle;if(!state.excludedCategories.includes(id)&&state.categories.filter(c=>!state.excludedCategories.includes(c.id)).length===1){toast('Mantenha ao menos uma categoria para novos lançamentos.');return;}state.excludedCategories=state.excludedCategories.includes(id)?state.excludedCategories.filter(x=>x!==id):[...state.excludedCategories,id];save();render();return;}
     if(b.dataset.filter){state.filter=b.dataset.filter;render();return;}
     if(b.dataset.day){state.calendarDay=Number(b.dataset.day);render();return;}
-    if(b.dataset.segment){state.selectedCategory=state.selectedCategory===b.dataset.segment?null:b.dataset.segment;const pos=screen.scrollTop;const categoryId=b.dataset.segment;render();screen.scrollTop=pos;document.querySelector(`button[data-segment="${CSS.escape(categoryId)}"]`)?.focus({preventScroll:true});return;}
     if(b.dataset.entry){entryDialog(b.dataset.entry);return;}
     if(b.dataset.editCategory){categoryDialog(b.dataset.editCategory);return;}
     if(b.dataset.move){move(b.dataset.move,Number(b.dataset.direction),b.dataset.kind);return;}
@@ -497,7 +516,7 @@
     if(action==='toggle-feed-order'){state.reorderFeed=!state.reorderFeed;render();document.querySelector('[data-action=toggle-feed-order]')?.focus();return;}
     if(action==='refresh-demo'){refreshDemo();return;}
     if(action==='hide'){state.hide=!state.hide;save();render();return;}
-    if(action==='month-prev'||action==='month-next'){state.month=Math.max(0,Math.min(2,state.month+(action==='month-prev'?-1:1)));state.selectedCategory=null;render();announce(monthNames[state.month]+' de 2026');return;}
+    if(action==='month-prev'||action==='month-next'){state.month=Math.max(0,Math.min(2,state.month+(action==='month-prev'?-1:1)));render();announce(monthNames[state.month]+' de 2026');return;}
     if(action==='back'){if(state.page==='Regras de categorização'){navigate('Categorias');return;}navigate(state.page==='Gráficos'||state.page==='Editar resumo'?'Resumo':'Planejar');return;}
     if(action==='settings'){navigate('Dados e privacidade');return;}
     if(action==='finish-categories'){state.categoryMode='list';render();toast('Categorias para novos lançamentos atualizadas.');return;}
@@ -514,7 +533,7 @@
     if(action==='new-entry'){newEntry();return;}
     if(action==='close-dialog'){closeDialog();return;}
     if(action==='reset'){resetDialog();return;}
-    if(action==='confirm-reset'){Object.assign(state,JSON.parse(JSON.stringify(defaults)),{page:'Resumo',month:1,filter:'Todos',search:'',selectedCategory:null,calendarDay:13,reorderCategories:false,categoryMode:'list',goalTab:'reserves'});save();closeDialog();render();toast('Dados de exemplo restaurados.');return;}
+    if(action==='confirm-reset'){Object.assign(state,JSON.parse(JSON.stringify(defaults)),{page:'Resumo',month:1,filter:'Todos',search:'',calendarDay:13,reorderCategories:false,categoryMode:'list',goalTab:'reserves'});save();closeDialog();render();toast('Dados de exemplo restaurados.');return;}
     if(action==='card-info'){openDialog(`${dialogHead('Parcelas do cartão')}<div class="form-stack"><p class="body-copy">Notebook · parcela ${state.month+1} de 6</p><div class="surface" style="background:var(--bg);padding:var(--space-3)">${Array.from({length:6-state.month},(_,i)=>`<div class="between small" style="padding:var(--space-2) 0"><span>Parcela ${i+state.month+1} de 6</span><strong class="money">${value(entries().find(e=>e.id==='installment').amount)}</strong></div>`).join('')}</div><p class="body-copy small">${6-state.month} faturas pendentes, incluindo a parcela atual. No aplicativo, parcelas restantes são derivadas dos pagamentos registrados.</p><button class="button full" data-action="close-dialog">Fechar</button></div>`);return;}
     if(action==='preview-notifications'){toast('Avisos reais são configurados no aplicativo Android.');return;}
     if(action==='demo-backup'){const blob=new Blob([JSON.stringify({format:'katto-design-demo',version:3,description:'Somente dados fictícios da prévia visual; não é backup do aplicativo Android.',categories:state.categories,excludedCategories:state.excludedCategories,card:state.card,order:state.order,hidden:state.hidden,custom:state.custom,goals:state.goals,goalTransfers:state.goalTransfers},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='katto-demonstracao.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Demonstração exportada. O arquivo não é um backup do Android.');}

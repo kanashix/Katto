@@ -6,11 +6,13 @@
 
 Os três fluxos fazem parte da prévia principal. As edições usam o armazenamento local da prévia e os lançamentos são fictícios.
 
-- Em **Resumo → Ver meus gastos**, selecione uma fatia ou uma linha da legenda e toque em **Ver lançamentos**. O Extrato mantém o mês e mostra o filtro aplicado.
+- Em **Resumo → Ver meus gastos**, as barras horizontais mostram as categorias da maior despesa à menor. Cada linha reúne ícone Keyline, valor e participação no total de despesas do mês. Selecione a linha para abrir o Extrato já filtrado pela categoria, no mesmo mês.
 - Em **Planejar → Categorias → Regras de categorização**, abra a regra de Mercado da semana. Confira as correspondências e altere ou remova a regra. No Extrato, a correção individual tem prioridade sobre a regra geral.
 - Em **Planejar → Assinaturas**, compare as datas de Pix e cartão. O Spotify abre a fatura correspondente. O Google One aparece apenas no mês do vencimento anual, com o custo contado na média mensal ao longo do ano.
 
 O teste de navegador `preview/v7/category-study-qa.cjs` parte da prévia principal e cobre os três fluxos nos dois temas e a leitura de classificações salvas em versões anteriores.
+
+O gráfico v7 adota a ordenação por gasto usada no [Copilot Money](https://help.copilot.money/en/articles/9504513-categories-tab-overview), o acesso aos lançamentos a partir das barras do [Monarch](https://help.monarch.com/hc/en-us/articles/21846787088916-Using-Reports) e a indicação explícita do período dos [relatórios do Actual Budget](https://actualbudget.com/docs/reports/custom-reports/). Cada barra representa uma fração do total, inclusive para categorias com menos de 1%.
 
 ## Executar localmente
 
