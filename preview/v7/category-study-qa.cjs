@@ -95,7 +95,16 @@ async function review(page, theme) {
   await button('Categorias').click();
   await assertNeutralCategoryIcons(page.locator('.category-row .category-icon-neutral'), `${theme} · Categorias`);
   assert.equal(await button('Criar categoria').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 47, 22)');
-  await button('Selecionar').click();
+  const expectFocus = async name => {
+    assert.ok(await button(name).evaluate(el =>
+      el === document.activeElement && el.matches(':focus-visible')), `${theme}: foco visível em ${name}`);
+  };
+  await button('Lista').focus();
+  await page.keyboard.press('Tab');
+  await expectFocus('Selecionar');
+  await page.keyboard.press('Enter');
+  await expectFocus('Selecionar');
+  assert.equal(await button('Selecionar').getAttribute('aria-pressed'), 'true');
   const food = page.locator('[data-category-toggle="food"]');
   const foodIcon = food.locator('.category-icon-neutral');
   assert.equal(await food.getAttribute('aria-pressed'), 'true');
@@ -104,7 +113,41 @@ async function review(page, theme) {
   assert.equal(await food.getAttribute('aria-pressed'), 'false');
   assert.equal(await foodIcon.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
   await food.click();
-  await button('Lista').click();
+  await button('Selecionar').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Space');
+  await expectFocus('Lista');
+  assert.equal(await button('Lista').getAttribute('aria-pressed'), 'true');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expectFocus('Reordenar');
+  await page.keyboard.press('Enter');
+  await expectFocus('Concluir');
+  await page.getByRole('heading', {name:'Ordem dos seletores'}).waitFor();
+  await page.keyboard.press('Space');
+  await expectFocus('Reordenar');
+  assert.equal(await page.getByRole('heading', {name:'Ordem dos seletores'}).count(), 0);
+
+  await page.keyboard.press('Tab');
+  await expectFocus('Criar categoria');
+  await page.keyboard.press('Enter');
+  await dialog.waitFor();
+  await expectFocus('Fechar');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await expectFocus('Criar categoria');
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Categoria de teste');
+  await page.keyboard.press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await expectFocus('Criar categoria');
+  await button('Editar Categoria de teste').waitFor();
+  process.stdout.write(`${theme}: Lista, Selecionar, Reordenar e Criar categoria conferidos pelo teclado\n`);
   process.stdout.write(`${theme}: ícones neutros, seleção e ação principal Keyline aprovados\n`);
   await button('Regras de categorização').click();
   const editRule = button('Editar regra de Mercado da semana');

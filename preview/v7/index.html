@@ -422,7 +422,13 @@
       return;
     }
     if(b.dataset.page){navigate(b.dataset.page);return;}
-    if(b.dataset.categoryView){state.categoryMode=b.dataset.categoryView;state.reorderCategories=false;render();return;}
+    if(b.dataset.categoryView){
+      state.categoryMode=b.dataset.categoryView;
+      state.reorderCategories=false;
+      render();
+      screen.querySelector(`[data-category-view="${CSS.escape(state.categoryMode)}"]`)?.focus();
+      return;
+    }
     if(b.dataset.service){const service=window.KattoSubscriptions.services.find(x=>x.id===b.dataset.service);if(!service)return;openDialog(`${dialogHead(esc(service.name))}<div class="form-stack"><div class="category-preview">${brandIcon(service)}<strong>${esc(service.name)}</strong></div><p class="body-copy">${esc(service.category)} · catálogo local. ${service.icon?'Símbolo da marca para reconhecimento.':'Ícone genérico: símbolo da marca indisponível neste catálogo.'}</p><p class="body-copy small">Descrições ambíguas não recebem marca automaticamente. A identificação visual não muda valores nem categorias.</p><button class="button full" data-action="close-dialog">Concluir</button></div>`);return;}
     if(b.dataset.goalTab){state.goalTab=b.dataset.goalTab;render();document.querySelector(`[data-goal-tab="${CSS.escape(state.goalTab)}"]`)?.focus({preventScroll:true});return;}
     if(b.dataset.goalDelete){confirmGoalDeletion(b.dataset.goalDelete);return;}
@@ -459,7 +465,12 @@
     if(action==='settings'){navigate('Dados e privacidade');return;}
     if(action==='finish-categories'){state.categoryMode='list';render();toast('Categorias para novos lançamentos atualizadas.');return;}
     if(action==='new-category'){categoryDialog();return;}
-    if(action==='toggle-reorder'){state.reorderCategories=!state.reorderCategories;render();return;}
+    if(action==='toggle-reorder'){
+      state.reorderCategories=!state.reorderCategories;
+      render();
+      screen.querySelector('[data-action="toggle-reorder"]')?.focus();
+      return;
+    }
     if(action==='finish-feed'){navigate('Resumo');toast('Resumo atualizado.');return;}
     if(action==='edit-card'){cardDialog();return;}
     if(action==='goal-create'){goalDialog();return;}
@@ -488,7 +499,22 @@
     }catch(e){error.textContent=e.message||'Confira os campos.';return;}}
     if(!event.target.matches('#category-form,#card-form,#entry-form,#bank-category-form'))return;event.preventDefault();const data=new FormData(event.target);
     if(event.target.id==='bank-category-form'){saveStudyCategory(data,event.target);return;}
-    if(event.target.id==='category-form'){const name=String(data.get('name')).trim();if(!name){document.getElementById('form-error').textContent='Informe um nome para a categoria.';return;}if(state.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==draft.id)){document.getElementById('form-error').textContent='Já existe uma categoria com este nome.';return;}draft.name=name;draft.group=String(data.get('group'));const i=state.categories.findIndex(c=>c.id===draft.id);if(i>=0)state.categories[i]={...draft};else state.categories.push({...draft});save();closeDialog();render();toast('Categoria salva. O histórico continua vinculado.');}
+    if(event.target.id==='category-form'){
+      const name=String(data.get('name')).trim();
+      if(!name){document.getElementById('form-error').textContent='Informe um nome para a categoria.';return;}
+      if(state.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==draft.id)){document.getElementById('form-error').textContent='Já existe uma categoria com este nome.';return;}
+      draft.name=name;
+      draft.group=String(data.get('group'));
+      const i=state.categories.findIndex(c=>c.id===draft.id);
+      if(i>=0)state.categories[i]={...draft};
+      else state.categories.push({...draft});
+      save();
+      closeDialog();
+      render();
+      const opener=i>=0?`[data-edit-category="${CSS.escape(draft.id)}"]`:'[data-action="new-category"]';
+      screen.querySelector(opener)?.focus();
+      toast('Categoria salva. O histórico continua vinculado.');
+    }
     if(event.target.id==='card-form'){const name=String(data.get('name')).trim();if(!name)return;state.card={name,color:draft.color};save();closeDialog();render();toast('Aparência do cartão atualizada.');}
     if(event.target.id==='entry-form'){const raw=String(data.get('amount')).trim().replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(raw)){document.getElementById('form-error').textContent='Use um valor como 1234,56, sem separador de milhar.';return;}const parts=raw.split('.'),amount=Number(parts[0])*100+Number((parts[1]||'').padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<=0||amount>99999999999){document.getElementById('form-error').textContent='Informe um valor positivo menor que R$ 1 bilhão.';return;}const date=String(data.get('date')),m=Number(date.slice(5,7))-10;if(!KattoGoals.dateParts(date)||!date.startsWith('2026-')||m<0||m>2){document.getElementById('form-error').textContent='A demonstração contém outubro a dezembro de 2026.';return;}const e={id:'custom-'+Date.now(),name:String(data.get('name')).trim(),kind:String(data.get('kind')),amount,date,category:String(data.get('category')),paid:data.get('paid')==='on'};if(!e.name)return;state.custom[m]=[...(state.custom[m]||[]),e];state.month=m;save();closeDialog();render();toast('Lançamento adicionado à demonstração.');}
   });
