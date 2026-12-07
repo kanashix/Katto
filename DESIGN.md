@@ -56,7 +56,7 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.teal}"
-    textColor: "{colors.barley}"
+    textColor: "{colors.firefly}"
     typography: "{typography.button}"
     rounded: "{rounded.surface}"
     padding: "16px 24px"
@@ -82,6 +82,8 @@ components:
 # Sistema visual Katto
 
 ## Overview
+
+Na prévia web, o botão primário usa Rich Black (`#0A0A11`) sobre Red (`#F22F16`), com contraste de 4,88:1 nos temas claro e escuro.
 
 **Escopo atual.** A prévia v7 e a paleta Original do Android partem de Red, Platinum, Black Olive e Rich Black. As chaves `teal/barley/mercury/firefly` no cabeçalho são aliases legados. No Android, Brasa, Maré e Musgo são opções de aparência e também têm versões clara e escura. `Theme.kt` resolve os papéis de cor e a tipografia Material 3 com Figtree. As seções numeradas registram revisões históricas.
 

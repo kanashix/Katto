@@ -206,6 +206,46 @@ async function review(page, theme) {
   await button('Dados e privacidade').click();
   await page.locator('#theme-select').selectOption(theme==='light'?'dark':'light');
   await page.locator(`body[data-theme="${theme==='light'?'dark':'light'}"]`).waitFor();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.install({time:new Date('2026-11-25T15:00:00Z')});
+  const syncPreview = new URL('?' + new URLSearchParams({screen:'Extrato', theme, 'sync-demo':'fail'}), preview);
+  await page.goto(syncPreview.href);
+  await page.locator('#ledger-more summary').click();
+  const syncPanel = page.locator('.sync-panel');
+  const status = syncPanel.getByRole('status');
+  const refresh = syncPanel.getByRole('button', {name:'Atualizar'});
+  const lastSync = status.locator('small');
+  const initialTime = await lastSync.textContent();
+  const initialBounds = await refresh.boundingBox();
+  const originalRows = await ledger.innerText();
+  const icon = () => syncPanel.locator('.sync-icon svg').innerHTML();
+  assert.equal(await status.locator('strong').textContent(), 'Atualizado');
+  const readyIcon = await icon();
+  await capture('sincronizacao-atualizada');
+
+  await refresh.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await status.locator('strong').textContent(), 'Atualizando…');
+  assert.equal(await refresh.getAttribute('aria-disabled'), 'true');
+  const updatingIcon = await icon();
+  await capture('sincronizacao-atualizando');
+  await page.clock.runFor(650);
+  assert.equal(await status.locator('strong').textContent(), 'Falha ao atualizar');
+  assert.equal(await lastSync.textContent(), initialTime);
+  assert.equal(new Set([readyIcon,updatingIcon,await icon()]).size, 3);
+  assert.equal(await ledger.innerText(), originalRows);
+  assert.deepEqual(await refresh.boundingBox(), initialBounds);
+  assert.ok(await refresh.evaluate(el => el === document.activeElement));
+  await capture('sincronizacao-falha');
+
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(650);
+  assert.equal(await status.locator('strong').textContent(), 'Atualizado');
+  assert.notEqual(await lastSync.textContent(), initialTime);
+  assert.equal(await refresh.getAttribute('aria-disabled'), 'false');
+  assert.deepEqual(await refresh.boundingBox(), initialBounds);
+  process.stdout.write(`${theme}: sincronização, falha e nova tentativa no Extrato aprovadas\n`);
 }
 
 (async () => {
