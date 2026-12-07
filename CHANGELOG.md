@@ -4,6 +4,11 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.46.3 — sincronização no Extrato Android
+
+- A faixa do Extrato bancário mostra **Atualizado**, **Atualizando…** e **Falha ao atualizar** com texto e ícones Keyline. A última cópia verificada continua visível durante a tentativa e após uma falha.
+- Os horários por conexão e o aviso de sincronização parcial continuam disponíveis.
+
 ## 0.46.2 — Keyline em Categorias e Extrato
 
 - O Android adota o Keyline Stroke Rounded em Categorias e Extrato. Os ícones de categoria usam fundos neutros e o destaque do tema identifica seleções e ações principais.

@@ -608,22 +608,28 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
     var details by rememberSaveable { mutableStateOf(false) }
     val oldest = remember(dates) { dates.values.mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.minOrNull() }
     val clock = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(ZoneId.systemDefault())
-    val status = when {
-        phase != null -> "Sincronizando…"
-        partial -> "Sincronização parcial"
-        issue != null -> "Falha na sincronização"
-        oldest != null -> "Cópia sincronizada"
-        else -> "Sem dados sincronizados"
+    val (status, icon) = when {
+        phase != null -> "Atualizando…" to "repeat"
+        partial -> "Sincronização parcial" to "info"
+        issue != null -> "Falha ao atualizar" to "info"
+        oldest != null -> "Atualizado" to "check"
+        else -> "Sem dados sincronizados" to "info"
     }
     Surface(Modifier.fillMaxWidth(), shape = ShapeTokens.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
             Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text("Extrato bancário · $status", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(keylineIconVector(icon), contentDescription = null, modifier = Modifier.size(Space.md))
+                        Text(
+                            "Extrato bancário · $status",
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                     if (oldest != null) Text(
-                        if (dates.size > 1) "Dados do banco mais antigo · ${clock.format(oldest)}" else "Dados do banco · ${clock.format(oldest)}",
+                        if (dates.size > 1) "Dados do banco mais antigo · ${clock.format(oldest)}" else "Última cópia · ${clock.format(oldest)}",
                         style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
