@@ -223,10 +223,11 @@
   };
   let demoSyncState='updated',lastDemoSync='9h41';
   let failNextDemoSync=params.get('sync-demo')==='fail';
+  const demoSyncTimeLabel=()=>`Última cópia às ${lastDemoSync}`;
 
   function ledgerSyncPanel(){
     const {title,icon}=demoSyncStates[demoSyncState];
-    return `<div class="sync-panel"><span class="sync-icon">${svg(icon,16)}</span><span role="status"><strong>${title}</strong><small>Última atualização às ${lastDemoSync}</small></span><button class="text-btn" data-action="refresh-demo" aria-disabled="${demoSyncState==='updating'}">Atualizar</button></div>`;
+    return `<div class="sync-panel"><span class="sync-icon">${svg(icon,16)}</span><span role="status"><strong>${title}</strong><small>${demoSyncTimeLabel()}</small></span><button class="text-btn" data-action="refresh-demo" aria-disabled="${demoSyncState==='updating'}">Atualizar</button></div>`;
   }
 
   function updateLedgerSyncPanel(){
@@ -235,7 +236,7 @@
     const {title,icon}=demoSyncStates[demoSyncState];
     panel.querySelector('.sync-icon').innerHTML=svg(icon,16);
     panel.querySelector('strong').textContent=title;
-    panel.querySelector('small').textContent=`Última atualização às ${lastDemoSync}`;
+    panel.querySelector('small').textContent=demoSyncTimeLabel();
     panel.querySelector('[data-action="refresh-demo"]').setAttribute('aria-disabled',String(demoSyncState==='updating'));
   }
 

@@ -207,7 +207,6 @@ async function review(page, theme) {
   await page.locator('#theme-select').selectOption(theme==='light'?'dark':'light');
   await page.locator(`body[data-theme="${theme==='light'?'dark':'light'}"]`).waitFor();
 
-  await page.setViewportSize({width:390,height:844});
   await page.clock.install({time:new Date('2026-11-25T15:00:00Z')});
   const syncPreview = new URL('?' + new URLSearchParams({screen:'Extrato', theme, 'sync-demo':'fail'}), preview);
   await page.goto(syncPreview.href);
@@ -221,6 +220,7 @@ async function review(page, theme) {
   const originalRows = await ledger.innerText();
   const icon = () => syncPanel.locator('.sync-icon svg').innerHTML();
   assert.equal(await status.locator('strong').textContent(), 'Atualizado');
+  assert.equal((await syncPanel.boundingBox()).height, 76, `${theme}: painel compacto a 320 px`);
   const readyIcon = await icon();
   await capture('sincronizacao-atualizada');
 
@@ -228,6 +228,7 @@ async function review(page, theme) {
   await page.keyboard.press('Enter');
   assert.equal(await status.locator('strong').textContent(), 'Atualizando…');
   assert.equal(await refresh.getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(await refresh.boundingBox(), initialBounds);
   const updatingIcon = await icon();
   await capture('sincronizacao-atualizando');
   await page.clock.runFor(650);
