@@ -91,9 +91,13 @@ class KattoVisualAssetsTest {
         assertEquals("audible", subscriptionVisualFor("AUDIBLE", "bank-services", "expense")?.id)
         assertNull(subscriptionVisualFor("AMAZON", "bank-services", "expense"))
         assertTrue(searchSubscriptions("qqqzzzz").isEmpty())
-        assertEquals(6, listOf("home","leisure","food","health","transport","subscriptions").map{categoryChartColor(it,true)}.toSet().size)
-        assertEquals(6, listOf("home","leisure","food","health","transport","subscriptions").map{categoryChartColor(it,false)}.toSet().size)
-        assertEquals(categoryChartColor("custom-id",true),categoryChartColor("custom-id",true))
+    }
+    @Test fun chartStartsWithThemeAccentAndHasFiveDistinctShades() {
+        for (palette in ThemePalette.entries) for (dark in listOf(false, true)) {
+            val colors = nucleoChartColors(palette, dark)
+            assertEquals(paletteScheme(palette, dark).primary, colors.first())
+            assertEquals(5, colors.toSet().size)
+        }
     }
     @Test fun legacyStoredColorsMapWithoutChangingValues() {
         assertEquals("#F22F16",paletteHex("#04704E"))

@@ -1,8 +1,12 @@
 package dev.katto.app
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -24,9 +28,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +44,56 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 
+@Composable
+internal fun Modifier.kattoPressScale(
+    interactionSource: InteractionSource,
+    enabled: Boolean = true,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val motionScale = LocalKattoMotionScale.current
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed && motionScale > 0f) MotionTokens.pressScale else 1f,
+        animationSpec = if (motionScale == 0f) snap() else MotionTokens.response(),
+        label = "Pressão do controle",
+    )
+    return graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+@Composable
+internal fun KattoPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val tokens = LocalNucleoColors.current
+    val motionScale = LocalKattoMotionScale.current
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (motionScale == 0f) snap() else MotionTokens.response(),
+        label = "Pressão do botão",
+    )
+    val fraction = press.coerceIn(0f, 1f)
+    val base = if (hovered) tokens.brandHover else tokens.brand
+    val defaults = ButtonDefaults.buttonColors()
+    Button(
+        onClick = onClick,
+        modifier = modifier.kattoPressScale(interactionSource, enabled),
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = lerp(base, tokens.brandPressed, fraction),
+            contentColor = lerp(tokens.onBrand, tokens.onBrandPressed, fraction),
+            disabledContainerColor = defaults.disabledContainerColor,
+            disabledContentColor = defaults.disabledContentColor,
+        ),
+        interactionSource = interactionSource,
+        content = content,
+    )
+}
+
 val categoryIconChoices = listOf(
     "shopping-cart" to "Mercado", "home" to "Casa", "bus" to "Transporte",
     "health" to "Saúde", "gamepad" to "Lazer", "shopping-bag" to "Compras",
@@ -47,9 +103,18 @@ val categoryIconChoices = listOf(
 )
 val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
 val cardColorChoices = listOf(
-    KattoPalette.tealHex to "Red", KattoPalette.barleyHex to "Platinum",
-    KattoPalette.mercuryHex to "Black Olive", KattoPalette.fireflyHex to "Rich Black",
+    KattoPalette.tealHex to "Tingida", KattoPalette.barleyHex to "Elevada",
+    KattoPalette.mercuryHex to "Neutra", KattoPalette.fireflyHex to "Inversa",
 )
+
+internal fun appearanceSwatch(color: String, tokens: NucleoColors): Pair<Color, Color> {
+    return when (paletteHex(color)) {
+        KattoPalette.barleyHex -> tokens.elevated to tokens.ink
+        KattoPalette.mercuryHex -> tokens.background to tokens.ink
+        KattoPalette.fireflyHex -> tokens.ink to tokens.background
+        else -> tokens.soft to tokens.ink
+    }
+}
 
 fun categoryIcon(name: String): ImageVector = kattoIconVector(when(name) {
     "shopping-cart", "food" -> "cart"
@@ -69,10 +134,10 @@ fun categoryIcon(name: String): ImageVector = kattoIconVector(when(name) {
 
 @Composable
 fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
-    val color = hexColor(category?.color ?: KattoPalette.tealHex)
-    Surface(color = color, border = androidx.compose.foundation.BorderStroke(1.dp, paletteForeground(color)), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
+    val (background, ink) = appearanceSwatch(category?.color ?: KattoPalette.tealHex, LocalNucleoColors.current)
+    Surface(color = background, contentColor = ink, border = androidx.compose.foundation.BorderStroke(1.dp, ink), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null, tint = paletteForeground(color))
+            Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null)
         }
     }
 }
@@ -128,7 +193,8 @@ internal fun KattoTabs(
         val slotWidth = maxWidth / labels.size
         val offset by animateDpAsState(
             targetValue = slotWidth * selected,
-            animationSpec = if (style == KattoTabStyle.PILL) snap() else tween(MotionTokens.standard),
+            // The pill and its label switch together to keep both labels readable.
+            animationSpec = if (style == KattoTabStyle.PILL || LocalKattoMotionScale.current == 0f) snap() else MotionTokens.response(),
             label = "indicador de aba",
         )
         if (framed) {
@@ -145,10 +211,18 @@ internal fun KattoTabs(
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             labels.forEachIndexed { index, label ->
                 val active = index == selected
+                val interactionSource = remember(label) { MutableInteractionSource() }
                 Box(
                     modifier = Modifier.weight(1f)
                         .heightIn(min = Space.xxl)
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
+                        .kattoPressScale(interactionSource)
+                        .selectable(
+                            selected = active,
+                            role = Role.Tab,
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = { onSelect(index) },
+                        )
                         .padding(horizontal = Space.xs, vertical = Space.sm),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -181,11 +255,10 @@ fun CardVisual(
     due: String? = null,
     status: InvoiceStatus? = null,
 ) {
-    val background = hexColor(color)
-    val foreground = paletteForeground(background)
+    val (background, foreground) = appearanceSwatch(color, LocalNucleoColors.current)
     Surface(
         modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground,
-        shape = ShapeTokens.card,
+        shape = ShapeTokens.wallet,
         border = androidx.compose.foundation.BorderStroke(1.dp, foreground.copy(alpha = 0.28f)),
     ) {
         Row(
@@ -201,7 +274,7 @@ fun CardVisual(
                         horizontalArrangement = Arrangement.spacedBy(Space.sm),
                         verticalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
-                        Text(money(amount), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Text(money(amount), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold)
                         if (status != null) InvoiceStatusBadge(status, Modifier.align(Alignment.CenterVertically))
                     }
                 }
@@ -214,11 +287,12 @@ fun CardVisual(
 
 @Composable
 internal fun InvoiceStatusBadge(status: InvoiceStatus, modifier: Modifier = Modifier) {
-    val (fill, ink) = when (status) {
-        InvoiceStatus.OPEN -> with(InvoiceStatusColors) { openFill to openInk }
-        InvoiceStatus.PAID -> with(InvoiceStatusColors) { paidFill to paidInk }
+    val tokens = LocalNucleoColors.current
+    val ink = when (status) {
+        InvoiceStatus.OPEN -> tokens.warning
+        InvoiceStatus.PAID -> tokens.success
     }
-    Surface(modifier, shape = CircleShape, color = fill, contentColor = ink) {
+    Surface(modifier, shape = CircleShape, color = tokens.elevated, contentColor = ink) {
         Row(
             Modifier.widthIn(min = 96.dp).heightIn(min = Space.lg).padding(horizontal = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -310,14 +384,14 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
 @Composable
 fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
     val rows = s.entries.filter { inMonth(it, month) && (it.bankAccountId.isEmpty() || it.bankCurrency=="BRL" && it.bankStatus=="POSTED" && it.bankManualEntryId.isEmpty()) }
-    val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount }, Finance.projected(s.entries, month.atEndOfMonth()))
-    val labels = listOf("Receitas", "Despesas", "Previsto manual")
-    val colors = listOf(KattoPalette.teal, KattoPalette.firefly, KattoPalette.mercury)
-    val contour = MaterialTheme.colorScheme.onSurface
+    val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount })
+    val labels = listOf("Receitas", "Despesas")
+    val scheme = MaterialTheme.colorScheme
+    val colors = listOf(scheme.primary, scheme.outline)
     val max = values.maxOf { abs(it) }.coerceAtLeast(1L)
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Text("Entradas, gastos e previsão", style = MaterialTheme.typography.titleMedium)
+        Text("Receitas e despesas", style = MaterialTheme.typography.titleMedium)
         Text("Valores em reais", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = labels.zip(values).joinToString { (label, value) -> "$label: ${money(value)}" } }) {
             val hasNegative = values.any { it < 0 }
@@ -325,19 +399,20 @@ fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
             val availableHeight = if (hasNegative) size.height / 2 else size.height
             drawLine(grid, Offset(0f, baseline), Offset(size.width, baseline), 1.dp.toPx())
             values.forEachIndexed { index, value ->
-                val width = size.width / 7f
+                val width = size.width / 4f
                 val height = (abs(value).toDouble() / max).toFloat() * (availableHeight - 8.dp.toPx())
-                val x = size.width * (index + 0.5f) / 3f - width / 2f
+                val x = size.width * (index + 0.5f) / values.size - width / 2f
                 drawRoundRect(colors[index], Offset(x, if (value < 0) baseline else baseline - height), Size(width, height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
-                drawRoundRect(contour, Offset(x, if (value < 0) baseline else baseline - height), Size(width, height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx()))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             values.forEachIndexed { index, value -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(money(value), style = MaterialTheme.typography.labelLarge)
+                Text(money(value), style = MaterialTheme.typography.labelLarge.withTabularDigits())
                 Text(labels[index], style = MaterialTheme.typography.bodySmall)
             } }
         }
+        Text("Previsto manual: ${money(Finance.projected(s.entries, month.atEndOfMonth()))}",
+            style = MaterialTheme.typography.bodyMedium.withTabularDigits(), color = scheme.onSurfaceVariant)
     }
 }
 

@@ -94,7 +94,7 @@ fun FormSheet(
         (error ?: operation.error)?.let {
             FieldIssueText(it, style = MaterialTheme.typography.bodyMedium)
         }
-        if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (operation.busy) KattoBusyLine(Modifier.fillMaxWidth())
     }
 
     if (cardCreation) {
@@ -117,7 +117,7 @@ fun FormSheet(
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     OutlinedButton(onClick = close, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Cancelar") }
-                    Button(onClick = save, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Salvar") }
+                    KattoPrimaryButton(onClick = save, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Salvar") }
                 }
             }
         }
@@ -137,7 +137,7 @@ fun FormSheet(
                 ) {
                     Text(title, style = MaterialTheme.typography.headlineSmall)
                     fields()
-                    Button(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
+                    KattoPrimaryButton(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
                     TextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
                 }
             }
@@ -166,6 +166,7 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, numeric: Boo
 @Composable
 internal fun FormChoice(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -179,7 +180,8 @@ internal fun FormChoice(label: String, selected: Boolean, onClick: () -> Unit) {
             selectedContainerColor = colors.primary,
             selectedLabelColor = colors.onPrimary,
         ),
-        modifier = Modifier.heightIn(min = Space.xxl),
+        modifier = Modifier.heightIn(min = Space.xxl).kattoPressScale(interactionSource),
+        interactionSource = interactionSource,
     )
 }
 
@@ -271,17 +273,19 @@ fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave
 
 @Composable
 fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    val tokens = LocalNucleoColors.current
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         choices.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 row.forEach { (hex, label) ->
+                    val (background, foreground) = appearanceSwatch(hex, tokens)
                     Surface(
                         modifier = Modifier.size(Space.xxl).clickable { onSelect(hex) },
-                        color = hexColor(hex), shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, paletteForeground(hexColor(hex))),
+                        color = background, shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, foreground),
                     ) {
                         Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
-                            if (hex == selected) Icon(kattoIconVector("check"), null, tint = paletteForeground(hexColor(hex)))
+                            if (hex == selected) Icon(kattoIconVector("check"), null, tint = foreground)
                         }
                     }
                 }
@@ -477,7 +481,7 @@ fun InvestmentForm(
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(stringResource(R.string.investment_delete_description))
                 operation.error?.let { FieldIssueText(it) }
-                if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (operation.busy) KattoBusyLine(Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -503,7 +507,10 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
     val categoryId = initial?.id.orEmpty()
     FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(atField("Nome") { validTitle(name) }, color, icon, group) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            KeylineCategoryBadge(keylineCategorySymbol(icon, categoryId), container = scheme.surfaceContainer)
+            val (background, ink) = appearanceSwatch(color, LocalNucleoColors.current)
+            Surface(Modifier.size(Space.xxl), shape = CircleShape, color = background, contentColor = ink) {
+                Box(contentAlignment = Alignment.Center) { Icon(keylineIconVector(keylineCategorySymbol(icon, categoryId)), null) }
+            }
         }
         Field("Nome", name, { name = it })
         Text("Grupo", style = MaterialTheme.typography.titleSmall)
@@ -562,7 +569,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
         Text("${money(e.amount)} · ${categoryName(s,e.category)}\n$dateLabel${LocalDate.parse(e.date).displayDate()} · $status")
         if (e.purchaseDate.isNotEmpty()) Text("Compra em ${LocalDate.parse(e.purchaseDate).displayDate()}")
         operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-        if(operation.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(operation.busy)KattoBusyLine(Modifier.fillMaxWidth())
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
         else if(deleting)Text(if (installment) "Só esta parcela será excluída. As outras parcelas e seus vencimentos serão preservados." else "Este registro será excluído. A ação não pode ser desfeita.")
         else {

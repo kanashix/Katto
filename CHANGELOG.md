@@ -4,6 +4,12 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.0 — Núcleo no Android
+
+- Android aplica as molas do Núcleo e respeita movimento reduzido nos saldos do Resumo, nas transições e nos controles. O contraste de ação foi conferido nas oito combinações de paleta e modo e corrigido no estado pressionado de Maré escuro.
+- O Resumo mostra os saldos previsto e bancário lado a lado. A legenda do gráfico abre o Extrato filtrado no mesmo mês. Cartões mostram o ciclo e a parcela na mesma linha usada pelo Extrato.
+- Agenda, avisos e configurações adotam os componentes do tema. Capas usam tons da aparência selecionada com as mesmas preferências salvas. Assinaturas mantêm os logos coloridos e informam a forma de pagamento e o custo anual.
+
 ## 0.47.0 — gastos por categoria no Android
 
 - O Resumo mostra barras em ordem de gasto, com o ícone, o valor e a participação de cada categoria. O comprimento de cada barra representa sua parcela do total do mês.

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Insets
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams
@@ -26,11 +27,19 @@ import java.util.concurrent.TimeUnit
 @Config(sdk = [35], qualifiers = "w360dp-h640dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CardFormInsetsTest {
-    @Test fun saveButtonRemainsAboveNavigationAndKeyboard() {
+    @Test fun saveButtonRemainsAboveNavigationAndKeyboard() = checkInsets(motionScale = 1f)
+
+    @Test fun saveButtonRemainsReachableWithReducedMotion() = checkInsets(motionScale = 0f)
+
+    private fun checkInsets(motionScale: Float) {
         for (dark in listOf(false, true)) {
             val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             val activity = controller.get()
+            val resolver = activity.contentResolver
+            val previous = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
             try {
+                Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, motionScale)
+                ThemeSettings.savePalette(activity, ThemePalette.ORIGINAL)
                 activity.setContent {
                     KattoTheme(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
                         CardForm(null, {}) {}
@@ -55,6 +64,7 @@ class CardFormInsetsTest {
                 }
             } finally {
                 controller.destroy()
+                Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previous)
             }
         }
     }
@@ -68,11 +78,12 @@ class CardFormInsetsTest {
             .setVisible(WindowInsets.Type.ime(), keyboard > 0)
             .build()
         view.dispatchApplyWindowInsets(insets)
-        repeat(4) { layout(view) }
+        repeat(8) { layout(view) }
         val bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888)
         return try {
             view.draw(Canvas(bitmap))
-            (639 downTo 0).first { y -> bitmap.getPixel(238, y) == color }
+            (639 downTo 0).firstOrNull { y -> bitmap.getPixel(238, y) == color }
+                ?: error("Save button not painted for navigation=$navigation, keyboard=$keyboard")
         } finally {
             bitmap.recycle()
         }

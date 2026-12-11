@@ -12,8 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -72,20 +70,17 @@ private data class BankFeedback(val title: String, val description: String, val 
 @Composable
 private fun BankFeedbackPanel(feedback: BankFeedback) {
     val colors = MaterialTheme.colorScheme
-    val dark = colors.background.luminance() < 0.5f
-    val (background, foreground, icon) = when (feedback.tone) {
-        BankFeedbackTone.INFO -> Triple(colors.surfaceContainerLow, colors.onSurface, "info")
-        BankFeedbackTone.SUCCESS -> if (dark) Triple(Color(0xFF163427), Color(0xFF91E2B0), "check")
-            else Triple(Color(0xFFD9EBDE), Color(0xFF155B36), "check")
-        BankFeedbackTone.ATTENTION -> if (dark) Triple(Color(0xFF382A17), Color(0xFFFFD187), "info")
-            else Triple(Color(0xFFF4E4C8), Color(0xFF6C4000), "info")
-        BankFeedbackTone.ERROR -> if (dark) Triple(Color(0xFF48252E), Color(0xFFFFB1BB), "info")
-            else Triple(Color(0xFFF1DCE3), Color(0xFF861934), "info")
+    val tokens = LocalNucleoColors.current
+    val (foreground, icon) = when (feedback.tone) {
+        BankFeedbackTone.INFO -> colors.onSurface to "info"
+        BankFeedbackTone.SUCCESS -> tokens.success to "check"
+        BankFeedbackTone.ATTENTION -> tokens.warning to "info"
+        BankFeedbackTone.ERROR -> colors.error to "info"
     }
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = ShapeTokens.surface,
-        color = background,
+        color = colors.surfaceContainerLow,
         contentColor = foreground,
     ) {
         Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -260,7 +255,7 @@ fun OpenFinanceScreen(
                 )
             }
             item {
-                Button(onClick={login()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) {
+                KattoPrimaryButton(onClick={login()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) {
                     Icon(kattoIconVector("right"),null)
                     Spacer(Modifier.width(Space.sm))
                     Text(if (loginPending) "Reiniciar login" else "Entrar no Open Finance")
@@ -272,7 +267,7 @@ fun OpenFinanceScreen(
                 }
             }
         } else {
-            item { Button(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
+            item { KattoPrimaryButton(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
                 OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = result.feedback("Sincronizado") }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
                 if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
@@ -284,7 +279,7 @@ fun OpenFinanceScreen(
         feedback?.let { value ->
             item(key = "bank-feedback") {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    if (controlsDisabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (controlsDisabled) KattoBusyLine(Modifier.fillMaxWidth())
                     BankFeedbackPanel(value)
                     if (snapshot.syncedAt != null && value.title != "Sincronizado") {
                         Text("Cópia no aparelho · ${lastBankSync(snapshot.syncedAt.orEmpty())}", style = MaterialTheme.typography.bodySmall)

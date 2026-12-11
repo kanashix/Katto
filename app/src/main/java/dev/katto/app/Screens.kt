@@ -1,12 +1,16 @@
 package dev.katto.app
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -26,17 +30,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -92,6 +97,7 @@ fun Overview(
     val balance = remember(s.entries, today) { Finance.balance(s.entries, today) }
     val projection = remember(s.entries, m, today) { Finance.projection(s.entries, m.atEndOfMonth(), today) }
     var showProjection by rememberSaveable { mutableStateOf(false) }
+    val reducedMotion = LocalKattoMotionScale.current == 0f
     val upcoming = s.entries.filter { inMonth(it, m) && !it.paid && it.kind != "transfer" && it.cardId.isEmpty() }.sortedBy { it.date }.take(3)
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item {
@@ -101,35 +107,33 @@ fun Overview(
             }
         }
         item {
-            Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = ShapeTokens.card) {
+            val colors = MaterialTheme.colorScheme
+            Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = ShapeTokens.card) {
                 Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
                         Icon(kattoIconVector("wallet"), null)
                     }
-                    Text(money(balance), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary)
+                    AnimatedMoney(balance, MaterialTheme.typography.displaySmall)
                     Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                                Text("Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}", style = MaterialTheme.typography.bodySmall)
-                                Text(money(projection.total), style = MaterialTheme.typography.titleLarge)
-                            }
-                            IconButton(
-                                onClick = { showProjection = !showProjection },
-                                modifier = Modifier.size(Space.xxl),
-                            ) {
-                                Icon(
-                                    kattoIconVector("info"),
-                                    contentDescription = if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            BalanceTile(
+                                "Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}",
+                                projection.total, "info",
+                                if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
+                                Modifier.weight(1f).fillMaxHeight(),
+                            ) { showProjection = !showProjection }
+                            BalanceTile(
+                                "Saldo bancário", s.bankBalance, "bank",
+                                "Contas conectadas", Modifier.weight(1f).fillMaxHeight(),
+                            ) { navigate("Open Finance") }
                         }
                         AnimatedVisibility(
                             visible = showProjection,
-                            enter = expandVertically(tween(MotionTokens.standard), expandFrom = Alignment.Top),
-                            exit = shrinkVertically(tween(MotionTokens.fast), shrinkTowards = Alignment.Top),
+                            enter = fadeIn(if (reducedMotion) snap() else MotionTokens.panel()) +
+                                expandVertically(if (reducedMotion) snap() else MotionTokens.panel(), expandFrom = Alignment.Top),
+                            exit = fadeOut(if (reducedMotion) snap() else MotionTokens.panel()) +
+                                shrinkVertically(if (reducedMotion) snap() else MotionTokens.panel(), shrinkTowards = Alignment.Top),
                         ) {
                             Column(Modifier.padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                                 val current = projection.cashDate == today
@@ -142,25 +146,17 @@ fun Overview(
                                 ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}")
                                 if (projection.incoming.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
                                     onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
-                                }) { Text("Ver entradas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                                }) { Text("Ver entradas previstas", color = colors.onPrimaryContainer) }
                                 ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}")
                                 if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
                                     onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
                                         projection.invoices.values.sum()))
-                                }) { Text("Ver saídas previstas", color = MaterialTheme.colorScheme.onPrimary) }
+                                }) { Text("Ver saídas previstas", color = colors.onPrimaryContainer) }
                                 ProjectionAmount("Saldo projetado", money(projection.total))
                                 Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                }
-            }
-        }
-        s.bankBalance?.let { value ->
-            item(key = "bank-balance") {
-                KattoPanel {
-                    AccountSummaryRow("Saldo bancário", money(value), kattoIconVector("bank"),
-                        supportingText = "Contas conectadas · BRL") { navigate("Open Finance") }
                 }
             }
         }
@@ -204,6 +200,22 @@ fun Overview(
 }
 
 @Composable
+private fun BalanceTile(label: String, value: Long?, icon: String, action: String, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier.clip(ShapeTokens.mini).clickable(role = Role.Button, onClickLabel = action, onClick = onClick),
+        shape = ShapeTokens.mini, color = colors.surface, contentColor = colors.onSurface,
+    ) {
+        Column(Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Icon(kattoIconVector(icon), null, Modifier.size(Space.md), tint = colors.primary)
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            if (value == null) Text("Indisponível", style = MaterialTheme.typography.titleMedium)
+            else AnimatedMoney(value, MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
 fun AccountSummaryRow(title: String, value: String, icon: ImageVector, supportingText: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
@@ -221,64 +233,59 @@ fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Uni
     val spending = remember(s.entries, m) { Finance.spendingByCategory(s.entries, m) }
     val total = spending.values.sum()
     val colors = MaterialTheme.colorScheme
-    val isDark = colors.background.luminance() < 0.5f
-    val categories = remember(s.categories) { s.categories.associateBy(Category::id) }
+    val palette = nucleoChartColors(currentThemePalette(), colors.background.luminance() < 0.5f)
     val percent = remember {
-        NumberFormat.getPercentInstance(Locale.forLanguageTag("pt-BR")).apply { maximumFractionDigits = 1 }
+        NumberFormat.getPercentInstance(br).apply { maximumFractionDigits = 1 }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        MonthlyFlowChart(s, m)
-        if (total <= 0L) {
-            Text(stringResource(R.string.spending_empty), color = colors.onSurfaceVariant)
-            return@Column
-        }
-        HorizontalDivider()
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        if (total > 0L) {
             Text(stringResource(R.string.spending_total), style = MaterialTheme.typography.bodyMedium)
-            Text(money(total), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold)
+            Text(money(total), style = MaterialTheme.typography.titleLarge.withTabularDigits())
             Text(stringResource(R.string.spending_period_description), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant)
-        }
-        Column {
-            spending.forEach { (id, amount) ->
-                val share = (amount.toDouble() / total).coerceIn(0.0, 1.0)
-                val icon = categories[id]?.icon?.takeUnless { it == "category" }?.let(::categoryIcon)
-                    ?: kattoIconVector(ledgerEntryIcon(id, "expense", false))
-                val color = categoryChartColor(id, isDark)
-                val track = lerp(colors.surfaceContainerLow, colors.onSurface, 0.12f)
-                val participation = if (share > 0 && share < 0.001) "<${percent.format(0.001)}" else percent.format(share)
-                HorizontalDivider(color = track)
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl).clip(ShapeTokens.small)
-                        .clickable(role = Role.Button, onClick = { onCategoryEntries(id) }).padding(Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    Box(
-                        Modifier.size(Space.xl).background(lerp(colors.surfaceContainerLow, color, 0.04f), ShapeTokens.small),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(icon, null, Modifier.size(Space.md), tint = color) }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                        ) {
-                            Text(categoryName(s, id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(money(amount), style = MaterialTheme.typography.titleSmall.withTabularDigits())
-                                Text(participation, style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = colors.onSurfaceVariant)
-                            }
-                        }
-                        Box(Modifier.fillMaxWidth().height(Space.xs).clip(ShapeTokens.micro).background(track)) {
-                            Box(Modifier.fillMaxWidth(share.toFloat()).fillMaxHeight().background(color, ShapeTokens.micro))
-                        }
-                    }
-                    Icon(kattoIconVector("right"), null, Modifier.size(Space.md), tint = colors.onSurfaceVariant)
+            val slices = spending.values.map { it.coerceAtLeast(0) }
+            val sliceTotal = slices.sumOf(Long::toDouble)
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterHorizontally).size(Space.huge * 2.5f)) {
+                val stroke = Space.lg.toPx()
+                var start = -90f
+                slices.forEachIndexed { index, value ->
+                    val sweep = (value / sliceTotal * 360).toFloat()
+                    drawArc(palette[index % palette.size], start, sweep, useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                    start += sweep
                 }
             }
+            Column {
+                spending.entries.forEachIndexed { index, (id, amount) ->
+                    val share = (amount.toDouble() / total).coerceIn(0.0, 1.0)
+                    val participation = if (share > 0 && share < 0.001) "<${percent.format(0.001)}" else percent.format(share)
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = Space.xxl).clip(ShapeTokens.small)
+                            .clickable(role = Role.Button, onClick = { onCategoryEntries(id) }).padding(vertical = Space.sm),
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(Space.sm).background(palette[index % palette.size], ShapeTokens.micro))
+                        Icon(keylineIconVector(keylineCategorySymbol(s.categories.firstOrNull { it.id == id }?.icon.orEmpty(), id)),
+                            null, Modifier.size(Space.md), tint = colors.onSurfaceVariant)
+                        Text(categoryName(s, id), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(money(amount), style = MaterialTheme.typography.titleSmall.withTabularDigits())
+                            Text(participation, style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = colors.onSurfaceVariant)
+                        }
+                        Icon(kattoIconVector("right"), null, Modifier.size(Space.md), tint = colors.onSurfaceVariant)
+                    }
+                }
+            }
+            TextButton(onClick = { onCategoryEntries(null) }) { Text(stringResource(R.string.spending_view_entries)) }
+            Text(stringResource(R.string.spending_coverage), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            HorizontalDivider()
+        } else {
+            Text(stringResource(R.string.spending_empty), color = colors.onSurfaceVariant)
         }
-        TextButton(onClick = { onCategoryEntries(null) }) { Text(stringResource(R.string.spending_view_entries)) }
-        Text(stringResource(R.string.spending_coverage), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        MonthlyFlowChart(s, m)
     }
 }
 
@@ -324,7 +331,10 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
     }
 }
 
-@Composable fun EntryRow(e:Entry,s:Snapshot,isPending:Boolean=false,showDate:Boolean=true,tabularDigits:Boolean=false,onClick:()->Unit) {
+@Composable fun EntryRow(
+    e: Entry, s: Snapshot, isPending: Boolean = false, showDate: Boolean = true,
+    tabularDigits: Boolean = true, installmentSummary: String? = null, onClick: () -> Unit,
+) {
     val isIncome=e.kind=="income" || (e.kind=="transfer" && e.transferIn)
     val card=s.cards.firstOrNull{it.id==e.cardId}
     val knownSubscription=s.recurring.any { it.subscription && it.title.equals(e.title, ignoreCase=true) }
@@ -332,7 +342,6 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
         ?: subscriptionVisualFor(e.title,e.category,e.kind)
     val entryIcon: @Composable () -> Unit = {
         if (service != null) SubscriptionBadge(service)
-        else if (showDate) KattoIcon(ledgerEntryIcon(e.category, e.kind, e.transferIn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         else KeylineCategoryBadge(keylineLedgerSymbol(e, s.categories.firstOrNull { it.id == e.category }))
     }
     Box {
@@ -343,11 +352,36 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
             supportingContent = {
                 val date=if(showDate) LocalDate.parse(e.date).format(DateTimeFormatter.ofPattern("dd/MM"))+" · " else ""
                 val style = LocalTextStyle.current
-                val label = listOfNotNull(e.recurringTag?.label, e.bankInstallment?.summary(e.date)).joinToString(" · ")
-                Text("$date${categoryName(s,e.category)}${if(e.installmentCount>0) " · ${e.installment}/${e.installmentCount}" else ""}\n${if(card!=null && e.kind=="expense") "Cartão ${card.name} · ${if(isPending) "Fatura pendente" else "Fatura paga"}" else if(e.bankAccountId.isNotEmpty()) "Open Finance · ${if(e.paid) "Confirmado" else "Pendente no banco"}${if(e.bankManualEntryId.isNotEmpty()) " · Conciliado" else if(e.bankNeedsReview) " · Revisar categoria" else ""}" else if(e.paid) "Realizado${if(e.settledOn.isNotEmpty() && e.settledOn!=e.date) " em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}" else ""}" else "Pendente"}${if(label.isNotEmpty()) "\n$label" else ""}", style = if (tabularDigits) style.withTabularDigits() else style)
+                val tag = listOfNotNull(e.recurringTag?.label, e.bankInstallment?.summary(e.date)).joinToString(" · ")
+                val status = when {
+                    card != null && e.kind == "expense" -> "${card.name} · ${if (isPending) "Fatura pendente" else "Fatura paga"}"
+                    e.bankAccountId.isNotEmpty() -> {
+                        val review = when {
+                            e.bankManualEntryId.isNotEmpty() -> " · Conciliado"
+                            e.bankNeedsReview -> " · Revisar categoria"
+                            else -> ""
+                        }
+                        "Open Finance · ${if (e.paid) "Confirmado" else "Pendente no banco"}$review"
+                    }
+                    !e.paid -> "Pendente"
+                    e.settledOn.isNotEmpty() && e.settledOn != e.date ->
+                        "Realizado em ${LocalDate.parse(e.settledOn).format(DateTimeFormatter.ofPattern("dd/MM"))}"
+                    else -> "Realizado"
+                }
+                val description = buildString {
+                    append(date).append(categoryName(s, e.category))
+                    if (e.installmentCount > 0 && installmentSummary == null) append(" · ${e.installment}/${e.installmentCount}")
+                    if (installmentSummary == null) append('\n').append(status)
+                    if (tag.isNotEmpty()) append('\n').append(tag)
+                    if (installmentSummary != null) {
+                        if (e.purchaseDate.isNotEmpty()) append("\nCompra em ${LocalDate.parse(e.purchaseDate).displayDate()}")
+                        append('\n').append(installmentSummary)
+                    }
+                }
+                Text(description, style = if (tabularDigits) style.withTabularDigits() else style)
             },
             leadingContent = {
-                if (showDate) entryIcon() else Spacer(Modifier.size(Space.xxl))
+                Spacer(Modifier.size(Space.xxl))
             },
             trailingContent = {
                 val style = MaterialTheme.typography.labelLarge
@@ -357,13 +391,11 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
                 )
             },
         )
-        if (!showDate) {
-            // Material places multiline leading content at the top. Keep its slot and center the icon over it.
-            Box(
-                Modifier.align(Alignment.CenterStart).padding(start = Space.md).size(Space.xxl),
-                contentAlignment = Alignment.Center,
-            ) { entryIcon() }
-        }
+        // Material places multiline leading content at the top. Keep its slot and center the icon over it.
+        Box(
+            Modifier.align(Alignment.CenterStart).padding(start = Space.md).size(Space.xxl),
+            contentAlignment = Alignment.Center,
+        ) { entryIcon() }
     }
 }
 private val ledgerDirections = listOf("Todos", "Receitas", "Despesas")
@@ -558,9 +590,12 @@ fun Ledger(
 
 @Composable
 private fun LedgerFilterChip(label: String, clear: () -> Unit) {
-    InputChip(selected = true, onClick = clear, label = { Text(label) }, modifier = Modifier.semantics {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    InputChip(selected = true, onClick = clear, label = { Text(label) }, interactionSource = interaction,
+        modifier = Modifier.kattoPressScale(interaction).semantics {
         contentDescription = "Remover filtro $label"
-    })
+    }, colors = InputChipDefaults.inputChipColors(selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary))
 }
 
 @Composable
@@ -575,13 +610,22 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
         oldest != null -> "Atualizado" to "check"
         else -> "Sem dados sincronizados" to "info"
     }
+    val scheme = MaterialTheme.colorScheme
+    val tokens = LocalNucleoColors.current
+    val statusColor = when {
+        phase != null -> scheme.primary
+        partial -> tokens.warning
+        issue != null -> scheme.error
+        oldest != null -> tokens.success
+        else -> scheme.onSurfaceVariant
+    }
     Surface(Modifier.fillMaxWidth(), shape = ShapeTokens.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
             Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(keylineIconVector(icon), contentDescription = null, modifier = Modifier.size(Space.md))
+                        Icon(keylineIconVector(icon), contentDescription = null, modifier = Modifier.size(Space.md), tint = statusColor)
                         Text(
                             "Extrato bancário · $status",
                             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -616,8 +660,9 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
     }
 }
 
-@Composable fun CalendarScreen(s:Snapshot,m:YearMonth,onEntry:(Entry)->Unit) {
+@Composable fun CalendarScreen(s: Snapshot, m: YearMonth, interactive: Boolean = true, onEntry: (Entry) -> Unit) {
     var selected by remember(m){mutableIntStateOf(if(m==YearMonth.now()) LocalDate.now().dayOfMonth else 1)}
+    var focusedDay by remember(m) { mutableIntStateOf(-1) }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val byDay = remember(s.entries, m) {
         BankLedgerIntegration.agendaEntries(s.entries).filter { inMonth(it, m) }.groupBy { LocalDate.parse(it.date).dayOfMonth }
@@ -635,10 +680,47 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
                             val value=week*7+day-offset+1
                             val valid=value in 1..m.lengthOfMonth()
                             val has=value in pendingDays
-                            Surface(modifier=Modifier.weight(1f).heightIn(min=Space.xxl).then(if(valid) Modifier.clickable{selected=value} else Modifier),color=if(valid&&value==selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,shape=ShapeTokens.small) {
-                                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center,modifier=Modifier.padding(vertical=Space.xs).semantics{if(valid)contentDescription="Dia $value${if(has) ", com compromisso pendente" else ""}"}) {
-                                    Text(if(valid) "$value" else "",style=MaterialTheme.typography.bodyMedium)
-                                    Box(Modifier.size(Space.xs).background(if(has) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, ShapeTokens.micro))
+                            val selectedDay = valid && value == selected
+                            val focused = valid && value == focusedDay
+                            val colors = MaterialTheme.colorScheme
+                            val dayModifier = Modifier.weight(1f).heightIn(min = Space.xxl)
+                                .then(if (valid) Modifier
+                                    .onFocusChanged { state ->
+                                        if (state.isFocused) focusedDay = value
+                                        else if (focusedDay == value) focusedDay = -1
+                                    }
+                                    .selectable(
+                                        selected = selectedDay,
+                                        enabled = interactive,
+                                        role = Role.RadioButton,
+                                        onClick = { selected = value },
+                                    )
+                                    .semantics {
+                                        contentDescription = "Dia $value${if (has) ", com compromisso pendente" else ""}"
+                                    } else Modifier)
+                                .then(if (focused) Modifier.border(
+                                    width = 3.dp,
+                                    color = if (selectedDay) colors.onPrimary else colors.primary,
+                                    shape = ShapeTokens.small,
+                                ) else Modifier)
+                            Surface(
+                                modifier = dayModifier,
+                                color = if (selectedDay) colors.primary else colors.surface,
+                                contentColor = if (selectedDay) colors.onPrimary else colors.onSurface,
+                                shape = ShapeTokens.small,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(vertical = Space.xs),
+                                ) {
+                                    Text(if (valid) "$value" else "", style = MaterialTheme.typography.bodyMedium)
+                                    Box(
+                                        Modifier.size(Space.xs).background(
+                                            if (has) (if (selectedDay) colors.onPrimary else colors.primary) else Color.Transparent,
+                                            ShapeTokens.micro,
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -726,7 +808,6 @@ fun CardsScreen(
     val visibleCards = s.cards.filter { it.archived == showArchived }
     val bills = remember(s.entries) { Finance.outstandingBills(s.entries) }
     val invoices = remember(s.entries, m, bills) { Finance.cardInvoices(s.entries, m, bills) }
-    val dueFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
     val bankInstallments = remember(s.entries, m) {
         s.entries.filter { entry ->
             val plan = entry.bankInstallment ?: return@filter false
@@ -751,7 +832,7 @@ fun CardsScreen(
             item { EmptyState("Seus cartões", "Cadastre um cartão para acompanhar faturas e parcelas.") }
         }
         items(visibleCards, key = { it.id }) { card ->
-            val dueDate = Finance.dayInMonth(m, card.dueDay).format(dueFormatter)
+            val dueDate = Finance.dayInMonth(m, card.dueDay).format(cardCycleDateFormat)
             val invoice = invoices[card.id]
             CardVisual(
                 name = card.name, color = card.color, texture = card.texture,
@@ -782,60 +863,22 @@ fun CardsScreen(
                 item {
                     Text(card.name, style = MaterialTheme.typography.headlineSmall)
                     val closingMonth = if (card.dueDay <= card.closingDay) m.minusMonths(1) else m
-                    Text("Fechamento em ${Finance.dayInMonth(closingMonth, card.closingDay).format(dueFormatter)}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Fechamento em ${Finance.dayInMonth(closingMonth, card.closingDay).format(cardCycleDateFormat)}", style = MaterialTheme.typography.bodyMedium)
                 }
-                if (invoice != null) item {
-                    Surface(shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                                verticalArrangement = Arrangement.spacedBy(Space.xs),
-                            ) {
-                                Text("Fatura do mês", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
-                                invoice.status?.let { InvoiceStatusBadge(it, Modifier.align(Alignment.CenterVertically)) }
-                            }
-                            Text(money(invoice.total), style = MaterialTheme.typography.titleLarge)
-                            Text("Vencimento em ${Finance.dayInMonth(m, card.dueDay).displayDate()}", style = MaterialTheme.typography.bodyMedium)
-                            if (invoice.paidOn != null) {
-                                Text("Paga em ${invoice.paidOn.displayDate()}", style = MaterialTheme.typography.bodyMedium)
-                            } else if (due > 0L) {
-                                Text("A pagar ${money(due)}", style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
+                if (invoice != null) item { CardInvoiceSummary(invoice, Finance.dayInMonth(m, card.dueDay)) }
                 item { Heading("Parcelas nesta fatura") }
                 if (purchases.isEmpty()) item { Text("Nenhuma compra nesta fatura.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(purchases, key = { it.id }) { entry ->
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable(role = Role.Button, onClickLabel = "Abrir parcela de ${entry.title}") {
-                                detailId = null
-                                onInstallment(entry)
-                            }
-                            .heightIn(min = Space.xxl).padding(vertical = Space.sm),
-                        horizontalArrangement = Arrangement.spacedBy(Space.md),
-                        verticalAlignment = Alignment.CenterVertically,
+                    EntryRow(entry, s, isPending = due > 0L, showDate = false,
+                        installmentSummary = "Parcela ${entry.installment} de ${entry.installmentCount} · ${remaining[entry.purchaseId] ?: 0} em faturas pendentes",
                     ) {
-                        CategoryBadge(s.categories.firstOrNull { it.id == entry.category })
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                            if (entry.purchaseDate.isNotEmpty()) {
-                                Text(
-                                    "Compra em ${LocalDate.parse(entry.purchaseDate).displayDate()}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text("Parcela ${entry.installment} de ${entry.installmentCount} · ${remaining[entry.purchaseId] ?: 0} em faturas pendentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(money(entry.amount), style = MaterialTheme.typography.titleSmall)
-                        Icon(kattoIconVector("right"), null)
+                        detailId = null
+                        onInstallment(entry)
                     }
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        if (!card.archived) Button(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
+                        if (!card.archived) KattoPrimaryButton(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
                         OutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) {
                             Text(if (invoice?.status == InvoiceStatus.PAID) "Fatura paga" else "Pagar fatura")
                         }
@@ -884,6 +927,35 @@ fun CardsScreen(
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CardInvoiceSummary(invoice: Finance.CardInvoice, dueDate: LocalDate) {
+    val due = invoice.due
+    Surface(shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text("Fatura do mês", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+                invoice.status?.let { InvoiceStatusBadge(it, Modifier.align(Alignment.CenterVertically)) }
+            }
+            Text(money(invoice.total), style = MaterialTheme.typography.titleLarge.withTabularDigits())
+            Text("Vence em ${dueDate.format(cardCycleDateFormat)}", style = MaterialTheme.typography.bodyMedium)
+            if (invoice.total > 0L) {
+                val paidFraction = (1.0 - due.toDouble() / invoice.total).coerceIn(0.0, 1.0)
+                LinearProgressIndicator(progress = { paidFraction.toFloat() }, modifier = Modifier.fillMaxWidth())
+                Text("${NumberFormat.getPercentInstance(br).format(paidFraction)} da fatura paga",
+                    style = MaterialTheme.typography.bodySmall.withTabularDigits())
+            }
+            if (invoice.paidOn != null) {
+                Text("Paga em ${invoice.paidOn.displayDate()}", style = MaterialTheme.typography.bodyMedium)
+            } else if (due > 0L) {
+                Text("A pagar ${money(due)}", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+private val cardCycleDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d 'de' MMMM", br)
+
 @Composable fun RecurringScreen(
     s: Snapshot,
     subscriptions: Boolean,
@@ -917,13 +989,22 @@ fun CardsScreen(
                 val type = if (rule.kind == "income") "Receita" else "Despesa"
                 "Dia ${rule.day} · $type · ${money(rule.amount)} por mês"
             }
+            val payment = if (subscriptions) when (rule.payment) {
+                SubscriptionPayment.CARD -> "Cartão"
+                SubscriptionPayment.PIX -> "Pix"
+                null -> "Forma de pagamento a definir"
+            } else null
             ListItem(
                 modifier = if (subscriptions) Modifier.clickable(role = Role.Button, onClickLabel = "Alterar forma de pagamento de ${rule.title}") {
                     onChangePayment(rule)
                 } else Modifier,
                 leadingContent = { if (subscriptions) SubscriptionBadge(subscriptionFor(rule.title,rule.category,rule.kind,true)) else KattoIcon("repeat") },
                 headlineContent = { Text(rule.title) },
-                supportingContent = { Text("$label\n${categoryName(s, rule.category)}${(rule.tag ?: RecurringTag.detect(rule.kind, rule.title))?.let { " · ${it.label}" }.orEmpty()}") },
+                supportingContent = {
+                    val method = payment?.let { if (rule.annual) "$it\n" else "$it · ${money(rule.annualCost)} por ano\n" }.orEmpty()
+                    Text("$method$label\n${categoryName(s, rule.category)}${(rule.tag ?: RecurringTag.detect(rule.kind, rule.title))?.let { " · ${it.label}" }.orEmpty()}",
+                        style = LocalTextStyle.current.withTabularDigits())
+                },
                 trailingContent = { IconButton(onClick = { remove = rule }) { Icon(kattoIconVector("delete"), "Encerrar ${rule.title}") } },
             )
         }
@@ -1020,6 +1101,7 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
     val selectedTab by rememberUpdatedState(tab)
     val reservesScroll = rememberLazyListState()
     val goalsScroll = rememberLazyListState()
+    val reducedMotion = LocalKattoMotionScale.current == 0f
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { page ->
             if ((page == 1) != selectedTab) onTabChanged(page == 1)
@@ -1033,7 +1115,7 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
         Box(Modifier.padding(horizontal = ScreenHorizontalPadding).padding(top = Space.md)) {
             KattoTabs(listOf("Reservas", "Metas"), pager.currentPage,
                 { page -> scope.launch {
-                    if (android.animation.ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(page)
+                    if (!reducedMotion) pager.animateScrollToPage(page, animationSpec = MotionTokens.panel())
                     else pager.scrollToPage(page)
                 } }, KattoTabStyle.PILL)
         }
@@ -1084,11 +1166,25 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
 
 @Composable
 private fun InvestmentRow(investment: Investment, onEdit: (Investment) -> Unit) {
+    val change = investment.current - investment.contributed
+    val signedValue = when {
+        change > 0 -> "+${money(change)}"
+        change < 0 -> "−${money(-change)}"
+        else -> money(0)
+    }
+    val description = when {
+        change > 0 -> "Valorização"
+        change < 0 -> "Desvalorização"
+        else -> "Sem variação"
+    }
     ListItem(
         modifier = Modifier.clickable { onEdit(investment) },
         headlineContent = { Text(investment.name) },
-        supportingContent = { Text("Aplicado: ${money(investment.contributed)}\nVariação informada: ${money(investment.current - investment.contributed)}") },
-        trailingContent = { Text(money(investment.current), fontWeight = FontWeight.Medium) },
+        supportingContent = {
+            Text("Aplicado: ${money(investment.contributed)}\n$description · $signedValue",
+                style = LocalTextStyle.current.withTabularDigits())
+        },
+        trailingContent = { Text(money(investment.current), fontWeight = FontWeight.Medium, style = LocalTextStyle.current.withTabularDigits()) },
     )
 }
 @Composable
@@ -1158,12 +1254,12 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
     }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
         item{Text("Os registros manuais ficam na área privada do aplicativo. Open Finance usa sua conta e um servidor protegido para consultar as instituições autorizadas. Desinstalar o app apaga os dados locais. O Katto não tem anúncios.")}
-        item{AppearanceSettings()}
+        item { KattoPanel { AppearanceSettings() } }
         item{HorizontalDivider()}
         item{Heading("Backup")}
         item{Text("Exporte antes de trocar de aparelho. O arquivo JSON inclui seus registros manuais e preferências, sem criptografia; escolha um destino privado. Consulte novamente seus dados bancários após entrar na sua conta. O Katto não envia o arquivo automaticamente.")}
         item {
-            Button(onClick = onBackup, enabled = !exportingBackup, modifier = Modifier.fillMaxWidth()) {
+            KattoPrimaryButton(onClick = onBackup, enabled = !exportingBackup, modifier = Modifier.fillMaxWidth()) {
                 Icon(kattoIconVector("upload"), null)
                 Spacer(Modifier.width(Space.sm))
                 Text(stringResource(if (exportingBackup) R.string.backup_export_running else R.string.backup_export_action))

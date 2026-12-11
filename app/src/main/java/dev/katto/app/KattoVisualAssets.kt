@@ -3,6 +3,7 @@ package dev.katto.app
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.painterResource
@@ -160,9 +163,9 @@ internal fun kattoIconVector(name: String): ImageVector {
                 addPath(
                     pathData = PathParser().parsePathString(path.data).toNodes(),
                     stroke = SolidColor(Color.Black),
-                    strokeLineWidth = 1.5f,
-                    strokeLineCap = path.cap,
-                    strokeLineJoin = path.join,
+                    strokeLineWidth = 2f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
                 )
             }
             if (offset != null || contactless) clearGroup()
@@ -196,7 +199,16 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(Space.sm).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(50)).padding(Space.xs),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 val active=selected==tab
-                Row(Modifier.heightIn(min=48.dp).widthIn(min=48.dp).background(if(active) MaterialTheme.colorScheme.primary else Color.Transparent,RoundedCornerShape(50)).selectable(selected=active,role=Role.Tab){onSelect(tab)}.semantics { contentDescription=tab }.padding(horizontal=Space.sm),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+                val interaction = remember(tab) { MutableInteractionSource() }
+                Row(
+                    Modifier.heightIn(min = Space.xxl).widthIn(min = Space.xxl)
+                        .kattoPressScale(interaction)
+                        .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(50))
+                        .selectable(selected = active, interactionSource = interaction,
+                            indication = androidx.compose.foundation.LocalIndication.current, role = Role.Tab) { onSelect(tab) }
+                        .semantics { contentDescription = tab }.padding(horizontal = Space.sm),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
                     KattoIcon(names[tab] ?: "grid",Modifier.size(20.dp),if(active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                     if(active){Spacer(Modifier.width(Space.xs));Text(tab,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimary,maxLines=1)}
                 }
@@ -204,15 +216,6 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
         }
     }
 }
-/** Analytical colors remain stable for a category ID and do not mutate the stored category. */
-fun categoryChartColor(id:String,dark:Boolean):Color {
-    val index=when(id){"home"->0;"leisure"->1;"food"->2;"health"->3;"transport"->4;"subscriptions"->5;"income"->6;"other"->7;else->Math.floorMod(id.hashCode(),8)}
-    val light=listOf(0xFF0072B2,0xFF6F56B5,0xFFBC5200,0xFF008563,0xFFAA4F8D,0xFF946500,0xFF606873,0xFF477DA8)
-    val darkColors=listOf(0xFF56B4E9,0xFFA494FF,0xFFFF9561,0xFF58C4A2,0xFFDE95C1,0xFFEAC54F,0xFFA0ACB9,0xFF75A8CF)
-    return Color((if(dark) darkColors else light)[index])
-}
-
-
 /** Optional suggestions select a name only; they never establish an active subscription. */
 @Composable fun SubscriptionSuggestionPicker(onPick:(SubscriptionService)->Unit) {
     var query by remember { mutableStateOf("") }

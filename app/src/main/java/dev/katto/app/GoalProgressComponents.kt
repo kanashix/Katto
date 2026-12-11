@@ -1,11 +1,16 @@
 package dev.katto.app
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -29,8 +34,12 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
 @Composable fun GoalProgressCard(goal:Goal,onDeposit:()->Unit,onEdit:()->Unit) {
     val plan = GoalFundingPlan.calculate(goal)
     val ratio=goalProgress(goal)
-    // Compose's MotionDurationScale follows Android's animator scale, including zero.
-    val animated by animateFloatAsState(targetValue=ratio,animationSpec=tween(durationMillis=MotionTokens.enter),label="Progresso da meta")
+    val motionScale = LocalKattoMotionScale.current
+    val animated by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = if (motionScale == 0f) snap() else MotionTokens.settle(),
+        label = "Progresso da meta",
+    )
     val date=goal.targetDate.takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
     val percent=goalProgressPercent(goal)
     KattoPanel {
@@ -41,11 +50,17 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
             }
             IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl)) { Icon(kattoIconVector("edit"),contentDescription="Editar ${goal.name}") }
         }
-        Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge)
-        LinearProgressIndicator(progress={animated},modifier=Modifier.fillMaxWidth().height(12.dp).semantics(mergeDescendants=true) {
+        Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge.withTabularDigits())
+        val colors = MaterialTheme.colorScheme
+        Box(Modifier.fillMaxWidth().height(Space.sm).clip(CircleShape).background(colors.outlineVariant).semantics {
             contentDescription="Progresso de ${goal.name}: $percent por cento, ${money(goal.saved)} de ${money(goal.target)}"
             progressBarRangeInfo=ProgressBarRangeInfo(ratio,0f..1f)
-        })
+        }) {
+            Box(Modifier.matchParentSize().graphicsLayer {
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                scaleX = animated.coerceIn(0f, 1f)
+            }.background(colors.primary, CircleShape))
+        }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text("$percent% guardado", style = MaterialTheme.typography.labelLarge)
             Text(

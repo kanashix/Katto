@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -264,7 +263,7 @@ fun CategoryRulesScreen(
             title = { Text(stringResource(R.string.category_rule_delete_title)) },
             text = { Text(stringResource(R.string.category_rule_delete_message)) },
             confirmButton = {
-                Button(onClick = {
+                KattoPrimaryButton(onClick = {
                     onDelete(rule.id)
                     if (editingRule == rule.id) { editingRule = null; draftCategoryId = null }
                     deletingRule = null

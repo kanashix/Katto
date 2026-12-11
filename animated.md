@@ -85,3 +85,14 @@ Cofrinhos usa um paginador horizontal em Reservas e Metas. As abas continuam aci
 ## Painéis e tema no Android 0.45.1
 
 No cadastro de cartão, a área segura limita o painel e fixa as ações acima do teclado ou da barra do Android. Só o corpo do formulário rola. Nos outros formulários, o painel Material 3 compensa o teclado e o conteúdo rolável usa até 80% da altura disponível. Opções de formulário reservam o espaço da marca de seleção para manter os controles no lugar. A troca de tema é imediata e usa o mesmo fundo no cabeçalho, na página e ao redor da navegação.
+
+## Android — Núcleo, Fase 2
+
+Agenda e Notificações usam crossfade quando se alterna entre essas duas páginas, com a mola de painel do Núcleo (rigidez 120, amortecimento 24). Em Cofrinhos, a barra da meta preserva a largura e anima só a escala horizontal do preenchimento. O texto e o valor acessível acompanham o progresso real. Ambas as transições respeitam a escala de animação do Android.
+
+## Android — Núcleo, Fase 3
+
+- A mola de resposta (520/30) dá retorno à pressão. Botões, chips e abas usam escala visual de 0,96. A pílula selecionada muda junto com o texto para manter o contraste.
+- A mola de pouso (90/15) move os dígitos tabulares dos saldos do Resumo e o preenchimento da meta. Cada coluna do odômetro recebe sua posição de renderAt(t) e parte do quadro corrente se o valor mudar durante a animação. Mudanças de sinal ou de quantidade de dígitos usam crossfade. A semântica informa o valor final desde a atualização.
+- A mola de painel (120/24) controla a faixa do mês, o cálculo explicável, os avisos e o cadastro de cartão. O cálculo continua abrindo abaixo do controle. O painel acompanha o dedo e o fundo escurece com a folha.
+- Com a escala de animações do Android em zero, os controles chegam ao estado final imediatamente. Os indicadores indeterminados viram uma faixa estática ou texto. Arrastar e deslizar manualmente continuam disponíveis.

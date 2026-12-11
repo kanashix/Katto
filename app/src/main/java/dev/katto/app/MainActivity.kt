@@ -12,7 +12,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,7 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -347,14 +354,23 @@ class MainActivity : ComponentActivity() {
             if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
         bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;spendingCategory=null;page=it } },
-        floatingActionButton={ if(page in listOf("Resumo","Extrato","Agenda")) FloatingActionButton(onClick={selectedEntry=null;dialog="entry"}) { Icon(kattoIconVector("plus"),"Novo lançamento") } },
+        floatingActionButton = {
+            if (page in listOf("Resumo", "Extrato", "Agenda")) {
+                val interaction = remember { MutableInteractionSource() }
+                FloatingActionButton(
+                    onClick = { selectedEntry = null; dialog = "entry" },
+                    modifier = Modifier.kattoPressScale(interaction),
+                    interactionSource = interaction,
+                ) { Icon(kattoIconVector("plus"), "Novo lançamento") }
+            }
+        },
         snackbarHost={SnackbarHost(snackbar)}
     ) { padding ->
         val s = snapshot
         if (s == null) {
             val error = loadError
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                if (error == null) CircularProgressIndicator()
+                if (error == null) KattoBusyRing()
                 else Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     Text("Não foi possível abrir seus dados", style = MaterialTheme.typography.titleLarge)
                     Text(error, style = MaterialTheme.typography.bodyMedium)
@@ -363,7 +379,7 @@ class MainActivity : ComponentActivity() {
             }
         } else Column(Modifier.padding(padding).fillMaxSize()) {
             val combined=ledgerSnapshot?.takeIf { ledgerRevision==bankRevision } ?: s
-            if(busy && page != "Notificações") LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(busy && page != "Notificações") KattoBusyLine(Modifier.fillMaxWidth())
             if (page in listOf("Resumo", "Extrato", "Agenda", "Cartões")) {
                 MonthSelector(
                     month = month,
@@ -374,22 +390,35 @@ class MainActivity : ComponentActivity() {
                 )
             }
             when(page) {
-                "Notificações" -> DuplicateNotifications(
-                    reviews = latestReviews,
-                    ready = reviewState != null,
-                    error = bankReadError,
-                    busy = busy,
-                    feedback = duplicateFeedback,
-                    onUndo = { decision ->
-                        mutate(
-                            afterSuccess = { duplicateFeedback = null; message("Decisão desfeita.") },
-                            onFailure = { duplicateFeedback = null; message(it) },
-                        ) { bankStore.undoDuplicate(store.read(), decision) }
-                    },
-                ) { pair, duplicate ->
-                    var feedback: OpenFinanceStore.DuplicateUndo? = null
-                    mutate(afterSuccess = { duplicateFeedback = feedback }) {
-                        feedback = bankStore.reviewDuplicate(store.read(), pair, duplicate)
+                "Agenda", "Notificações" -> Crossfade(
+                    targetState = page,
+                    animationSpec = if (LocalKattoMotionScale.current == 0f) snap() else MotionTokens.panel(),
+                    label = "agenda-and-notifications",
+                ) { activePage ->
+                    if (activePage == "Agenda") {
+                        CalendarScreen(combined, month, interactive = page == activePage) {
+                            if (page == activePage) {
+                                selectedEntry = s.entries.firstOrNull { local -> local.id == it.id } ?: it
+                                dialog = if (it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
+                            }
+                        }
+                    } else DuplicateNotifications(
+                        reviews = latestReviews,
+                        ready = reviewState != null,
+                        error = bankReadError,
+                        busy = busy || page != activePage,
+                        feedback = duplicateFeedback,
+                        onUndo = { decision ->
+                            mutate(
+                                afterSuccess = { duplicateFeedback = null; message("Decisão desfeita.") },
+                                onFailure = { duplicateFeedback = null; message(it) },
+                            ) { bankStore.undoDuplicate(store.read(), decision) }
+                        },
+                    ) { pair, duplicate ->
+                        var feedback: OpenFinanceStore.DuplicateUndo? = null
+                        mutate(afterSuccess = { duplicateFeedback = feedback }) {
+                            feedback = bankStore.reviewDuplicate(store.read(), pair, duplicate)
+                        }
                     }
                 }
                 "Resumo" -> Overview(combined,month,{projectionFilter=null;spendingCategory=null;page=it},{dialog="entry"},
@@ -424,10 +453,6 @@ class MainActivity : ComponentActivity() {
                             message(if (imported == 1) "1 lançamento importado." else "$imported lançamentos importados.")
                         }, onFailure = { ofxError = it }) { imported = store.importOfx(entries) }
                     }
-                }
-                "Agenda" -> CalendarScreen(combined,month) {
-                    selectedEntry = s.entries.firstOrNull { local -> local.id == it.id } ?: it
-                    dialog = if (it.bankAccountId.isNotEmpty()) "bank-detail" else "detail"
                 }
                 "Planejar" -> Planner { page=it }
                 "Cartões" -> CardsScreen(combined,month,onAdd={newCardSaved=false;dialog="card"}, onCustomize={selectedCard=it;dialog="card-cover"}, onPurchase={selectedCard=it;dialog="purchase"}, onPay={ c, ofxId -> val invoiceMonth=month; mutate { store.saveCardPayment(c.id,invoiceMonth,ofxId=ofxId) } },onBankEntry={selectedEntry=it;dialog="bank-detail"},onInstallment={selectedEntry=it;dialog="detail"},onRemove={selectedCard=it;dialog="remove-card"})
@@ -470,7 +495,7 @@ class MainActivity : ComponentActivity() {
                             busy = busy,
                         )
                         result == null -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                            CircularProgressIndicator()
+                            KattoBusyRing()
                         }
                         else -> Box(Modifier.padding(Space.lg)) {
                             EmptyState(stringResource(R.string.category_rules_load_error),
@@ -605,11 +630,13 @@ class MainActivity : ComponentActivity() {
     }
     }
     restoring?.let { backup -> AlertDialog(
+        shape = ShapeTokens.card,
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest={if(!busy)restoring=null},title={Text("Restaurar este backup?")},
         text={Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
             Text("Os dados atuais serão substituídos pelos dados do arquivo. Salve um backup atual antes de continuar. O arquivo será validado antes da alteração.")
             restoreError?.let { FieldIssueText(it, style = MaterialTheme.typography.bodyMedium) }
-            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(busy) KattoBusyLine(Modifier.fillMaxWidth())
         }},
         confirmButton={TextButton(enabled=!busy,onClick={
             mutate(
@@ -625,9 +652,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, horizontalPadding: Dp, tabularDigits: Boolean) {
     val style = MaterialTheme.typography.titleMedium
+    val formatter = remember { DateTimeFormatter.ofPattern("MMMM 'de' yyyy", br) }
+    fun label(value: YearMonth) = value.format(formatter).replaceFirstChar { it.titlecase(br) }
     Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
         IconButton(onClick=prev) {Icon(kattoIconVector("left"),"Mês anterior")}
-        Text(month.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy",br)).replaceFirstChar{it.uppercase()}, style = if (tabularDigits) style.withTabularDigits() else style)
+        Crossfade(
+            targetState = month,
+            modifier = Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(label(month)) },
+            animationSpec = if (LocalKattoMotionScale.current == 0f) snap() else MotionTokens.panel(),
+            label = "Período selecionado",
+        ) { visibleMonth ->
+            Text(label(visibleMonth),
+                modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                style = if (tabularDigits) style.withTabularDigits() else style)
+        }
         IconButton(onClick=next) {Icon(kattoIconVector("right"),"Próximo mês")}
     }
 }

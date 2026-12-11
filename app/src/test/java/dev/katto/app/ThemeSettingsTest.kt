@@ -7,6 +7,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
@@ -60,7 +61,67 @@ class ThemeSettingsTest {
                 assertTrue("$palette $dark surface", contrast(scheme.primary, scheme.surface) >= 4.5f)
                 assertTrue("$palette $dark outline", contrast(scheme.outline, scheme.surface) >= 3f)
                 assertTrue("$palette $dark text", contrast(scheme.onSurface, scheme.surface) >= 4.5f)
+                assertTrue("$palette $dark tinted surface text", contrast(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5f)
+                val tokens = nucleoColors(palette, dark)
+                for (status in listOf(tokens.error, tokens.warning, tokens.success)) {
+                    assertTrue("$palette $dark status $status", contrast(status, tokens.elevated) >= 4.5f)
+                }
                 assertTrue("$palette $dark inverse action", contrast(scheme.inversePrimary, scheme.inverseSurface) >= 4.5f)
+            }
+        }
+    }
+
+    @Test fun `all semantic text action status and category colors meet contrast requirements`() {
+        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val values = listOf(a.luminance(), b.luminance()).sorted()
+            return (values[1] + 0.05f) / (values[0] + 0.05f)
+        }
+
+        ThemePalette.entries.forEach { palette ->
+            listOf(false, true).forEach { dark ->
+                val name = "$palette ${if (dark) "dark" else "light"}"
+                val scheme = paletteScheme(palette, dark)
+                val tokens = nucleoColors(palette, dark)
+
+                listOf(
+                    "primary/background" to (scheme.onBackground to scheme.background),
+                    "primary/surface" to (scheme.onSurface to scheme.surface),
+                    "primary/soft surface" to (scheme.onPrimaryContainer to scheme.primaryContainer),
+                    "secondary/surface" to (scheme.onSurfaceVariant to scheme.surface),
+                    "secondary/soft surface" to (scheme.onSurfaceVariant to scheme.surfaceVariant),
+                    "error action" to (scheme.onError to scheme.error),
+                    "error container" to (scheme.onErrorContainer to scheme.errorContainer),
+                    "brand action" to (tokens.onBrand to tokens.brand),
+                    "brand hover action" to (tokens.onBrand to tokens.brandHover),
+                    "brand pressed action" to (tokens.onBrandPressed to tokens.brandPressed),
+                    "error status" to (tokens.error to tokens.elevated),
+                    "success status" to (tokens.success to tokens.elevated),
+                    "warning status" to (tokens.warning to tokens.elevated),
+                ).forEach { (pair, colors) ->
+                    assertTrue("$name $pair must reach 4.5:1", contrast(colors.first, colors.second) >= 4.5f)
+                }
+                assertTrue("$name outline must reach 3:1", contrast(scheme.outline, scheme.surface) >= 3f)
+                for (base in listOf(tokens.brand, tokens.brandHover)) {
+                    for (step in 0..10) {
+                        val fraction = step / 10f
+                        val fill = lerp(base, tokens.brandPressed, fraction)
+                        val ink = lerp(tokens.onBrand, tokens.onBrandPressed, fraction)
+                        assertTrue("$name action frame $step must reach 4.5:1", contrast(fill, ink) >= 4.5f)
+                    }
+                }
+            }
+        }
+
+        ThemePalette.entries.forEach { palette ->
+            listOf(false, true).forEach { dark ->
+                val tokens = nucleoColors(palette, dark)
+                KattoPalette.hexes.forEach { storedChoice ->
+                    val (background, foreground) = appearanceSwatch(storedChoice, tokens)
+                    assertTrue(
+                        "$palette ${if (dark) "dark" else "light"} category swatch $storedChoice must reach 4.5:1",
+                        contrast(background, foreground) >= 4.5f,
+                    )
+                }
             }
         }
     }

@@ -4,10 +4,9 @@ import android.os.Build
 import android.view.WindowManager.LayoutParams
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,8 +36,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-internal fun <T> cardPanelMotion(): TweenSpec<T> =
-    tween(MotionTokens.cardPanel, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
+internal fun <T> cardPanelMotion(motionScale: Float = 1f): FiniteAnimationSpec<T> =
+    if (motionScale == 0f) snap() else MotionTokens.panel()
 
 internal fun cardScrimAlpha(offset: Float, panelHeight: Int): Float =
     if (panelHeight <= 0) 0f else .32f * (1f - offset.coerceIn(0f, panelHeight.toFloat()) / panelHeight)
@@ -50,7 +49,8 @@ internal fun CardCreationPanel(
     onDismiss: () -> Unit,
     content: @Composable (close: () -> Unit, closing: Boolean, dragHandle: Modifier) -> Unit,
 ) {
-    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    val motionScale = LocalKattoMotionScale.current
+    val visible = remember { MutableTransitionState(motionScale == 0f).apply { targetState = true } }
     val dismiss by rememberUpdatedState(onDismiss)
     val blocked by rememberUpdatedState(busy)
     val close = remember {
@@ -79,7 +79,7 @@ internal fun CardCreationPanel(
             if (!blocked && (dragOffset >= dragThreshold || (dragOffset > 0f && velocity > dragThreshold * 12f))) {
                 close()
             } else {
-                snapBack.animateTo(0f, cardPanelMotion())
+                snapBack.animateTo(0f, cardPanelMotion(motionScale))
             }
         },
     )
@@ -117,8 +117,8 @@ internal fun CardCreationPanel(
         Box(Modifier.fillMaxSize()) {
             transition.AnimatedVisibility(
                 visible = { it },
-                enter = fadeIn(tween(MotionTokens.cardPanel)),
-                exit = fadeOut(tween(MotionTokens.cardPanel)),
+                enter = fadeIn(cardPanelMotion(motionScale)),
+                exit = fadeOut(cardPanelMotion(motionScale)),
             ) {
                 Box(Modifier.fillMaxSize()
                     .graphicsLayer { alpha = cardScrimAlpha(sheetOffset(), panelHeight) }
@@ -130,8 +130,8 @@ internal fun CardCreationPanel(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .safeDrawingPadding()
                     .padding(top = Space.md),
-                enter = slideInVertically(cardPanelMotion()) { it },
-                exit = slideOutVertically(cardPanelMotion()) { it },
+                enter = slideInVertically(cardPanelMotion(motionScale)) { it },
+                exit = slideOutVertically(cardPanelMotion(motionScale)) { it },
             ) {
                 Surface(
                     modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()

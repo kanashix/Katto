@@ -86,7 +86,7 @@ internal fun OfxReviewScreen(
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (pending.isNotEmpty()) Button(
+        if (pending.isNotEmpty()) KattoPrimaryButton(
             enabled = selected > 0 && !busy, modifier = Modifier.fillMaxWidth(),
             onClick = {
                 onSave(pending.filterNot { it.id in excluded }.map { row ->

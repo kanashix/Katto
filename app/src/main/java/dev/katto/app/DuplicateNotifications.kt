@@ -1,17 +1,12 @@
 package dev.katto.app
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -32,7 +27,6 @@ internal fun DuplicateNotifications(
     onUndo: (OpenFinanceStore.DuplicateUndo) -> Unit,
     onReview: (DuplicatePair, Boolean) -> Unit,
 ) {
-    val offset = with(LocalDensity.current) { Space.sm.roundToPx() }
     val pending = reviews.filterNot { it.automatic }
     val automatic = reviews.filter { it.automatic }
 
@@ -44,21 +38,24 @@ internal fun DuplicateNotifications(
         verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         item(key = "heading") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Box(Modifier.weight(1f)) { Heading("Possíveis duplicatas") }
-                if (ready || pending.isNotEmpty()) Text(
-                    if (pending.size == 1) "1 pendente" else "${pending.size} pendentes",
-                    style = MaterialTheme.typography.labelMedium.withTabularDigits(),
-                )
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Box(Modifier.weight(1f)) { Heading("Possíveis duplicatas") }
+                    if (ready || pending.isNotEmpty()) Text(
+                        if (pending.size == 1) "1 pendente" else "${pending.size} pendentes",
+                        style = MaterialTheme.typography.labelMedium.withTabularDigits(),
+                    )
+                }
+                Crossfade(
+                    targetState = feedback,
+                    animationSpec = if (LocalKattoMotionScale.current == 0f) snap() else MotionTokens.panel(),
+                    label = "Confirmação da revisão",
+                ) { decision ->
+                    if (decision != null) Box(Modifier.padding(top = Space.md)) {
+                        DuplicateFeedback(decision, busy || decision != feedback, onUndo)
+                    }
+                }
             }
-        }
-        if (feedback != null) item(key = "feedback") {
-            AnimatedVisibility(
-                visibleState = remember { MutableTransitionState(false).apply { targetState = true } },
-                enter = fadeIn(tween(MotionTokens.enter)) + slideInVertically(
-                    tween(MotionTokens.enter, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
-                ) { offset },
-            ) { DuplicateFeedback(feedback, busy, onUndo) }
         }
         if (error != null) {
             item { Text(error, color = MaterialTheme.colorScheme.error) }
@@ -90,7 +87,7 @@ private fun DuplicateReviewCard(review: DuplicateReview, busy: Boolean, onReview
         DuplicateMovement("Open Finance", review.bank)
         HorizontalDivider()
         DuplicateMovement("Registro manual", review.manual)
-        Button(onClick = { onReview(review.pair, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl)) {
+        KattoPrimaryButton(onClick = { onReview(review.pair, true) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl)) {
             Text(if (review.automatic) "Confirmar vínculo" else "É o mesmo lançamento")
         }
         OutlinedButton(
