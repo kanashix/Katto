@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,30 +30,30 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
             }
             if(entry.bankManualEntryId.isNotEmpty()) {
                 Text("O Extrato exibe uma única linha para este movimento. O registro manual e a categoria continuam no histórico.")
-                TextButton(onClick={onSave(entry.category,false,null)}) { Text("Manter separados") }
+                TextButton(onClick={onSave(entry.category,false,null)}, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Manter separados") }
             } else if(linking) {
                 Text("Escolha o registro que já representa esta movimentação. O Extrato passa a mostrar uma única linha.")
                 LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
-                    items(candidates,key={it.id}) { candidate -> TextButton(onClick={onSave(candidate.category,false,candidate.id)}) { Text("${candidate.title} · ${candidate.date} · ${money(candidate.amount)}") } }
+                    items(candidates,key={it.id}) { candidate -> TextButton(onClick={onSave(candidate.category,false,candidate.id)}, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("${candidate.title} · ${candidate.date} · ${money(candidate.amount)}") } }
                 }
             } else {
                 if(entry.bankNeedsReview) Text("A categoria precisa de revisão. Escolha a classificação correta abaixo.")
                 OutlinedTextField(query,{query=it},label={Text("Buscar categoria")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
                     items(BankLedger.categoryChoices(entry,snapshot.categories).filter { it.name.contains(query,true) },key={it.id}) { choice ->
-                        Row(Modifier.fillMaxWidth().clickable { category=choice.id }.padding(vertical=Space.xs)) {
-                            RadioButton(selected=category==choice.id,onClick={category=choice.id})
+                        Row(Modifier.fillMaxWidth().kattoFocusRing().clickable { category=choice.id }.padding(vertical=Space.xs)) {
+                            RadioButton(selected=category==choice.id,onClick={category=choice.id}, modifier = Modifier.kattoFocusRing(CircleShape))
                             Text(choice.name,modifier=Modifier.padding(top=Space.md))
                         }
                     }
                 }
                 Column(verticalArrangement=Arrangement.spacedBy(Space.xs)) {
-                    Row(Modifier.fillMaxWidth().clickable { similar = false }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = !similar, onClick = { similar = false })
+                    Row(Modifier.fillMaxWidth().kattoFocusRing().clickable { similar = false }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = !similar, onClick = { similar = false }, modifier = Modifier.kattoFocusRing(CircleShape))
                         Text(stringResource(R.string.bank_category_scope_single), modifier = Modifier.weight(1f))
                     }
-                    Row(Modifier.fillMaxWidth().clickable { similar = true }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = similar, onClick = { similar = true })
+                    Row(Modifier.fillMaxWidth().kattoFocusRing().clickable { similar = true }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = similar, onClick = { similar = true }, modifier = Modifier.kattoFocusRing(CircleShape))
                         Text(stringResource(R.string.bank_category_scope_similar), modifier = Modifier.weight(1f))
                     }
                     Text(
@@ -62,9 +63,9 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if(candidates.isNotEmpty()) TextButton(onClick={linking=true}) { Text("Já registrei este movimento manualmente") }
+                if(candidates.isNotEmpty()) TextButton(onClick={linking=true}, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Já registrei este movimento manualmente") }
                 Text("O valor e a data são fornecidos pelo banco. Alterar a categoria não modifica sua conta bancária.",style=MaterialTheme.typography.bodySmall)
             }
         }
-    },confirmButton={if(!linking && entry.bankManualEntryId.isEmpty())TextButton(onClick={onSave(category,similar,null)}){Text("Salvar categoria")}},dismissButton={TextButton(onClick={if(linking)linking=false else onClose()}){Text(if(linking)"Voltar" else "Cancelar")}})
+    },confirmButton={if(!linking && entry.bankManualEntryId.isEmpty())TextButton(onClick={onSave(category,similar,null)}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Salvar categoria")}},dismissButton={TextButton(onClick={if(linking)linking=false else onClose()}, modifier = Modifier.kattoFocusRing(CircleShape)){Text(if(linking)"Voltar" else "Cancelar")}})
 }

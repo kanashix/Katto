@@ -81,7 +81,7 @@ internal fun KattoPrimaryButton(
     val defaults = ButtonDefaults.buttonColors()
     Button(
         onClick = onClick,
-        modifier = modifier.kattoPressScale(interactionSource, enabled),
+        modifier = modifier.kattoPressScale(interactionSource, enabled).kattoFocusRing(CircleShape),
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = lerp(base, tokens.brandPressed, fraction),
@@ -216,7 +216,7 @@ internal fun KattoTabs(
                     modifier = Modifier.weight(1f)
                         .heightIn(min = Space.xxl)
                         .kattoPressScale(interactionSource)
-                        .selectable(
+                        .kattoFocusRing().selectable(
                             selected = active,
                             role = Role.Tab,
                             interactionSource = interactionSource,
@@ -452,17 +452,17 @@ fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, I
         order.forEachIndexed { index, id ->
             KattoPanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(id !in hidden, { onToggle(id) })
+                    Checkbox(id !in hidden, { onToggle(id) }, modifier = Modifier.kattoFocusRing())
                     Text(dashboardWidgetName(id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
-                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
                 }
             }
         }
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) { Text("Concluir") }
     }
     }
 }

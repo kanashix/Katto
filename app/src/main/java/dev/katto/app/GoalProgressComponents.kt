@@ -48,7 +48,7 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
                 Text(goal.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 Text(date?.let { "Prazo: $it" } ?: "Reserva sem prazo",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl)) { Icon(kattoIconVector("edit"),contentDescription="Editar ${goal.name}") }
+            IconButton(onClick=onEdit,modifier=Modifier.size(Space.xxl).kattoFocusRing(CircleShape)) { Icon(kattoIconVector("edit"),contentDescription="Editar ${goal.name}") }
         }
         Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge.withTabularDigits())
         val colors = MaterialTheme.colorScheme
@@ -70,6 +70,6 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
             if (plan.status == GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick=onDeposit,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Guardar ou resgatar") }
+        OutlinedButton(onClick=onDeposit,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).kattoFocusRing(CircleShape)) { Text("Guardar ou resgatar") }
     }
 }

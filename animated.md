@@ -35,6 +35,7 @@ Os valores são um ponto de partida, sujeitos a teste em aparelho. Evite atrasos
 
 ## Acessibilidade e teste
 
+- Android: o foco de teclado e D-pad recebe um anel de 2 dp com contorno contrastante, desenhado sem animação nem alteração de tamanho. Entradas de texto mantêm a indicação de edição do Material.
 - Web: usar `prefers-reduced-motion: reduce` para reduzir transições e animações ao estado final sem deslocamento; não usar rolagem suave obrigatória.
 - Android: respeitar escala de animação e configurações do sistema; a ação funciona com animações desativadas. Confirmar TalkBack, foco ao fechar modais e alvos de toque adequados.
 - Testar 320/360/390 dp, texto ampliado, tema escuro, teclado, troca rápida de telas e resposta lenta. Layout não deve saltar quando o conteúdo cresce. Pausar/remover movimento repetitivo e não animar seleção se o usuário não a acionou.

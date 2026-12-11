@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,10 +125,11 @@ fun CategoryRulesScreen(
                                     draftCategoryId = rule.categoryId
                                 }
                             },
+                            modifier = Modifier.kattoFocusRing(CircleShape),
                         ) {
                             Text(stringResource(R.string.category_rule_change_category))
                         }
-                        IconButton(enabled = !busy, onClick = { deletingRule = rule }) {
+                        IconButton(enabled = !busy, onClick = { deletingRule = rule }, modifier = Modifier.kattoFocusRing(CircleShape)) {
                             Icon(kattoIconVector("delete"), contentDescription = stringResource(R.string.category_rule_delete))
                         }
                     }
@@ -153,7 +155,7 @@ fun CategoryRulesScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = Space.xxl)
-                                        .selectable(selected = draftCategoryId == category.id, enabled = !busy, role = Role.RadioButton) {
+                                        .kattoFocusRing().selectable(selected = draftCategoryId == category.id, enabled = !busy, role = Role.RadioButton) {
                                             draftCategoryId = category.id
                                             saveError = null
                                         }
@@ -192,10 +194,12 @@ fun CategoryRulesScreen(
                                         }
                                     }
                                 },
+                                modifier = Modifier.kattoFocusRing(CircleShape),
                             ) { Text(stringResource(R.string.category_rule_save)) }
                             TextButton(
                                 enabled = !busy,
                                 onClick = { editingRule = null; draftCategoryId = null },
+                                modifier = Modifier.kattoFocusRing(CircleShape),
                             ) { Text(stringResource(R.string.category_rule_cancel)) }
                         }
                         saveError?.let { error ->
@@ -270,7 +274,7 @@ fun CategoryRulesScreen(
                 }, enabled = !busy) { Text(stringResource(R.string.category_rule_delete_confirm)) }
             },
             dismissButton = {
-                TextButton(enabled = !busy, onClick = { deletingRule = null }) { Text(stringResource(R.string.category_rule_cancel)) }
+                TextButton(enabled = !busy, onClick = { deletingRule = null }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(stringResource(R.string.category_rule_cancel)) }
             },
         )
     }

@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.3 — Foco por teclado e D-pad no Android
+
+- A correção A3 destaca o controle com foco com um anel de 2 dp, sem alterar suas dimensões. Campos de texto mantêm o contorno nativo de foco para preservar a legibilidade do rótulo e da ajuda.
+
 ## 0.48.2 — Áreas de toque no Extrato Android
 
 - A correção A2 garante áreas de toque de pelo menos 48 × 48 dp nos botões e chips do Extrato, mantendo o tamanho visual dos controles.

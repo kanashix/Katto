@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -344,14 +345,14 @@ class MainActivity : ComponentActivity() {
             "Resumo" -> "Katto"
             "category-rules" -> stringResource(R.string.manage_category_rules)
             else -> page
-        })}, colors = TopAppBarDefaults.topAppBarColors(containerColor = canvasColor, scrolledContainerColor = canvasColor), navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
-            if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}) {
+        })}, colors = TopAppBarDefaults.topAppBarColors(containerColor = canvasColor, scrolledContainerColor = canvasColor), navigationIcon={ if(page !in tabs) IconButton(enabled=page!="Revisar OFX" || !busy,onClick={backFromPage()}, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("back"),"Voltar") } }, actions={
+            if (page != "Notificações") IconButton(onClick={notificationsFrom=page;page="Notificações"}, modifier = Modifier.kattoFocusRing(CircleShape)) {
                 val description = if (pendingDuplicates > 0) "Notificações: $pendingDuplicates para revisar" else "Notificações"
                 BadgedBox(badge={ if (pendingDuplicates > 0) Badge { Text(if (pendingDuplicates > 99) "99+" else pendingDuplicates.toString()) } }) {
                     Icon(kattoIconVector("bell"),description)
                 }
             }
-            if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
+            if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
         bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;spendingCategory=null;page=it } },
         floatingActionButton = {
@@ -359,7 +360,7 @@ class MainActivity : ComponentActivity() {
                 val interaction = remember { MutableInteractionSource() }
                 FloatingActionButton(
                     onClick = { selectedEntry = null; dialog = "entry" },
-                    modifier = Modifier.kattoPressScale(interaction),
+                    modifier = Modifier.kattoPressScale(interaction).kattoFocusRing(),
                     interactionSource = interaction,
                 ) { Icon(kattoIconVector("plus"), "Novo lançamento") }
             }
@@ -374,7 +375,7 @@ class MainActivity : ComponentActivity() {
                 else Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     Text("Não foi possível abrir seus dados", style = MaterialTheme.typography.titleLarge)
                     Text(error, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { loadAttempt++ }) { Text("Tentar novamente") }
+                    OutlinedButton(onClick = { loadAttempt++ }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Tentar novamente") }
                 }
             }
         } else Column(Modifier.padding(padding).fillMaxSize()) {
@@ -541,8 +542,8 @@ class MainActivity : ComponentActivity() {
                             formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                     },
-                    confirmButton = { TextButton(enabled = !busy, onClick = { saveForm { store.removeCard(card.id) } }) { Text("Excluir cartão") } },
-                    dismissButton = { TextButton(enabled = !busy, onClick = { dialog = "" }) { Text("Cancelar") } },
+                    confirmButton = { TextButton(enabled = !busy, onClick = { saveForm { store.removeCard(card.id) } }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Excluir cartão") } },
+                    dismissButton = { TextButton(enabled = !busy, onClick = { dialog = "" }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Cancelar") } },
                 )
             }
             "card-cover" -> selectedCard?.let { initial ->
@@ -644,7 +645,7 @@ class MainActivity : ComponentActivity() {
                 onFailure = { restoreError = it },
                 errorMessage = { context.getString(backupErrorMessage(it, R.string.backup_restore_failed)) },
             ) { store.importBackup(backup) }
-        }){Text("Substituir dados")}},dismissButton={TextButton(enabled=!busy,onClick={restoring=null}){Text("Cancelar")}}
+        }, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Substituir dados")}},dismissButton={TextButton(enabled=!busy,onClick={restoring=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Cancelar")}}
     ) }
 
 }
@@ -655,7 +656,7 @@ private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, 
     val formatter = remember { DateTimeFormatter.ofPattern("MMMM 'de' yyyy", br) }
     fun label(value: YearMonth) = value.format(formatter).replaceFirstChar { it.titlecase(br) }
     Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        IconButton(onClick=prev) {Icon(kattoIconVector("left"),"Mês anterior")}
+        IconButton(onClick=prev, modifier = Modifier.kattoFocusRing(CircleShape)) {Icon(kattoIconVector("left"),"Mês anterior")}
         Crossfade(
             targetState = month,
             modifier = Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(label(month)) },
@@ -666,6 +667,6 @@ private fun MonthSelector(month: YearMonth, prev: () -> Unit, next: () -> Unit, 
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                 style = if (tabularDigits) style.withTabularDigits() else style)
         }
-        IconButton(onClick=next) {Icon(kattoIconVector("right"),"Próximo mês")}
+        IconButton(onClick=next, modifier = Modifier.kattoFocusRing(CircleShape)) {Icon(kattoIconVector("right"),"Próximo mês")}
     }
 }

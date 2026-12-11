@@ -3,6 +3,7 @@ package dev.katto.app
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -94,7 +95,7 @@ private fun DuplicateReviewCard(review: DuplicateReview, busy: Boolean, onReview
             onClick = { onReview(review.pair, false) },
             enabled = !busy,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl),
+            modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl).kattoFocusRing(CircleShape),
         ) {
             Text("Manter os dois")
         }
@@ -128,7 +129,7 @@ private fun DuplicateFeedback(
                 onClick = { onUndo(decision) },
                 enabled = !busy,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-                modifier = Modifier.heightIn(min = Space.xxl),
+                modifier = Modifier.heightIn(min = Space.xxl).kattoFocusRing(CircleShape),
             ) { Text("Desfazer") }
         }
     }

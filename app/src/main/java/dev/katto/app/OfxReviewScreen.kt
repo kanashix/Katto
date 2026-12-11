@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -61,7 +62,7 @@ internal fun OfxReviewScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = !imported && row.id !in excluded, enabled = !busy && !imported, onCheckedChange = { checked ->
                         if (checked) excluded.remove(row.id) else excluded[row.id] = true
-                    }, modifier = Modifier.weight(0.15f).semantics { contentDescription = "Selecionar ${row.title}, ${row.date.displayDate()}, ${money(row.amount)}" })
+                    }, modifier = Modifier.weight(0.15f).semantics { contentDescription = "Selecionar ${row.title}, ${row.date.displayDate()}, ${money(row.amount)}" }.kattoFocusRing())
                     Column(Modifier.weight(0.85f)) {
                         Text(row.title, style = MaterialTheme.typography.bodyLarge)
                         Text("${row.date.displayDate()} · ${money(row.amount)}", style = MaterialTheme.typography.bodySmall.withTabularDigits())
@@ -72,10 +73,10 @@ internal fun OfxReviewScreen(
                             }
                             var open by remember { mutableStateOf(false) }
                             Box {
-                                TextButton(enabled = !busy && row.id !in excluded, onClick = { open = true }) { Text(category(row).name) }
+                                TextButton(enabled = !busy && row.id !in excluded, onClick = { open = true }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(category(row).name) }
                                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                                     categories.forEach { option ->
-                                        DropdownMenuItem(text = { Text(option.name) }, onClick = { overrides[row.id] = option.id; open = false })
+                                        DropdownMenuItem(text = { Text(option.name) }, onClick = { overrides[row.id] = option.id; open = false }, modifier = Modifier.kattoFocusRing())
                                     }
                                 }
                             }

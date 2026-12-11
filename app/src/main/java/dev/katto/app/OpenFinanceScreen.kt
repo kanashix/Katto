@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -236,7 +237,7 @@ fun OpenFinanceScreen(
         item {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.md)) {
                 Text("Atualizar extrato automaticamente",modifier=Modifier.weight(1f))
-                Switch(checked=autoSync,onCheckedChange={ autoSync=it;BankSync.configure(context,it) })
+                Switch(checked=autoSync,onCheckedChange={ autoSync=it;BankSync.configure(context,it) }, modifier = Modifier.kattoFocusRing())
             }
             Text("Atualiza ao abrir o app e tenta a cada hora em segundo plano, com internet e bateria. O Android pode adiar; a disponibilidade dos dados depende da instituição e do plano Pluggy.",style=MaterialTheme.typography.bodySmall)
             Text("Os movimentos aparecem no Extrato. Toque neles para revisar a categoria ou vincular um registro manual já existente.",style=MaterialTheme.typography.bodySmall)
@@ -262,19 +263,19 @@ fun OpenFinanceScreen(
                 }
             }
             if (loginPending) item {
-                TextButton(onClick={run { plugin.cancelLogin(); notice = BankFeedback("Login cancelado", "Você pode entrar novamente a qualquer momento.", BankFeedbackTone.INFO) }},enabled=!controlsDisabled) {
+                TextButton(onClick={run { plugin.cancelLogin(); notice = BankFeedback("Login cancelado", "Você pode entrar novamente a qualquer momento.", BankFeedbackTone.INFO) }},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) {
                     Text("Cancelar login")
                 }
             }
         } else {
             item { KattoPrimaryButton(onClick={connect()},enabled=!controlsDisabled,modifier=Modifier.fillMaxWidth()) { Icon(kattoIconVector("plus"),null);Spacer(Modifier.width(Space.sm));Text("Conectar instituição") } }
             item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = result.feedback("Sincronizado") }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
-                if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f)) { Text("Verificar conexão") }
+                OutlinedButton(onClick={run { val result = syncBanks(); loadCache(); connections = snapshot.connections; notice = result.feedback("Sincronizado") }},enabled=!controlsDisabled,modifier=Modifier.weight(1f).kattoFocusRing(CircleShape)) { Icon(kattoIconVector("repeat"),null);Spacer(Modifier.width(Space.sm));Text("Atualizar") }
+                if(pending) OutlinedButton(onClick={run { refreshConnection() }},enabled=!controlsDisabled,modifier=Modifier.weight(1f).kattoFocusRing(CircleShape)) { Text("Verificar conexão") }
             } }
         }
         if(!authorized && (snapshot.syncedAt != null || snapshot.accounts.isNotEmpty())) item {
-            TextButton(onClick={forget=true},enabled=!controlsDisabled) { Text("Apagar cópia bancária deste aparelho") }
+            TextButton(onClick={forget=true},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Apagar cópia bancária deste aparelho") }
         }
         feedback?.let { value ->
             item(key = "bank-feedback") {
@@ -288,7 +289,7 @@ fun OpenFinanceScreen(
             }
         }
         if(selected != null) {
-            item { TextButton(onClick={accountId=null}) { Icon(kattoIconVector("back"),null);Spacer(Modifier.width(Space.sm));Text("Todas as contas") } }
+            item { TextButton(onClick={accountId=null}, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("back"),null);Spacer(Modifier.width(Space.sm));Text("Todas as contas") } }
             item { KattoPanel {
                 Text(if(selected.type=="CREDIT") "Saldo do cartão informado pela instituição" else "Saldo informado pela instituição",style=MaterialTheme.typography.bodySmall)
                 Text(bankMoney(selected.balanceMinor,selected.currency),style=MaterialTheme.typography.headlineMedium)
@@ -300,13 +301,13 @@ fun OpenFinanceScreen(
                 Text(value.institutionName,style=MaterialTheme.typography.titleMedium)
                 Text(bankStatus(value.status),style=MaterialTheme.typography.bodyMedium)
                 if(authorized) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
-                    if(value.status!="DISCONNECT_PENDING") TextButton(onClick={connect(value.id)},enabled=!controlsDisabled) { Text("Reconectar") }
-                    TextButton(onClick={disconnect=value},enabled=!controlsDisabled) { Text(if(value.status=="DISCONNECT_PENDING") "Tentar desconectar novamente" else "Desconectar") }
+                    if(value.status!="DISCONNECT_PENDING") TextButton(onClick={connect(value.id)},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Reconectar") }
+                    TextButton(onClick={disconnect=value},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(if(value.status=="DISCONNECT_PENDING") "Tentar desconectar novamente" else "Desconectar") }
                 }
             } }
             item { Heading("Contas bancárias") }
             if(snapshot.accounts.isEmpty()) item { Text(if(connections.isEmpty()) "Conecte uma instituição para consultar saldos e transações bancárias." else "A instituição ainda está preparando os dados. Toque em Atualizar após concluir a conexão.") }
-            items(snapshot.accounts,key={it.id}) { value -> Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=ShapeTokens.surface,modifier=Modifier.clickable{accountId=value.id}) {
+            items(snapshot.accounts,key={it.id}) { value -> Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=ShapeTokens.surface,modifier=Modifier.kattoFocusRing().clickable{accountId=value.id}) {
                 Column(Modifier.fillMaxWidth().padding(Space.md),verticalArrangement=Arrangement.spacedBy(Space.sm)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
                         Icon(if(value.type=="CREDIT") kattoIconVector("card") else kattoIconVector("bank"),null)
@@ -345,12 +346,12 @@ fun OpenFinanceScreen(
         }
         if (selected == null) {
             item { Text("Saldos informados pela instituição já incluem seu histórico bancário. Os registros manuais do Katto permanecem na sua organização financeira.",style=MaterialTheme.typography.bodySmall) }
-            if (authorized) item { TextButton(onClick={revoke=true},enabled=!controlsDisabled) { Text("Remover autorização deste aparelho") } }
+            if (authorized) item { TextButton(onClick={revoke=true},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Remover autorização deste aparelho") } }
         }
     }
-    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}){Text("Voltar")}}) }
-    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}){Text("Voltar")}})
-    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre no Katto. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre novamente para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}){Text("Voltar")}})
+    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}}) }
+    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
+    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre no Katto. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre novamente para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
 }
 
 private fun partialSyncDetail(institutions: List<String>): String? {

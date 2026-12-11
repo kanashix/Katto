@@ -80,7 +80,7 @@ object ThemeSettings {
                     onClick = { ThemeSettings.save(context, option) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                     colors = segmentColors,
-                    modifier = Modifier.kattoPressScale(interaction),
+                    modifier = Modifier.kattoPressScale(interaction).kattoFocusRing(),
                     interactionSource = interaction,
                 ) {
                     Text(option.label, maxLines = 1)
@@ -96,7 +96,7 @@ object ThemeSettings {
                     onClick = { ThemeSettings.savePalette(context, option) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemePalette.entries.size),
                     colors = segmentColors,
-                    modifier = Modifier.kattoPressScale(interaction),
+                    modifier = Modifier.kattoPressScale(interaction).kattoFocusRing(),
                     interactionSource = interaction,
                 ) {
                     Text(option.label, maxLines = 1)

@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +98,7 @@ internal fun CalendarDateField(
             },
             enabled = !LocalFormOperation.current.busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl)
-                .focusRequester(trigger).semantics { contentDescription = "$label, $display" },
+                .focusRequester(trigger).semantics { contentDescription = "$label, $display" }.kattoFocusRing(CircleShape),
         ) {
             Icon(kattoIconVector("calendar"), contentDescription = null)
             Spacer(Modifier.width(Space.sm))
@@ -150,8 +151,8 @@ private fun CalendarDateDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(enabled = state.selectedDateMillis != null, onClick = {
             state.selectedDateMillis?.let { onConfirm(pickerUtcMillisToDate(it)) }
-        }) { Text("Confirmar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Confirmar") } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Cancelar") } },
     ) {
         DatePicker(
             state = state,

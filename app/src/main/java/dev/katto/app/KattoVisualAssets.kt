@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -204,7 +205,7 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
                     Modifier.heightIn(min = Space.xxl).widthIn(min = Space.xxl)
                         .kattoPressScale(interaction)
                         .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(50))
-                        .selectable(selected = active, interactionSource = interaction,
+                        .kattoFocusRing(CircleShape).selectable(selected = active, interactionSource = interaction,
                             indication = androidx.compose.foundation.LocalIndication.current, role = Role.Tab) { onSelect(tab) }
                         .semantics { contentDescription = tab }.padding(horizontal = Space.sm),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -221,13 +222,13 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
-        TextButton(onClick={expanded=!expanded}) { Text(if(expanded) "Ocultar sugestões de serviços" else "Escolher serviço do catálogo") }
+        TextButton(onClick={expanded=!expanded}, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(if(expanded) "Ocultar sugestões de serviços" else "Escolher serviço do catálogo") }
         if(expanded) {
             OutlinedTextField(query,{query=it},label={Text("Buscar serviço")},singleLine=true,modifier=Modifier.fillMaxWidth())
             val matches=searchSubscriptions(query)
             if(matches.isEmpty()) Text("Nenhum serviço encontrado.",style=MaterialTheme.typography.bodyMedium)
             matches.take(6).forEach { service ->
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable { onPick(service);expanded=false }.padding(Space.sm),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).kattoFocusRing().clickable { onPick(service);expanded=false }.padding(Space.sm),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.sm)) {
                     SubscriptionBadge(service);Column { Text(service.name);Text(service.category,style=MaterialTheme.typography.bodySmall) }
                 }
             }
