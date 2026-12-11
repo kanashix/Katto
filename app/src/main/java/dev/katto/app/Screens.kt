@@ -515,76 +515,80 @@ fun Ledger(
     }
     fun closeFilters() { filtersOpen = false; choosingDay = false }
     val filterColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    LazyColumn(contentPadding = contentPadding) {
-        item(key = "ledger-controls") {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
-                    leadingIcon = { Icon(keylineIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        TextButton(onClick = { filtersOpen = true }, colors = filterColors) { Text("Filtros") }
-                        DropdownMenu(expanded = filtersOpen, onDismissRequest = ::closeFilters) {
-                            if (choosingDay) {
-                                DropdownMenuItem(text = { Text("Voltar aos filtros") }, onClick = { choosingDay = false })
-                                groups.keys.forEach { day ->
-                                    DropdownMenuItem(text = { Text(LocalDate.parse(day).displayDate()) },
-                                        onClick = { selectedDay = day; closeFilters() })
+    val minimumTouchTarget = LocalMinimumInteractiveComponentSize.current
+        .takeIf { it.value > Space.xxl.value } ?: Space.xxl
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides minimumTouchTarget) {
+        LazyColumn(contentPadding = contentPadding) {
+            item(key = "ledger-controls") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
+                        leadingIcon = { Icon(keylineIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            TextButton(onClick = { filtersOpen = true }, colors = filterColors) { Text("Filtros") }
+                            DropdownMenu(expanded = filtersOpen, onDismissRequest = ::closeFilters) {
+                                if (choosingDay) {
+                                    DropdownMenuItem(text = { Text("Voltar aos filtros") }, onClick = { choosingDay = false })
+                                    groups.keys.forEach { day ->
+                                        DropdownMenuItem(text = { Text(LocalDate.parse(day).displayDate()) },
+                                            onClick = { selectedDay = day; closeFilters() })
+                                    }
+                                } else {
+                                    (ledgerFilters + "OFX").forEach { label ->
+                                        DropdownMenuItem(text = { Text(label) }, onClick = { filter = label; closeFilters() })
+                                    }
+                                    if (projection == null && groups.isNotEmpty()) {
+                                        DropdownMenuItem(text = { Text("Filtrar por dia") }, onClick = { choosingDay = true })
+                                    }
                                 }
-                            } else {
-                                (ledgerFilters + "OFX").forEach { label ->
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { filter = label; closeFilters() })
-                                }
-                                if (projection == null && groups.isNotEmpty()) {
-                                    DropdownMenuItem(text = { Text("Filtrar por dia") }, onClick = { choosingDay = true })
+                            }
+                        }
+                        Box {
+                            TextButton(onClick = { categoriesOpen = true }, colors = filterColors) { Text("Categoria") }
+                            DropdownMenu(expanded = categoriesOpen, onDismissRequest = { categoriesOpen = false }) {
+                                s.categories.forEach { option ->
+                                    DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.id; categoriesOpen = false })
                                 }
                             }
                         }
                     }
-                    Box {
-                        TextButton(onClick = { categoriesOpen = true }, colors = filterColors) { Text("Categoria") }
-                        DropdownMenu(expanded = categoriesOpen, onDismissRequest = { categoriesOpen = false }) {
-                            s.categories.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.id; categoriesOpen = false })
-                            }
+                    LedgerBankStatus(bankPhase, bankPartial, bankIssue, bankDates, onRefreshBanks)
+                    Spacer(Modifier.height(Space.xs))
+                }
+            }
+            item(key = "ledger-active-filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    if (hasFilters) Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        if (search.isNotBlank()) LedgerFilterChip("Busca: ${search.trim().take(40)}") { search = "" }
+                        if (direction != 0) LedgerFilterChip(ledgerDirections[direction]) { direction = 0 }
+                        filter?.let { LedgerFilterChip(it) { filter = null } }
+                        category?.let { LedgerFilterChip(categoryName(s, it)) { category = null } }
+                        selectedDay?.let { LedgerFilterChip(LocalDate.parse(it).displayDate()) { selectedDay = null } }
+                        projection?.let { LedgerFilterChip(it.label, onClearProjection) }
+                        spendingCategory?.let {
+                            val label = it.takeUnless(String::isEmpty)?.let { id -> categoryName(s, id) }
+                                ?: stringResource(R.string.spending_scope)
+                            LedgerFilterChip(label, onClearSpendingCategory)
                         }
                     }
-                }
-                LedgerBankStatus(bankPhase, bankPartial, bankIssue, bankDates, onRefreshBanks)
-                Spacer(Modifier.height(Space.xs))
-            }
-        }
-        item(key = "ledger-active-filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                if (hasFilters) Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    if (search.isNotBlank()) LedgerFilterChip("Busca: ${search.trim().take(40)}") { search = "" }
-                    if (direction != 0) LedgerFilterChip(ledgerDirections[direction]) { direction = 0 }
-                    filter?.let { LedgerFilterChip(it) { filter = null } }
-                    category?.let { LedgerFilterChip(categoryName(s, it)) { category = null } }
-                    selectedDay?.let { LedgerFilterChip(LocalDate.parse(it).displayDate()) { selectedDay = null } }
-                    projection?.let { LedgerFilterChip(it.label, onClearProjection) }
-                    spendingCategory?.let {
-                        val label = it.takeUnless(String::isEmpty)?.let { id -> categoryName(s, id) }
-                            ?: stringResource(R.string.spending_scope)
-                        LedgerFilterChip(label, onClearSpendingCategory)
+                    projection?.takeIf { it.invoices > 0 }?.let {
+                        Text("Faturas em aberto: ${money(it.invoices)}. A lista mostra as compras. Pagamentos parciais reduzem o total devido.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = onCards) { Text("Ver faturas em Cartões") }
                     }
+                    Text(if (count == 1) "1 lançamento" else "$count lançamentos", style = MaterialTheme.typography.bodySmall.withTabularDigits())
+                    Spacer(Modifier.height(Space.sm))
                 }
-                projection?.takeIf { it.invoices > 0 }?.let {
-                    Text("Faturas em aberto: ${money(it.invoices)}. A lista mostra as compras. Pagamentos parciais reduzem o total devido.", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = onCards) { Text("Ver faturas em Cartões") }
-                }
-                Text(if (count == 1) "1 lançamento" else "$count lançamentos", style = MaterialTheme.typography.bodySmall.withTabularDigits())
-                Spacer(Modifier.height(Space.sm))
             }
+            if (visibleGroups.isEmpty()) item {
+                if (hasFilters) EmptyState("Nenhum lançamento encontrado", action = "Limpar filtros", onAction = clear)
+                else EmptyState("Nenhum lançamento neste mês", "Use o botão + para registrar uma receita ou despesa.")
+            }
+            ledgerDays(visibleGroups, s, { pending(it, bills) }, onEntry)
         }
-        if (visibleGroups.isEmpty()) item {
-            if (hasFilters) EmptyState("Nenhum lançamento encontrado", action = "Limpar filtros", onAction = clear)
-            else EmptyState("Nenhum lançamento neste mês", "Use o botão + para registrar uma receita ou despesa.")
-        }
-        ledgerDays(visibleGroups, s, { pending(it, bills) }, onEntry)
     }
 }
 

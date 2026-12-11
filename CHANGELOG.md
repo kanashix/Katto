@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.2 — Áreas de toque no Extrato Android
+
+- A correção A2 garante áreas de toque de pelo menos 48 × 48 dp nos botões e chips do Extrato, mantendo o tamanho visual dos controles.
+
 ## 0.48.1 — Cor dos erros no Android
 
 - A correção A1 usa `#F485A4` para distinguir os erros das ações principais no tema escuro. A Original preserva a cor de marca `#EE8A7D`. A diferença em Original escuro passou de 0,88 para 22,71 ΔE (CIE76).
