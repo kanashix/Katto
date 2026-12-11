@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.5 — Visibilidade dos saldos no Android
+
+- A correção A5 adiciona ao Resumo um botão para ocultar ou mostrar os saldos, inclusive no cálculo do saldo previsto e em Seu dinheiro. A escolha fica salva no aparelho.
+
 ## 0.48.4 — Indicador do saldo previsto no Android
 
 - A correção A4 adiciona um chevron ao saldo previsto do Resumo. Ele aponta para baixo quando o cálculo está fechado e para cima quando está aberto.

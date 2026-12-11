@@ -2,9 +2,9 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.48.4
+## APK Android atual — 0.48.5
 
-[Baixar APK](downloads/Katto-0.48.4.apk) · [Google Drive](https://drive.google.com/file/d/19Odoqr9gNIs6y5oZ5DT3TzFZc49AkTx8/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.48.5.apk) · [Google Drive](https://drive.google.com/file/d/1Z7I8ycFNIqSf646d33g5zH5sbSOnS3d1/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
 No Resumo, toque em uma categoria da legenda para abrir o Extrato filtrado no mesmo mês. Em **Planejar → Categorias**, revise e edite as regras de categorização. Em **Assinaturas**, consulte as próximas cobranças com data e forma de pagamento. [Auditoria de design](docs/design/auditoria-categorias-2026-12-06.md).
 

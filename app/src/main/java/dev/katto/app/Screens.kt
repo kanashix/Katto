@@ -36,9 +36,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -95,6 +98,8 @@ fun Overview(
     val today = LocalDate.now()
     val balance = remember(s.entries, today) { Finance.balance(s.entries, today) }
     val projection = remember(s.entries, m, today) { Finance.projection(s.entries, m.atEndOfMonth(), today) }
+    val context = LocalContext.current
+    var hideBalances by remember(context) { mutableStateOf(ThemeSettings.balancesHidden(context)) }
     var showProjection by rememberSaveable { mutableStateOf(false) }
     val reducedMotion = LocalKattoMotionScale.current == 0f
     val upcoming = s.entries.filter { inMonth(it, m) && !it.paid && it.kind != "transfer" && it.cardId.isEmpty() }.sortedBy { it.date }.take(3)
@@ -108,54 +113,76 @@ fun Overview(
         item {
             val colors = MaterialTheme.colorScheme
             Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = ShapeTokens.card) {
-                Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
-                        Icon(kattoIconVector("wallet"), null)
-                    }
-                    AnimatedMoney(balance, MaterialTheme.typography.displaySmall)
-                    Column {
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            BalanceTile(
-                                "Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}",
-                                projection.total, "info",
-                                if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
-                                Modifier.weight(1f).fillMaxHeight(),
-                                expanded = showProjection,
-                            ) { showProjection = !showProjection }
-                            BalanceTile(
-                                "Saldo bancário", s.bankBalance, "bank",
-                                "Contas conectadas", Modifier.weight(1f).fillMaxHeight(),
-                            ) { navigate("Open Finance") }
+                Box {
+                    Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.size(Space.lg))
                         }
-                        AnimatedVisibility(
-                            visible = showProjection,
-                            enter = fadeIn(if (reducedMotion) snap() else MotionTokens.panel()) +
-                                expandVertically(if (reducedMotion) snap() else MotionTokens.panel(), expandFrom = Alignment.Top),
-                            exit = fadeOut(if (reducedMotion) snap() else MotionTokens.panel()) +
-                                shrinkVertically(if (reducedMotion) snap() else MotionTokens.panel(), shrinkTowards = Alignment.Top),
-                        ) {
-                            Column(Modifier.padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                                val current = projection.cashDate == today
-                                val invoiceIds = s.entries.filter {
-                                    it.kind == "expense" && it.cardId.isNotEmpty() && it.bankAccountId.isEmpty() &&
-                                        (it.cardId to YearMonth.from(LocalDate.parse(it.date))) in projection.invoices &&
-                                        !LocalDate.parse(it.date).isAfter(m.atEndOfMonth())
-                                }.map(Entry::id)
-                                ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash))
-                                ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}")
-                                if (projection.incoming.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
-                                    onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
-                                }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver entradas previstas", color = colors.onPrimaryContainer) }
-                                ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}")
-                                if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
-                                    onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
-                                        projection.invoices.values.sum()))
-                                }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver saídas previstas", color = colors.onPrimaryContainer) }
-                                ProjectionAmount("Saldo projetado", money(projection.total))
-                                Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
+                        if (hideBalances) BalanceMask(MaterialTheme.typography.displaySmall)
+                        else AnimatedMoney(balance, MaterialTheme.typography.displaySmall)
+                        Column {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                                BalanceTile(
+                                    "Previsto até ${m.atEndOfMonth().format(DateTimeFormatter.ofPattern("dd/MM"))}",
+                                    projection.total, "info",
+                                    if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
+                                    Modifier.weight(1f).fillMaxHeight(),
+                                    expanded = showProjection, hideAmount = hideBalances,
+                                ) { showProjection = !showProjection }
+                                BalanceTile(
+                                    "Saldo bancário", s.bankBalance, "bank",
+                                    "Contas conectadas", Modifier.weight(1f).fillMaxHeight(), hideAmount = hideBalances,
+                                ) { navigate("Open Finance") }
+                            }
+                            AnimatedVisibility(
+                                visible = showProjection,
+                                enter = fadeIn(if (reducedMotion) snap() else MotionTokens.panel()) +
+                                    expandVertically(if (reducedMotion) snap() else MotionTokens.panel(), expandFrom = Alignment.Top),
+                                exit = fadeOut(if (reducedMotion) snap() else MotionTokens.panel()) +
+                                    shrinkVertically(if (reducedMotion) snap() else MotionTokens.panel(), shrinkTowards = Alignment.Top),
+                            ) {
+                                Column(Modifier.padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                                    val current = projection.cashDate == today
+                                    val invoiceIds = s.entries.filter {
+                                        it.kind == "expense" && it.cardId.isNotEmpty() && it.bankAccountId.isEmpty() &&
+                                            (it.cardId to YearMonth.from(LocalDate.parse(it.date))) in projection.invoices &&
+                                            !LocalDate.parse(it.date).isAfter(m.atEndOfMonth())
+                                    }.map(Entry::id)
+                                    ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash), hideBalances)
+                                    ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}", hideBalances)
+                                    if (projection.incoming.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                        onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
+                                    }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver entradas previstas", color = colors.onPrimaryContainer) }
+                                    ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}", hideBalances)
+                                    if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                        onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
+                                            projection.invoices.values.sum()))
+                                    }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver saídas previstas", color = colors.onPrimaryContainer) }
+                                    ProjectionAmount("Saldo projetado", money(projection.total), hideBalances)
+                                    Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
+                    }
+                    // Center the 48 dp target on the header's original 24 dp icon.
+                    val inset = (Space.xxl - Space.lg) / 2
+                    IconToggleButton(
+                        checked = hideBalances,
+                        onCheckedChange = { hidden ->
+                            ThemeSettings.saveBalancesHidden(context, hidden)
+                            hideBalances = hidden
+                        },
+                        modifier = Modifier.align(Alignment.TopEnd)
+                            .padding(top = inset, end = inset)
+                            .size(Space.xxl)
+                            .kattoFocusRing(CircleShape)
+                            .semantics { stateDescription = if (hideBalances) "Saldos ocultos" else "Saldos visíveis" },
+                    ) {
+                        Icon(
+                            kattoIconVector(if (hideBalances) "eyeoff" else "eye"),
+                            contentDescription = if (hideBalances) "Mostrar saldos" else "Ocultar saldos",
+                        )
                     }
                 }
             }
@@ -171,11 +198,11 @@ fun Overview(
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
                             KattoPanel {
-                                AccountSummaryRow("Faturas em aberto", money(bills.values.sum()), kattoIconVector("card")) { navigate("Cartões") }
+                                AccountSummaryRow("Faturas em aberto", money(bills.values.sum()), kattoIconVector("card"), hideAmount = hideBalances) { navigate("Cartões") }
                                 HorizontalDivider()
-                                AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), kattoIconVector("pig")) { navigate("Cofrinhos") }
+                                AccountSummaryRow("Cofrinhos", money(s.goals.sumOf { it.saved }), kattoIconVector("pig"), hideAmount = hideBalances) { navigate("Cofrinhos") }
                                 HorizontalDivider()
-                                AccountSummaryRow("Investimentos", money(s.investments.filterNot { it.archived }.sumOf { it.current }), kattoIconVector("trend")) { navigate("Investimentos") }
+                                AccountSummaryRow("Investimentos", money(s.investments.filterNot { it.archived }.sumOf { it.current }), kattoIconVector("trend"), hideAmount = hideBalances) { navigate("Investimentos") }
                             }
                         }
                     }
@@ -202,7 +229,7 @@ fun Overview(
 @Composable
 private fun BalanceTile(
     label: String, value: Long?, icon: String, action: String,
-    modifier: Modifier, expanded: Boolean? = null, onClick: () -> Unit,
+    modifier: Modifier, expanded: Boolean? = null, hideAmount: Boolean = false, onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -223,20 +250,25 @@ private fun BalanceTile(
             }
             Text(label, style = MaterialTheme.typography.bodySmall)
             if (value == null) Text("Indisponível", style = MaterialTheme.typography.titleMedium)
+            else if (hideAmount) BalanceMask(MaterialTheme.typography.titleMedium)
             else AnimatedMoney(value, MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 @Composable
-fun AccountSummaryRow(title: String, value: String, icon: ImageVector, supportingText: String? = null, onClick: () -> Unit) {
+fun AccountSummaryRow(
+    title: String, value: String, icon: ImageVector, supportingText: String? = null,
+    hideAmount: Boolean = false, onClick: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().heightIn(min = Space.xxl).kattoFocusRing().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Text(value, style = MaterialTheme.typography.titleSmall.withTabularDigits())
+        val style = MaterialTheme.typography.titleSmall
+        if (hideAmount) BalanceMask(style) else Text(value, style = style.withTabularDigits())
         Icon(kattoIconVector("right"), null, modifier = Modifier.size(Space.md))
     }
 }
@@ -463,11 +495,17 @@ internal fun LazyListScope.ledgerDays(
 data class ProjectionFilter(val label: String, val ids: Set<String>, val invoices: Long = 0)
 
 @Composable
-private fun ProjectionAmount(label: String, value: String) {
+private fun ProjectionAmount(label: String, value: String, hideAmount: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium.withTabularDigits())
+        val style = MaterialTheme.typography.bodyMedium
+        if (hideAmount) BalanceMask(style) else Text(value, style = style.withTabularDigits())
     }
+}
+
+@Composable
+private fun BalanceMask(style: TextStyle) {
+    Text("••••••", Modifier.clearAndSetSemantics { contentDescription = "Saldo oculto" }, style = style.withTabularDigits())
 }
 
 @Composable

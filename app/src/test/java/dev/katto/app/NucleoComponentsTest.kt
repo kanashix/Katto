@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -59,6 +60,44 @@ class NucleoComponentsTest {
     )
 
     @Test fun categoryLegendOpensMatchingMonthAndFilterInBothModes() = checkCategoryFilter()
+
+    @Test fun balanceVisibilityPersistsWithoutExposingValuesInBothThemes() {
+        val context = RuntimeEnvironment.getApplication()
+        val demo = snapshot.copy(goals = listOf(Goal(name = "Reserva", target = 100000, saved = 50000)))
+        val content: @Composable () -> Unit = { Overview(demo, month, {}, {}, widgets = listOf("accounts")) }
+        val labels = listOf("Saldo manual realizado hoje", "Saldo bancário", "Seu dinheiro")
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            ThemeSettings.saveBalancesHidden(context, false)
+            try {
+                withScreen(mode, "saldos-visiveis", content = content) { root ->
+                    assertTrue(root.nodes().any { money(232890) in it.labels() })
+                    capture(root, mode, "saldos-visiveis")
+                    root.press("Ocultar saldos")
+                    assertTrue(ThemeSettings.balancesHidden(context))
+                }
+                withScreen(mode, "saldos-ocultos", content = content) { root ->
+                    val rendered = root.nodes().flatMap { it.labels().asSequence() }.toList()
+                    assertTrue(labels.all { it in rendered })
+                    assertTrue("Mostrar saldos" in rendered)
+                    assertTrue(rendered.count { it == "Saldo oculto" } >= 6)
+                    assertFalse(rendered.any { "R$" in it })
+                    val eye = root.nodes().first {
+                        "Mostrar saldos" in it.labels() && it.config.getOrNull(SemanticsActions.OnClick) != null
+                    }
+                    assertTrue(eye.touchBoundsInRoot.width >= 48 && eye.touchBoundsInRoot.height >= 48)
+                    assertEquals("Saldos ocultos", eye.config.getOrNull(SemanticsProperties.StateDescription))
+                    capture(root, mode, "saldos-ocultos")
+                    root.press("Mostrar saldos")
+                    assertFalse(ThemeSettings.balancesHidden(context))
+                }
+                withScreen(mode, "saldos-restaurados", content = content) { root ->
+                    assertTrue(root.nodes().any { money(232890) in it.labels() })
+                }
+            } finally {
+                ThemeSettings.saveBalancesHidden(context, false)
+            }
+        }
+    }
 
     @Test fun projectedBalanceDisplaysAChevronInBothThemes() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {

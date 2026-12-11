@@ -28,11 +28,16 @@ import kotlin.math.sqrt
 enum class ThemeMode(val label: String) { SYSTEM("Sistema"), LIGHT("Claro"), DARK("Escuro") }
 enum class ThemePalette(val label: String) { ORIGINAL("Original"), BRASA("Brasa"), MARE("Maré"), MUSGO("Musgo") }
 object ThemeSettings {
+    private const val HIDE_BALANCES = "hide_balances"
     fun preferences(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences("katto-appearance",Context.MODE_PRIVATE)
     fun read(context: Context): ThemeMode = runCatching { ThemeMode.valueOf(preferences(context).getString("mode",ThemeMode.SYSTEM.name)!!) }.getOrDefault(ThemeMode.SYSTEM)
     fun save(context: Context,mode: ThemeMode) { preferences(context).edit().putString("mode",mode.name).apply() }
     fun readPalette(context: Context): ThemePalette = runCatching { ThemePalette.valueOf(preferences(context).getString("palette", ThemePalette.ORIGINAL.name)!!) }.getOrDefault(ThemePalette.ORIGINAL)
     fun savePalette(context: Context, palette: ThemePalette) { preferences(context).edit().putString("palette", palette.name).apply() }
+    internal fun balancesHidden(context: Context): Boolean = preferences(context).getBoolean(HIDE_BALANCES, false)
+    internal fun saveBalancesHidden(context: Context, hidden: Boolean) {
+        preferences(context).edit().putBoolean(HIDE_BALANCES, hidden).apply()
+    }
     fun isDark(mode: ThemeMode,systemDark: Boolean): Boolean = when(mode) { ThemeMode.SYSTEM->systemDark;ThemeMode.LIGHT->false;ThemeMode.DARK->true }
 }
 @Composable fun currentThemeMode(): ThemeMode {

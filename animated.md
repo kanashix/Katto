@@ -35,6 +35,7 @@ Os valores são um ponto de partida, sujeitos a teste em aparelho. Evite atrasos
 
 ## Acessibilidade e teste
 
+- Android: a máscara de privacidade do Resumo substitui o saldo no mesmo quadro em que é ativada. O valor anterior sai da renderização e da árvore de acessibilidade sem transição de saída.
 - Android: o foco de teclado e D-pad recebe um anel de 2 dp com contorno contrastante, desenhado sem animação nem alteração de tamanho. Entradas de texto mantêm a indicação de edição do Material.
 - Web: usar `prefers-reduced-motion: reduce` para reduzir transições e animações ao estado final sem deslocamento; não usar rolagem suave obrigatória.
 - Android: respeitar escala de animação e configurações do sistema; a ação funciona com animações desativadas. Confirmar TalkBack, foco ao fechar modais e alvos de toque adequados.
