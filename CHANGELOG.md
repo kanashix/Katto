@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.1 — Cor dos erros no Android
+
+- A correção A1 usa `#F485A4` para distinguir os erros das ações principais no tema escuro. A Original preserva a cor de marca `#EE8A7D`. A diferença em Original escuro passou de 0,88 para 22,71 ΔE (CIE76).
+
 ## 0.48.0 — Núcleo no Android
 
 - Android aplica as molas do Núcleo e respeita movimento reduzido nos saldos do Resumo, nas transições e nos controles. O contraste de ação foi conferido nas oito combinações de paleta e modo e corrigido no estado pressionado de Maré escuro.

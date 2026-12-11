@@ -1,17 +1,25 @@
 package dev.katto.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import java.io.File
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
@@ -33,6 +41,22 @@ import org.robolectric.annotation.GraphicsMode
 class LedgerSyncStatusTest {
     @Test fun lightThemePreservesLastCopyOnFailure() = checkStatus(ThemeMode.LIGHT)
     @Test fun darkThemePreservesLastCopyOnFailure() = checkStatus(ThemeMode.DARK)
+
+    @Test fun failedStatusAndPrimaryActionRenderInAllPalettes() {
+        val captureDir = System.getenv("KATTO_A1_CAPTURES")?.let { File(it).apply { mkdirs() } }
+        val copy = LocalDateTime.of(2026, 11, 24, 9, 41)
+        for (palette in ThemePalette.entries) {
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                val file = captureDir?.resolve("${palette.name.lowercase()}-${mode.name.lowercase()}.png")
+                val frame = render(
+                    mode, "Falha ao atualizar", copy, issue = "Conexão indisponível",
+                    comparisonPalette = palette, capture = file,
+                )
+                assertTrue("Conexão indisponível" in frame.labels)
+                assertTrue("Nova compra" in frame.labels)
+            }
+        }
+    }
 
     private fun checkStatus(mode: ThemeMode) {
         val copy = LocalDateTime.of(2026, 11, 24, 9, 41)
@@ -64,18 +88,25 @@ class LedgerSyncStatusTest {
     private fun render(
         mode: ThemeMode, expected: String, copy: LocalDateTime,
         phase: BankSyncPhase? = null, issue: String? = null,
+        comparisonPalette: ThemePalette? = null, capture: File? = null,
     ): LedgerFrame {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val dates = mapOf("Banco de teste" to copy.atZone(ZoneId.systemDefault()).toInstant().toString())
         val root = controller.get().window.decorView
         try {
+            ThemeSettings.savePalette(controller.get(), comparisonPalette ?: ThemePalette.ORIGINAL)
             controller.get().setContent {
                 KattoTheme(mode) {
                     Surface {
-                        Ledger(
-                            Snapshot(), YearMonth.of(2026, 11), phase, issue, false,
-                            dates, {}, null, {}, {}, onEntry = {},
-                        )
+                        Column {
+                            if (comparisonPalette != null) {
+                                KattoPrimaryButton({}, Modifier.padding(Space.md)) { Text("Nova compra") }
+                            }
+                            Ledger(
+                                Snapshot(), YearMonth.of(2026, 11), phase, issue, false,
+                                dates, {}, null, {}, {}, onEntry = {},
+                            )
+                        }
                     }
                 }
             }
@@ -89,6 +120,20 @@ class LedgerSyncStatusTest {
             val status = labels.getValue("Extrato bancário · $expected")
             assertEquals(LiveRegionMode.Polite, status.config.getOrNull(SemanticsProperties.LiveRegion))
             val button = labels.getValue("Sincronizar extrato bancário")
+            if (comparisonPalette != null) {
+                val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+                try {
+                    root.draw(Canvas(bitmap))
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    val colors = nucleoColors(comparisonPalette, mode == ThemeMode.DARK)
+                    assertTrue("$comparisonPalette $mode: missing error tint", colors.error.toArgb() in pixels)
+                    assertTrue("$comparisonPalette $mode: missing brand fill", colors.brand.toArgb() in pixels)
+                    capture?.outputStream()?.use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
             return LedgerFrame(labels.keys, button.config.getOrNull(SemanticsProperties.Disabled) != null, button.boundsInRoot)
         } finally {
             controller.destroy()

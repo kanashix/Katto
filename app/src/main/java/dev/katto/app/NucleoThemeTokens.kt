@@ -3,7 +3,7 @@ package dev.katto.app
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Semantic values from the Katto Núcleo bundle, tokens.json 2.1.0.
+// Semantic values from the Katto Núcleo bundle, with the A1 dark error correction.
 internal data class NucleoColors(
     val background: Color,
     val elevated: Color,
@@ -23,6 +23,8 @@ internal data class NucleoColors(
 )
 
 internal val LocalNucleoColors = staticCompositionLocalOf { nucleoColors(ThemePalette.ORIGINAL, false) }
+
+private val darkError = Color(0xFFF485A4)
 
 internal fun nucleoChartColors(palette: ThemePalette, dark: Boolean): List<Color> = when (palette) {
     ThemePalette.ORIGINAL -> if (dark) listOf(Color(0xFFEE8A7D), Color(0xFFF5B8AF), Color(0xFFBFB7B3), Color(0xFF7A736F), Color(0xFFE05A44))
@@ -48,7 +50,7 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFFEE8A7D),
         brandHover = Color(0xFFF5B8AF),
         brandPressed = Color(0xFFE05A44),
-        error = Color(0xFFF08A7D),
+        error = darkError,
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -79,7 +81,7 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFFE29A63),
         brandHover = Color(0xFFEDBE97),
         brandPressed = Color(0xFFD67A3E),
-        error = Color(0xFFF08A7D),
+        error = darkError,
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -110,7 +112,7 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFF7FB0B3),
         brandHover = Color(0xFFB2D2D3),
         brandPressed = Color(0xFF4A8A90),
-        error = Color(0xFFF08A7D),
+        error = darkError,
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -141,7 +143,7 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFF9FB973),
         brandHover = Color(0xFFC2D3A3),
         brandPressed = Color(0xFF7A9A4E),
-        error = Color(0xFFF08A7D),
+        error = darkError,
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(

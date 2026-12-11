@@ -8,10 +8,24 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class ThemeSettingsTest {
+    @Test fun `dark error is distinct from the brand across all palettes`() {
+        for (palette in ThemePalette.entries) {
+            val scheme = paletteScheme(palette, dark = true)
+            val brand = DoubleArray(3)
+            val error = DoubleArray(3)
+            ColorUtils.colorToLAB(scheme.primary.toArgb(), brand)
+            ColorUtils.colorToLAB(scheme.error.toArgb(), error)
+            val difference = ColorUtils.distanceEuclidean(brand, error)
+            assertTrue("$palette needs a CIE76 difference of at least 15 (found $difference)", difference >= 15.0)
+        }
+    }
+
     @Test fun `explicit themes override system and system mode follows Android`() {
         assertFalse(ThemeSettings.isDark(ThemeMode.LIGHT,true))
         assertFalse(ThemeSettings.isDark(ThemeMode.LIGHT,false))
