@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.4 — Indicador do saldo previsto no Android
+
+- A correção A4 adiciona um chevron ao saldo previsto do Resumo. Ele aponta para baixo quando o cálculo está fechado e para cima quando está aberto.
+
 ## 0.48.3 — Foco por teclado e D-pad no Android
 
 - A correção A3 destaca o controle com foco com um anel de 2 dp, sem alterar suas dimensões. Campos de texto mantêm o contorno nativo de foco para preservar a legibilidade do rótulo e da ajuda.

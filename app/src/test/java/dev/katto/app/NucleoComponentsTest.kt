@@ -60,6 +60,30 @@ class NucleoComponentsTest {
 
     @Test fun categoryLegendOpensMatchingMonthAndFilterInBothModes() = checkCategoryFilter()
 
+    @Test fun projectedBalanceDisplaysAChevronInBothThemes() {
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            withScreen(mode, "saldo-previsto", content = {
+                Overview(snapshot, month, {}, {}, widgets = listOf("upcoming"))
+            }) { root ->
+                val tile = root.nodes().first {
+                    it.config.getOrNull(SemanticsActions.OnClick)?.label == "Como foi calculado o saldo previsto?"
+                }
+                val bounds = tile.boundsInRoot
+                val x = bounds.right.toInt() - 24
+                val y = bounds.top.toInt() + 8
+                val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+                try {
+                    root.draw(Canvas(bitmap))
+                    val pixels = IntArray(16 * 16)
+                    bitmap.getPixels(pixels, 0, 16, x, y, 16, 16)
+                    assertTrue("$mode: closed chevron is visible", pixels.toSet().size > 2)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+
     private fun checkCategoryFilter() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             var selected: String? = null

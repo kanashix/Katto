@@ -121,6 +121,7 @@ fun Overview(
                                 projection.total, "info",
                                 if (showProjection) "Ocultar cálculo do saldo previsto" else "Como foi calculado o saldo previsto?",
                                 Modifier.weight(1f).fillMaxHeight(),
+                                expanded = showProjection,
                             ) { showProjection = !showProjection }
                             BalanceTile(
                                 "Saldo bancário", s.bankBalance, "bank",
@@ -199,14 +200,27 @@ fun Overview(
 }
 
 @Composable
-private fun BalanceTile(label: String, value: Long?, icon: String, action: String, modifier: Modifier, onClick: () -> Unit) {
+private fun BalanceTile(
+    label: String, value: Long?, icon: String, action: String,
+    modifier: Modifier, expanded: Boolean? = null, onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier.clip(ShapeTokens.mini).kattoFocusRing().clickable(role = Role.Button, onClickLabel = action, onClick = onClick),
         shape = ShapeTokens.mini, color = colors.surface, contentColor = colors.onSurface,
     ) {
         Column(Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Icon(kattoIconVector(icon), null, Modifier.size(Space.md), tint = colors.primary)
+            Box(Modifier.fillMaxWidth()) {
+                Icon(kattoIconVector(icon), null, Modifier.size(Space.md), tint = colors.primary)
+                if (expanded != null) {
+                    Icon(
+                        kattoIconVector(if (expanded) "up" else "down"),
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.CenterEnd).size(Space.md),
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+            }
             Text(label, style = MaterialTheme.typography.bodySmall)
             if (value == null) Text("Indisponível", style = MaterialTheme.typography.titleMedium)
             else AnimatedMoney(value, MaterialTheme.typography.titleMedium)
