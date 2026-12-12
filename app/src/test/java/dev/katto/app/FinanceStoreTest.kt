@@ -785,6 +785,32 @@ class FinanceStoreTest {
         assertEquals(expected, store.read())
     }
 
+    @Test fun backupRoundTripPreservesMixedColorChoices() {
+        val legacyCategory = Category("legacy-category", "Antiga", color = "#DEE9E3")
+        val newCategory = Category("new-category", "Nova", color = AppearanceTone.ELEVATED.key)
+        val legacyCard = Card("legacy-card", "Antigo", 0, 5, 10, color = "#04704E")
+        val newCard = Card("new-card", "Novo", 0, 5, 10, color = AppearanceTone.INVERSE.key)
+        listOf(legacyCategory, newCategory).forEach(store::saveCategory)
+        listOf(legacyCard, newCard).forEach(store::saveCard)
+
+        val expected = store.read()
+        val backup = store.exportBackup()
+        val encoded = JSONObject(backup)
+        for ((table, id, oldValue) in listOf(
+            Triple("categories", newCategory.id, "#E2E7EA"),
+            Triple("cards", newCard.id, "#0A0A11"),
+        )) {
+            val rows = encoded.getJSONArray(table)
+            val row = (0 until rows.length()).map(rows::getJSONObject).first { it.getString("id") == id }
+            assertEquals(oldValue, row.getString("color"))
+        }
+        store.saveCategory(legacyCategory.copy(color = AppearanceTone.TINTED.key))
+        store.updateCardAppearance(legacyCard.id, legacyCard.name, AppearanceTone.INVERSE.key, legacyCard.texture)
+        store.importBackup(backup)
+
+        assertEquals(expected, store.read())
+    }
+
     @Test fun editingCoverPreservesCardTermsAndInstallments() {
         val card = Card("cover", "Cartão", 100_000, 20, 5)
         store.saveCard(card)

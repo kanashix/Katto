@@ -238,10 +238,12 @@ fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var closing by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf(initial?.color ?: cardColorChoices.first().first) }
+    val initialTone = AppearanceTone.fromStored(initial?.color)
+    var tone by remember { mutableStateOf(initialTone) }
     var texture by remember { mutableStateOf(initial?.texture ?: CardTexture.PLAIN) }
     FormSheet(if (initial == null) "Seu novo cartão" else "Personalizar capa", onClose, {
         val nickname = atField("Apelido do cartão") { validTitle(name) }
+        val color = if (initial != null && tone == initialTone) initial.color else tone.key
         onSave(initial?.copy(name = nickname, color = color, texture = texture) ?: Card(
             name = nickname,
             limit = 0,
@@ -251,10 +253,10 @@ fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave
             texture = texture,
         ))
     }, cardCreation = initial == null, cardSaved = saved) {
-        CardVisual(name, color, texture)
+        CardVisual(name, tone, texture)
         Field("Apelido do cartão", name, { name = it })
         Text("Cor da capa", style = MaterialTheme.typography.titleSmall)
-        ColorChoices(cardColorChoices, paletteHex(color)) { color = it }
+        ColorChoices(tone) { tone = it }
         Text("Textura da capa", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             CardTexture.entries.forEach { choice ->
@@ -272,20 +274,20 @@ fun CardForm(initial: Card?, onClose: () -> Unit, saved: Boolean = false, onSave
 }
 
 @Composable
-fun ColorChoices(choices: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+private fun ColorChoices(selected: AppearanceTone, onSelect: (AppearanceTone) -> Unit) {
     val tokens = LocalNucleoColors.current
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        choices.chunked(4).forEach { row ->
+        AppearanceTone.entries.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                row.forEach { (hex, label) ->
-                    val (background, foreground) = appearanceSwatch(hex, tokens)
+                row.forEach { tone ->
+                    val (background, foreground) = appearanceSwatch(tone, tokens)
                     Surface(
-                        modifier = Modifier.size(Space.xxl).kattoFocusRing().clickable { onSelect(hex) },
+                        modifier = Modifier.size(Space.xxl).kattoFocusRing().clickable { onSelect(tone) },
                         color = background, shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(if (hex == selected) 3.dp else 1.dp, foreground),
+                        border = androidx.compose.foundation.BorderStroke(if (tone == selected) 3.dp else 1.dp, foreground),
                     ) {
-                        Box(Modifier.semantics { contentDescription = "$label${if (hex == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
-                            if (hex == selected) Icon(kattoIconVector("check"), null, tint = foreground)
+                        Box(Modifier.semantics { contentDescription = "${tone.label}${if (tone == selected) ", selecionada" else ""}" }, contentAlignment = Alignment.Center) {
+                            if (tone == selected) Icon(kattoIconVector("check"), null, tint = foreground)
                         }
                     }
                 }
@@ -499,15 +501,18 @@ fun InvestmentForm(
 @Composable
 fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, String, String, String) -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
-    var color by remember { mutableStateOf(paletteHex(initial?.color ?: KattoPalette.tealHex)) }
+    val initialTone = AppearanceTone.fromStored(initial?.color)
+    var tone by remember { mutableStateOf(initialTone) }
     var icon by remember { mutableStateOf(initial?.icon ?: "category") }
     var group by remember { mutableStateOf(initial?.group ?: "everyday") }
-    val colors = cardColorChoices
     val scheme = MaterialTheme.colorScheme
     val categoryId = initial?.id.orEmpty()
-    FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, { onSave(atField("Nome") { validTitle(name) }, color, icon, group) }) {
+    FormSheet(if (initial == null) "Nova categoria" else "Editar categoria", onClose, {
+        val color = if (initial != null && tone == initialTone) initial.color else tone.key
+        onSave(atField("Nome") { validTitle(name) }, color, icon, group)
+    }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            val (background, ink) = appearanceSwatch(color, LocalNucleoColors.current)
+            val (background, ink) = appearanceSwatch(tone, LocalNucleoColors.current)
             Surface(Modifier.size(Space.xxl), shape = CircleShape, color = background, contentColor = ink) {
                 Box(contentAlignment = Alignment.Center) { Icon(keylineIconVector(keylineCategorySymbol(icon, categoryId)), null) }
             }
@@ -543,7 +548,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
             }
         }
         Text("Cor", style = MaterialTheme.typography.titleSmall)
-        ColorChoices(colors, color) { color = it }
+        ColorChoices(tone) { tone = it }
         Text("Renomear e trocar o visual preserva os lançamentos e seus valores.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

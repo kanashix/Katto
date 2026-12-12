@@ -102,17 +102,12 @@ val categoryIconChoices = listOf(
     "coffee" to "Café", "personal" to "Gastos pessoais", "category" to "Outros",
 )
 val categoryGroupChoices = listOf("everyday" to "Dia a dia", "lifestyle" to "Estilo de vida", "income" to "Recebimentos")
-val cardColorChoices = listOf(
-    KattoPalette.tealHex to "Tingida", KattoPalette.barleyHex to "Elevada",
-    KattoPalette.mercuryHex to "Neutra", KattoPalette.fireflyHex to "Inversa",
-)
-
-internal fun appearanceSwatch(color: String, tokens: NucleoColors): Pair<Color, Color> {
-    return when (paletteHex(color)) {
-        KattoPalette.barleyHex -> tokens.elevated to tokens.ink
-        KattoPalette.mercuryHex -> tokens.background to tokens.ink
-        KattoPalette.fireflyHex -> tokens.ink to tokens.background
-        else -> tokens.soft to tokens.ink
+internal fun appearanceSwatch(tone: AppearanceTone, tokens: NucleoColors): Pair<Color, Color> {
+    return when (tone) {
+        AppearanceTone.TINTED -> tokens.soft to tokens.ink
+        AppearanceTone.ELEVATED -> tokens.elevated to tokens.ink
+        AppearanceTone.NEUTRAL -> tokens.background to tokens.ink
+        AppearanceTone.INVERSE -> tokens.ink to tokens.background
     }
 }
 
@@ -134,7 +129,7 @@ fun categoryIcon(name: String): ImageVector = kattoIconVector(when(name) {
 
 @Composable
 fun CategoryBadge(category: Category?, modifier: Modifier = Modifier) {
-    val (background, ink) = appearanceSwatch(category?.color ?: KattoPalette.tealHex, LocalNucleoColors.current)
+    val (background, ink) = appearanceSwatch(AppearanceTone.fromStored(category?.color), LocalNucleoColors.current)
     Surface(color = background, contentColor = ink, border = androidx.compose.foundation.BorderStroke(1.dp, ink), shape = CircleShape, modifier = modifier.size(Space.xxl)) {
         Box(contentAlignment = Alignment.Center) {
             Icon(categoryIcon(category?.icon?.takeUnless { it == "category" } ?: category?.id.orEmpty()), null)
@@ -248,14 +243,14 @@ internal fun KattoTabs(
 @Composable
 fun CardVisual(
     name: String,
-    color: String,
+    tone: AppearanceTone,
     texture: CardTexture,
     modifier: Modifier = Modifier,
     amount: Long? = null,
     due: String? = null,
     status: InvoiceStatus? = null,
 ) {
-    val (background, foreground) = appearanceSwatch(color, LocalNucleoColors.current)
+    val (background, foreground) = appearanceSwatch(tone, LocalNucleoColors.current)
     Surface(
         modifier = modifier.fillMaxWidth(), color = background, contentColor = foreground,
         shape = ShapeTokens.wallet,

@@ -36,12 +36,12 @@ data class Entry(
 )
 
 data class Category(
-    val id: String = identifier(), val name: String, val color: String = "#447A65", val position: Int = 0,
+    val id: String = identifier(), val name: String, val color: String = AppearanceTone.TINTED.key, val position: Int = 0,
     val icon: String = CategoryStyles.defaultIcon(id), val group: String = CategoryStyles.defaultGroup(id),
 )
 data class Card(
     val id: String = identifier(), val name: String, val limit: Long, val closingDay: Int, val dueDay: Int,
-    val color: String = "#235A43", val texture: CardTexture = CardTexture.PLAIN, val archived: Boolean = false,
+    val color: String = AppearanceTone.INVERSE.key, val texture: CardTexture = CardTexture.PLAIN, val archived: Boolean = false,
 )
 
 enum class CardTexture(val key: String, val label: String) {
@@ -162,7 +162,7 @@ object Finance {
     }
     fun validate(c: Category) {
         text(c.id); text(c.name)
-        require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor inválida." }
+        require(AppearanceTone.isStoredValue(c.color)) { "Cor inválida." }
         require(c.position in 0..100_000) { "Posição inválida." }
         require(c.icon in CategoryStyles.icons) { "Ícone de categoria inválido." }
         require(c.group in CategoryStyles.groups) { "Grupo de categoria inválido." }
@@ -171,7 +171,7 @@ object Finance {
         text(c.id); text(c.name)
         require(c.limit in 0..MAX_AMOUNT) { "Limite inválido." }
         require(c.closingDay in 1..31 && c.dueDay in 1..31) { "Dia deve estar entre 1 e 31." }
-        require(Regex("#[0-9a-fA-F]{6}").matches(c.color)) { "Cor do cartão inválida." }
+        require(AppearanceTone.isStoredValue(c.color)) { "Cor do cartão inválida." }
     }
     fun validate(r: Recurring) {
         text(r.id); text(r.title); text(r.category)

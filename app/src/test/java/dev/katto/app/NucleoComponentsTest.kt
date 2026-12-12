@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -35,6 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h820dp-mdpi")
@@ -47,7 +49,7 @@ class NucleoComponentsTest {
     private val food = Entry(id = "food-test", title = "Feira do mês", amount = 38000, kind = "expense", date = date, category = "food", paid = true)
     private val income = Entry(id = "income-test", title = "Salário", amount = 520000, kind = "income", date = date, category = "income", paid = true)
     private val card = Card(id = "card-test", name = "Cartão do dia a dia", limit = 0, closingDay = 5, dueDay = 10,
-        color = KattoPalette.tealHex, texture = CardTexture.DOTS)
+        color = AppearanceTone.TINTED.key, texture = CardTexture.DOTS)
     private val purchase = home.copy(id = "purchase-test", title = "Fones de ouvido", amount = 8970, cardId = card.id,
         date = month.atDay(10).toString(), purchaseDate = month.minusMonths(1).atDay(16).toString(),
         purchaseId = "series-test", installment = 1, installmentCount = 3)
@@ -60,6 +62,67 @@ class NucleoComponentsTest {
     )
 
     @Test fun categoryLegendOpensMatchingMonthAndFilterInBothModes() = checkCategoryFilter()
+
+    @Test fun savedCardAndCategoryAppearancesRenderInBothModes() {
+        val savedColors = listOf("#04704E", "#FFF3C3", "#DEE9E3", "#032F32")
+        val names = listOf("Tingida", "Elevada", "Neutra", "Inversa")
+        val saved = snapshot.copy(
+            cards = savedColors.zip(names).mapIndexed { index, (color, name) ->
+                card.copy(id = "card-$index", name = name, color = color)
+            },
+            categories = savedColors.zip(names).mapIndexed { index, (color, name) ->
+                Category("category-$index", name, color, index)
+            },
+        )
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            withScreen(mode, "b1-cartoes", content = { CardsScreen(saved, month, {}, {}, {}, { _, _ -> }, {}, {}, {}) })
+            withScreen(mode, "b1-categorias", content = { CategoriesScreen(saved, {}, {}, { _, _ -> }) })
+        }
+    }
+
+    @Test fun appearanceEditorsSelectAndPreserveSavedTonesInBothModes() {
+        val savedCard = card.copy(color = "#032f32")
+        val savedCategory = Category("home", "Moradia", color = "#DEE9E3")
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            var savedCardColor: String? = null
+            withScreen(mode, "editar-cartao", content = {
+                Text("Configurações")
+                CardForm(savedCard, {}) { savedCardColor = it.color }
+            }) {
+                val sheet = appearanceSheet()
+                assertTrue(sheet.nodes().any { "Inversa, selecionada" in it.labels() })
+                capture(sheet, mode, "b1-editar-cartao")
+                sheet.press("Salvar")
+                assertEquals(savedCard.color, savedCardColor)
+            }
+
+            var savedCategoryColor: String? = null
+            withScreen(mode, "editar-categoria", content = {
+                Text("Configurações")
+                CategoryForm(savedCategory, {}) { _, color, _, _ -> savedCategoryColor = color }
+            }) {
+                val sheet = appearanceSheet()
+                assertTrue(sheet.nodes().any { "Neutra, selecionada" in it.labels() })
+                sheet.press("Salvar")
+                assertEquals(savedCategory.color, savedCategoryColor)
+
+                val scroller = sheet.nodes().first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                assertTrue(requireNotNull(scroller.config[SemanticsActions.ScrollBy].action).invoke(0f, 1800f))
+                settle(sheet)
+                capture(sheet, mode, "b1-editar-categoria")
+                sheet.press("Tingida")
+                settle(sheet)
+                sheet.press("Salvar")
+                assertEquals(AppearanceTone.TINTED.key, savedCategoryColor)
+            }
+        }
+    }
+
+    private fun appearanceSheet(): View {
+        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+        settle(window.decorView)
+        return checkNotNull(window.findViewById<View>(android.R.id.content))
+    }
 
     @Test fun balanceVisibilityPersistsWithoutExposingValuesInBothThemes() {
         val context = RuntimeEnvironment.getApplication()

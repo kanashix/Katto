@@ -4,6 +4,10 @@
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
 
+## 0.48.6 — Tons de cartões e categorias no Android
+
+- A correção B1 faz cartões e categorias usarem os tons do tema Núcleo. As escolhas de cor existentes e os backups mantêm a mesma aparência.
+
 ## 0.48.5 — Visibilidade dos saldos no Android
 
 - A correção A5 adiciona ao Resumo um botão para ocultar ou mostrar os saldos, inclusive no cálculo do saldo previsto e em Seu dinheiro. A escolha fica salva no aparelho.

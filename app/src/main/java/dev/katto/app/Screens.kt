@@ -879,7 +879,7 @@ fun CardsScreen(
             val dueDate = Finance.dayInMonth(m, card.dueDay).format(cardCycleDateFormat)
             val invoice = invoices[card.id]
             CardVisual(
-                name = card.name, color = card.color, texture = card.texture,
+                name = card.name, tone = AppearanceTone.fromStored(card.color), texture = card.texture,
                 amount = invoice?.total ?: 0L, due = "Vence em $dueDate", status = invoice?.status,
                 modifier = Modifier.kattoFocusRing().clickable(role = Role.Button, onClickLabel = "Ver detalhes de ${card.name}") {
                     detailId = card.id

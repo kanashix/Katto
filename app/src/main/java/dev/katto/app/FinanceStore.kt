@@ -322,8 +322,8 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         TABLES.forEach { table ->
             // Explicita os campos opcionais inferidos de um banco legado, sem reescrevê-lo.
             val values = rows(table).map { row -> when (table) {
-                "categories" -> Json.category(Json.category(row))
-                "cards" -> Json.card(Json.card(row))
+                "categories" -> Json.category(Json.category(row)).withCompatibleAppearance()
+                "cards" -> Json.card(Json.card(row)).withCompatibleAppearance()
                 "goals" -> Json.goal(Json.goal(row))
                 else -> row
             } }
@@ -465,12 +465,16 @@ class FinanceStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             val values = ContentValues().apply { put("id", id); put("body", body.toString()) }
             check(db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Não foi possível salvar o registro." }
         }
-        private val personalCategory = Category("personal-spending", "Gastos pessoais", "#7B578B", 8)
+        private val personalCategory = Category("personal-spending", "Gastos pessoais", AppearanceTone.NEUTRAL.key, 8)
         fun defaultCategories(): List<Category> = listOf(
-            Category("food", "Alimentação", "#BA633E", 0), Category("home", "Moradia", "#557BA1", 1),
-            Category("transport", "Transporte", "#A78030", 2), Category("health", "Saúde", "#A55D79", 3),
-            Category("leisure", "Lazer", "#7A68A6", 4), Category("subscriptions", "Assinaturas", "#456E9B", 5),
-            Category("income", "Recebimentos", "#447A65", 6), Category("other", "Outros", "#73766F", 7),
+            Category("food", "Alimentação", AppearanceTone.ELEVATED.key, 0),
+            Category("home", "Moradia", AppearanceTone.NEUTRAL.key, 1),
+            Category("transport", "Transporte", AppearanceTone.NEUTRAL.key, 2),
+            Category("health", "Saúde", AppearanceTone.TINTED.key, 3),
+            Category("leisure", "Lazer", AppearanceTone.TINTED.key, 4),
+            Category("subscriptions", "Assinaturas", AppearanceTone.TINTED.key, 5),
+            Category("income", "Recebimentos", AppearanceTone.TINTED.key, 6),
+            Category("other", "Outros", AppearanceTone.NEUTRAL.key, 7),
             personalCategory,
         )
     }
@@ -490,14 +494,15 @@ private object Json {
     fun category(c: Category) = JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("position", c.position).put("icon", c.icon).put("group", c.group)
     fun category(j: JSONObject): Category {
         val id = j.getString("id")
-        return Category(id, j.getString("name"), j.getString("color"), integer(j, "position"), optionalString(j, "icon", CategoryStyles.defaultIcon(id)), optionalString(j, "group", CategoryStyles.defaultGroup(id)))
+        return Category(id, j.getString("name"), j.storedAppearance(j.getString("color")), integer(j, "position"), optionalString(j, "icon", CategoryStyles.defaultIcon(id)), optionalString(j, "group", CategoryStyles.defaultGroup(id)))
     }
     fun card(c: Card) = JSONObject().put("id", c.id).put("name", c.name).put("limit", c.limit).put("closingDay", c.closingDay).put("dueDay", c.dueDay).put("color", c.color).put("texture", c.texture.key).put("archived", c.archived)
     fun card(j: JSONObject): Card {
         val texture = optionalString(j, "texture", CardTexture.PLAIN.key)
         return Card(
             j.getString("id"), j.getString("name"), long(j, "limit"), integer(j, "closingDay"), integer(j, "dueDay"),
-            optionalString(j, "color", "#235A43"), CardTexture.entries.firstOrNull { it.key == texture } ?: CardTexture.PLAIN,
+            j.storedAppearance(optionalString(j, "color", AppearanceTone.MISSING_BACKUP_CARD_COLOR)),
+            CardTexture.entries.firstOrNull { it.key == texture } ?: CardTexture.PLAIN,
             archived = j.has("archived") && bool(j, "archived"),
         )
     }
@@ -573,4 +578,16 @@ private object Json {
         require(value is Boolean) { "Campo $key deve ser booleano." }
         return value
     }
+}
+
+// Version 6 readers require a hex in "color". The companion field preserves the new key on restore.
+private fun JSONObject.withCompatibleAppearance(): JSONObject {
+    val value = getString("color")
+    val tone = AppearanceTone.entries.firstOrNull { it.key == value } ?: return this
+    return put("color", tone.backupHex).put("appearanceTone", tone.key)
+}
+
+private fun JSONObject.storedAppearance(color: String): String {
+    val key = opt("appearanceTone")
+    return AppearanceTone.entries.firstOrNull { it.key == key && it.backupHex == color }?.key ?: color
 }

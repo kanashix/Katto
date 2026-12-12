@@ -100,10 +100,15 @@ class KattoVisualAssetsTest {
         }
     }
     @Test fun legacyStoredColorsMapWithoutChangingValues() {
-        assertEquals("#F22F16",paletteHex("#04704E"))
-        assertEquals("#E2E7EA",paletteHex("#FFF3C3"))
-        assertEquals("#3F3F3F",paletteHex("#DEE9E3"))
-        assertEquals("#0A0A11",paletteHex("#032F32"))
+        val equivalents = mapOf(
+            AppearanceTone.TINTED to listOf("#04704e", "#F22F16", "#447A65"),
+            AppearanceTone.ELEVATED to listOf("#FFF3C3", "#E2E7EA", "#BA633E"),
+            AppearanceTone.NEUTRAL to listOf("#DEE9E3", "#3F3F3F", "#557BA1"),
+            AppearanceTone.INVERSE to listOf("#032F32", "#0A0A11", "#235A43"),
+        )
+        for ((tone, oldColors) in equivalents) {
+            for (value in oldColors + tone.key) assertEquals(value, tone, AppearanceTone.fromStored(value))
+        }
     }
     @Test fun categoryPickerUsesADistinctIconForEveryChoice() {
         val icons = categoryIconChoices.map { (key, _) -> categoryIcon(key) }

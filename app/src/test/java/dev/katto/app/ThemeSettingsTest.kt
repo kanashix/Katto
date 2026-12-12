@@ -129,7 +129,7 @@ class ThemeSettingsTest {
         ThemePalette.entries.forEach { palette ->
             listOf(false, true).forEach { dark ->
                 val tokens = nucleoColors(palette, dark)
-                KattoPalette.hexes.forEach { storedChoice ->
+                AppearanceTone.entries.forEach { storedChoice ->
                     val (background, foreground) = appearanceSwatch(storedChoice, tokens)
                     assertTrue(
                         "$palette ${if (dark) "dark" else "light"} category swatch $storedChoice must reach 4.5:1",

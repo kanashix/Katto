@@ -141,22 +141,6 @@ enum class InvoiceStatus(val label: String, val symbol: String) {
 
 val br = Locale.forLanguageTag("pt-BR")
 fun money(value: Long): String = NumberFormat.getCurrencyInstance(br).format(BigDecimal.valueOf(value, 2))
-/** New presentation palette; legacy stored values are translated only at render time. */
-object KattoPalette {
-    const val tealHex = "#F22F16"
-    const val barleyHex = "#E2E7EA"
-    const val mercuryHex = "#3F3F3F"
-    const val fireflyHex = "#0A0A11"
-    val hexes = listOf(tealHex, barleyHex, mercuryHex, fireflyHex)
-}
-fun paletteHex(value: String): String = when (val hex = value.uppercase()) {
-    "#04704E" -> KattoPalette.tealHex
-    "#FFF3C3" -> KattoPalette.barleyHex
-    "#DEE9E3" -> KattoPalette.mercuryHex
-    "#032F32" -> KattoPalette.fireflyHex
-    else -> if (hex in KattoPalette.hexes) hex else KattoPalette.hexes[Math.floorMod(hex.hashCode(), KattoPalette.hexes.size)]
-}
-
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private val figtree = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
