@@ -2,10 +2,10 @@
 
 [Baixar APK](Katto-0.48.6.apk) · [Google Drive](https://drive.google.com/file/d/1HpNhACbFj9wy5ZB_IOPznR0AupIL7to0/view?usp=drivesdk).
 
-- `dev.katto.app`, código 61, minSdk 26 e targetSdk 35.
-- 7.901.040 bytes. SHA-256 `32b56d6c7744049ed048fb5416c549855808f9e6112fda42444fb847623b2422`.
-- Certificado de assinatura preservado da versão 0.48.5.
-- 217 testes aprovados, incluindo edição de cores em claro e escuro e restauração de backups com cores antigas e novas. Lint de release com zero erros e três avisos.
+- `dev.katto.app`, código 62, minSdk 26 e targetSdk 35.
+- 7.920.336 bytes. SHA-256 `388a866f2cc18e89d1450b0cd9761425649342b23977c706563f7dfbf75fe3b9`.
+- Mesmo certificado de assinatura da compilação anterior.
+- Inclui os passos A a E e preserva as cores de Original claro. 241 testes aprovados, com cobertura de claro e escuro e redução de movimento. Lint de release com zero erros e três avisos.
 
 ## 0.48.5
 

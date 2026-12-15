@@ -535,15 +535,15 @@ class MainActivity : ComponentActivity() {
                 val hasHistory = s.entries.any { it.cardId == card.id }
                 AlertDialog(
                     onDismissRequest = { if (!busy) dialog = "" },
-                    title = { Text("Excluir ${card.name}?") },
+                    title = { KattoDialogMotionOwner(); Text("Excluir ${card.name}?") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Text(if (hasHistory) "O cartão sairá da lista de ativos. Parcelas, faturas e pagamentos ficarão em cartões arquivados." else "O cartão será removido da sua lista.")
                             formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                     },
-                    confirmButton = { TextButton(enabled = !busy, onClick = { saveForm { store.removeCard(card.id) } }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Excluir cartão") } },
-                    dismissButton = { TextButton(enabled = !busy, onClick = { dialog = "" }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Cancelar") } },
+                    confirmButton = { KattoTextButton(enabled = !busy, onClick = { saveForm { store.removeCard(card.id) } }) { Text("Excluir cartão") } },
+                    dismissButton = { KattoTextButton(enabled = !busy, onClick = { dialog = "" }) { Text("Cancelar") } },
                 )
             }
             "card-cover" -> selectedCard?.let { initial ->
@@ -633,19 +633,19 @@ class MainActivity : ComponentActivity() {
     restoring?.let { backup -> AlertDialog(
         shape = ShapeTokens.card,
         containerColor = MaterialTheme.colorScheme.surface,
-        onDismissRequest={if(!busy)restoring=null},title={Text("Restaurar este backup?")},
+        onDismissRequest={if(!busy)restoring=null},title={KattoDialogMotionOwner(); Text("Restaurar este backup?")},
         text={Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
             Text("Os dados atuais serão substituídos pelos dados do arquivo. Salve um backup atual antes de continuar. O arquivo será validado antes da alteração.")
             restoreError?.let { FieldIssueText(it, style = MaterialTheme.typography.bodyMedium) }
             if(busy) KattoBusyLine(Modifier.fillMaxWidth())
         }},
-        confirmButton={TextButton(enabled=!busy,onClick={
+        confirmButton={KattoTextButton(enabled=!busy,onClick={
             mutate(
                 afterSuccess = { restoring = null; restoreError = null },
                 onFailure = { restoreError = it },
                 errorMessage = { context.getString(backupErrorMessage(it, R.string.backup_restore_failed)) },
             ) { store.importBackup(backup) }
-        }, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Substituir dados")}},dismissButton={TextButton(enabled=!busy,onClick={restoring=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Cancelar")}}
+        }){Text("Substituir dados")}},dismissButton={KattoTextButton(enabled=!busy,onClick={restoring=null}){Text("Cancelar")}}
     ) }
 
 }

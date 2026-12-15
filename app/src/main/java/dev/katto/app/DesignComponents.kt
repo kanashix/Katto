@@ -34,8 +34,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,20 +81,63 @@ internal fun KattoPrimaryButton(
     )
     val fraction = press.coerceIn(0f, 1f)
     val base = if (hovered) tokens.brandHover else tokens.brand
-    val defaults = ButtonDefaults.buttonColors()
     Button(
         onClick = onClick,
-        modifier = modifier.kattoPressScale(interactionSource, enabled).kattoFocusRing(CircleShape),
+        modifier = modifier.kattoActionTarget().kattoPressScale(interactionSource, enabled).kattoFocusRing(CircleShape),
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = lerp(base, tokens.brandPressed, fraction),
             contentColor = lerp(tokens.onBrand, tokens.onBrandPressed, fraction),
-            disabledContainerColor = defaults.disabledContainerColor,
-            disabledContentColor = defaults.disabledContentColor,
-        ),
+        ).withKattoDisabledState(),
         interactionSource = interactionSource,
         content = content,
     )
+}
+
+@Composable
+private fun ButtonColors.withKattoDisabledState(): ButtonColors {
+    val tokens = LocalNucleoColors.current
+    return copy(
+        disabledContainerColor = tokens.disabledContainer,
+        disabledContentColor = tokens.disabledContent,
+    )
+}
+
+internal fun Modifier.kattoActionTarget(): Modifier = sizeIn(minWidth = Space.xxl, minHeight = Space.xxl)
+
+@Composable
+internal fun KattoTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    content: @Composable RowScope.() -> Unit,
+) {
+    TextButton(onClick = onClick, modifier = modifier.kattoActionTarget().kattoFocusRing(CircleShape),
+        enabled = enabled, colors = colors.withKattoDisabledState(), content = content)
+}
+
+@Composable
+internal fun KattoTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    FilledTonalButton(onClick = onClick, modifier = modifier.kattoActionTarget().kattoFocusRing(CircleShape),
+        enabled = enabled, colors = ButtonDefaults.filledTonalButtonColors().withKattoDisabledState(), content = content)
+}
+
+@Composable
+internal fun KattoOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(onClick = onClick, modifier = modifier.kattoActionTarget().kattoFocusRing(CircleShape),
+        enabled = enabled, colors = ButtonDefaults.outlinedButtonColors().withKattoDisabledState(),
+        border = if (enabled) ButtonDefaults.outlinedButtonBorder(enabled) else null, content = content)
 }
 
 val categoryIconChoices = listOf(
@@ -166,7 +212,7 @@ internal fun KeylineCategoryBadge(symbol: String, container: Color = MaterialThe
 
 @Composable
 fun KattoPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = modifier.fillMaxWidth(), shape = ShapeTokens.surface, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = ShapeTokens.card, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md), content = content)
     }
 }
@@ -179,24 +225,34 @@ internal fun KattoTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     style: KattoTabStyle,
+    pillPosition: (() -> Float)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val framed = style != KattoTabStyle.LINE
     val shape = if (style == KattoTabStyle.PILL) CircleShape else ShapeTokens.small
     val track = if (framed) Modifier.background(colors.surfaceContainerLow, shape).padding(Space.xs) else Modifier
+    val pillInMotion by remember(pillPosition, selected) {
+        derivedStateOf { pillPosition?.let { abs(it() - selected) > 0.001f } == true }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().then(track)) {
         val slotWidth = maxWidth / labels.size
         val offset by animateDpAsState(
             targetValue = slotWidth * selected,
-            // The pill and its label switch together to keep both labels readable.
-            animationSpec = if (style == KattoTabStyle.PILL || LocalKattoMotionScale.current == 0f) snap() else MotionTokens.response(),
+            animationSpec = if (pillPosition != null || LocalKattoMotionScale.current == 0f) snap() else MotionTokens.response(),
             label = "indicador de aba",
         )
         if (framed) {
-            val fill = if (style == KattoTabStyle.PILL) colors.primary else colors.surfaceContainerHighest
+            val fill = when {
+                style != KattoTabStyle.PILL -> colors.surfaceContainerHighest
+                pillInMotion -> colors.primaryContainer
+                else -> colors.primary
+            }
             Box(Modifier.matchParentSize()) {
                 Surface(
-                    modifier = Modifier.offset { IntOffset(offset.roundToPx(), 0) }.width(slotWidth).fillMaxHeight(),
+                    modifier = Modifier.offset {
+                        val position = pillPosition?.invoke()?.coerceIn(0f, labels.lastIndex.toFloat())
+                        IntOffset(((position?.let { slotWidth * it }) ?: offset).roundToPx(), 0)
+                    }.width(slotWidth).fillMaxHeight(),
                     shape = shape,
                     color = fill,
                     border = if (style == KattoTabStyle.SEGMENT) androidx.compose.foundation.BorderStroke(1.dp, colors.outline) else null,
@@ -222,17 +278,24 @@ internal fun KattoTabs(
                     contentAlignment = Alignment.Center,
                 ) {
                     val ink = when {
-                        active && style == KattoTabStyle.PILL -> colors.onPrimary
+                        active && style == KattoTabStyle.PILL && !pillInMotion -> colors.onPrimary
                         active -> colors.onSurface
                         else -> colors.onSurfaceVariant
                     }
-                    Text(label, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        if (style == KattoTabStyle.SEGMENT) {
+                            Box(Modifier.size(Space.md)) {
+                                if (active) Icon(kattoIconVector("check"), null, tint = ink)
+                            }
+                        }
+                        Text(label, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    }
                 }
             }
         }
         if (!framed) {
-            HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = colors.outline)
             Box(Modifier.align(Alignment.BottomStart).offset { IntOffset(offset.roundToPx(), 0) }.width(slotWidth).height(2.dp).background(colors.primary))
         }
 
@@ -257,7 +320,7 @@ fun CardVisual(
         border = androidx.compose.foundation.BorderStroke(1.dp, foreground.copy(alpha = 0.28f)),
     ) {
         Row(
-            Modifier.padding(Space.lg),
+            Modifier.padding(Space.md),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -270,10 +333,15 @@ fun CardVisual(
                         verticalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
                         Text(money(amount), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.headlineSmall.withTabularDigits(), fontWeight = FontWeight.SemiBold)
-                        if (status != null) InvoiceStatusBadge(status, Modifier.align(Alignment.CenterVertically))
+                        if (status != null) InvoiceStatusBadge(status, Modifier.align(Alignment.CenterVertically), compact = true)
                     }
                 }
-                if (due != null) Text(due, style = MaterialTheme.typography.bodyMedium)
+                if (due != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text(due, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
+                        Icon(kattoIconVector("right"), null, Modifier.size(Space.md))
+                    }
+                }
             }
             CardCoverArt(texture, foreground)
         }
@@ -281,20 +349,21 @@ fun CardVisual(
 }
 
 @Composable
-internal fun InvoiceStatusBadge(status: InvoiceStatus, modifier: Modifier = Modifier) {
+internal fun InvoiceStatusBadge(status: InvoiceStatus, modifier: Modifier = Modifier, compact: Boolean = false) {
     val tokens = LocalNucleoColors.current
     val ink = when (status) {
         InvoiceStatus.OPEN -> tokens.warning
         InvoiceStatus.PAID -> tokens.success
     }
-    Surface(modifier, shape = CircleShape, color = tokens.elevated, contentColor = ink) {
+    Surface(modifier, shape = if (compact) ShapeTokens.small else CircleShape, color = tokens.elevated, contentColor = ink) {
         Row(
             Modifier.widthIn(min = 96.dp).heightIn(min = Space.lg).padding(horizontal = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(kattoIconVector(status.symbol), null, Modifier.size(Space.md))
-            Text(status.label, style = MaterialTheme.typography.labelMedium)
+            Text(status.label.uppercase(br), style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(status.label) })
         }
     }
 }
@@ -340,7 +409,7 @@ fun CumulativeSpending(s: Snapshot, month: YearMonth) {
     val total = daily.lastOrNull() ?: 0L
     val primary = MaterialTheme.colorScheme.onSurface
     val chartFill = MaterialTheme.colorScheme.surfaceVariant
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val grid = MaterialTheme.colorScheme.outline
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text("Gastos no mês", style = MaterialTheme.typography.titleMedium)
         Text(money(total), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
@@ -382,9 +451,9 @@ fun MonthlyFlowChart(s: Snapshot, month: YearMonth) {
     val values = listOf(rows.filter { it.kind == "income" }.sumOf { it.amount }, rows.filter { it.kind == "expense" }.sumOf { it.amount })
     val labels = listOf("Receitas", "Despesas")
     val scheme = MaterialTheme.colorScheme
-    val colors = listOf(scheme.primary, scheme.outline)
+    val colors = listOf(scheme.primary, scheme.outlineVariant)
     val max = values.maxOf { abs(it) }.coerceAtLeast(1L)
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val grid = scheme.outline
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text("Receitas e despesas", style = MaterialTheme.typography.titleMedium)
         Text("Valores em reais", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -441,6 +510,7 @@ fun DragHandle(label: String, icon: ImageVector = kattoIconVector("grip"), onMov
 @Composable
 fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, Int) -> Unit, onToggle: (String) -> Unit, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KattoDialogMotionOwner()
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Space.lg).padding(bottom = Space.huge), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         Text("Seu resumo, do seu jeito", style = MaterialTheme.typography.headlineSmall)
         Text("Escolha o que aparece e altere a ordem. O saldo continua sempre visível.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -452,12 +522,12 @@ fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, I
                     DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onMove(id, -1) }, enabled = index > 0, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
-                    TextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                    KattoTextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    KattoTextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
                 }
             }
         }
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) { Text("Concluir") }
+        KattoPrimaryButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
     }
     }
 }

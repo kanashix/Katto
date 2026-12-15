@@ -116,7 +116,7 @@ fun FormSheet(
                     content = fields,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    OutlinedButton(onClick = close, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f).kattoFocusRing(CircleShape)) { Text("Cancelar") }
+                    KattoOutlinedButton(onClick = close, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     KattoPrimaryButton(onClick = save, enabled = !operation.busy && !closing, modifier = Modifier.weight(1f)) { Text("Salvar") }
                 }
             }
@@ -127,6 +127,7 @@ fun FormSheet(
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
+            KattoDialogMotionOwner()
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 // The modal already subtracts the IME. Cap tall forms against that viewport.
                 Column(
@@ -138,7 +139,7 @@ fun FormSheet(
                     Text(title, style = MaterialTheme.typography.headlineSmall)
                     fields()
                     KattoPrimaryButton(enabled = !operation.busy, modifier = Modifier.fillMaxWidth(), onClick = save) { Text("Salvar") }
-                    TextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) { Text("Cancelar") }
+                    KattoTextButton(enabled = !operation.busy, onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
                 }
             }
         }
@@ -152,6 +153,7 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, numeric: Boo
         value = value,
         onValueChange = { issues?.clear(label); onChange(it) },
         label = { Text(label) },
+        colors = kattoOutlinedFieldColors(),
         modifier = Modifier.fillMaxWidth().fieldIssue(message),
         isError = message != null,
         singleLine = true,
@@ -325,7 +327,7 @@ private fun ColorChoices(selected: AppearanceTone, onSelect: (AppearanceTone) ->
         else Field("Dia do mês",day,{day=it},true)
         Choices(s.categories.map{it.id to it.name},category,{category=it})
         Box {
-            OutlinedButton(onClick={selectingTag=true}, modifier = Modifier.kattoFocusRing(CircleShape)) {
+            KattoOutlinedButton(onClick = { selectingTag = true }) {
                 Text((tag ?: suggestedTag)?.label?.let { "Etiqueta · $it" } ?: "Escolher etiqueta")
             }
             DropdownMenu(expanded=selectingTag,onDismissRequest={selectingTag=false}) {
@@ -407,16 +409,19 @@ internal fun SubscriptionPaymentForm(rule: Recurring, onClose: () -> Unit, onSav
         }
         if(initial!=null) Text("Valor já guardado: ${money(initial.saved)}. Editar o plano não movimenta seu caixa.",style=MaterialTheme.typography.bodySmall)
         else Text("Criar o objetivo não movimenta seu caixa. Aportes são feitos separadamente.",style=MaterialTheme.typography.bodySmall)
-        if(initial!=null && onDelete!=null) TextButton(onClick={keyboard?.hide();confirmDelete=true},enabled=!operation.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).kattoFocusRing(CircleShape)) {
-            Text(if(initial.targetDate.isBlank()) "Excluir cofrinho" else "Excluir meta",color=MaterialTheme.colorScheme.error)
+        if(initial!=null && onDelete!=null) KattoTextButton(
+            onClick = { keyboard?.hide(); confirmDelete = true }, enabled = !operation.busy,
+            modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Text(if(initial.targetDate.isBlank()) "Excluir cofrinho" else "Excluir meta")
         }
     }
     if(confirmDelete && onDelete!=null) AlertDialog(
         onDismissRequest={if(!operation.busy)confirmDelete=false},
-        title={Text(if(initial?.targetDate.isNullOrBlank()) "Excluir cofrinho?" else "Excluir meta?")},
+        title={KattoDialogMotionOwner(); Text(if(initial?.targetDate.isNullOrBlank()) "Excluir cofrinho?" else "Excluir meta?")},
         text={Column { Text("O saldo guardado retorna ao caixa e o histórico permanece."); operation.error?.let { Text(it,color=MaterialTheme.colorScheme.error) } }},
-        confirmButton={TextButton(enabled=!operation.busy,onClick=onDelete,modifier=Modifier.heightIn(min=48.dp).kattoFocusRing(CircleShape)){Text("Excluir")}},
-        dismissButton={TextButton(enabled=!operation.busy,onClick={confirmDelete=false},modifier=Modifier.heightIn(min=48.dp).kattoFocusRing(CircleShape)){Text("Cancelar")}},
+        confirmButton={KattoTextButton(enabled=!operation.busy,onClick=onDelete){Text("Excluir")}},
+        dismissButton={KattoTextButton(enabled=!operation.busy,onClick={confirmDelete=false}){Text("Cancelar")}},
     )
 }
 @Composable fun DepositForm(goal:Goal,onClose:()->Unit,onSave:(Long)->Unit) {
@@ -458,27 +463,28 @@ fun InvestmentForm(
                 if (!initial.archived) {
                     Text(stringResource(R.string.investment_archive_help), style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(
+                KattoTextButton(
                     onClick = { keyboard?.hide(); onArchiveChange(!initial.archived) },
                     enabled = !operation.busy,
-                    modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(if (initial.archived) R.string.investment_reactivate else R.string.investment_archive))
                 }
             } else {
-                TextButton(
+                KattoTextButton(
                     onClick = { keyboard?.hide(); confirmDelete = true },
                     enabled = !operation.busy,
-                    modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
-                    Text(stringResource(R.string.investment_delete), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.investment_delete))
                 }
             }
         }
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { if (!operation.busy) confirmDelete = false },
-        title = { Text(stringResource(R.string.investment_delete_title)) },
+        title = { KattoDialogMotionOwner(); Text(stringResource(R.string.investment_delete_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(stringResource(R.string.investment_delete_description))
@@ -487,12 +493,13 @@ fun InvestmentForm(
             }
         },
         confirmButton = {
-            TextButton(enabled = !operation.busy, onClick = onDelete, modifier = Modifier.kattoFocusRing(CircleShape)) {
-                Text(stringResource(R.string.investment_confirm_delete), color = MaterialTheme.colorScheme.error)
+            KattoTextButton(enabled = !operation.busy, onClick = onDelete,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(stringResource(R.string.investment_confirm_delete))
             }
         },
         dismissButton = {
-            TextButton(enabled = !operation.busy, onClick = { confirmDelete = false }, modifier = Modifier.kattoFocusRing(CircleShape)) {
+            KattoTextButton(enabled = !operation.busy, onClick = { confirmDelete = false }) {
                 Text(stringResource(R.string.investment_cancel_delete))
             }
         },
@@ -569,7 +576,7 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
         if (pending(e, s)) "Fatura pendente" else "Fatura paga"
     } else if (e.paid) "Realizado" else "Previsto"
     if(editing) {EntryForm(s,null,onClose,initial=e) {title,amount,kind,date,category,paid,_,_->onUpdate(e.copy(title=title,amount=amount,kind=kind,date=date,category=category,paid=paid))};return}
-    AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={Text(if (deleting && installment) "Excluir parcela?" else if (deleting) "Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
+    AlertDialog(onDismissRequest={if(!operation.busy)onClose()},title={KattoDialogMotionOwner(); Text(if (deleting && installment) "Excluir parcela?" else if (deleting) "Excluir lançamento?" else e.title)},text={Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
         val dateLabel = if (isCard && e.kind == "expense") "Vencimento em " else ""
         Text("${money(e.amount)} · ${categoryName(s,e.category)}\n$dateLabel${LocalDate.parse(e.date).displayDate()} · $status")
         if (e.purchaseDate.isNotEmpty()) Text("Compra em ${LocalDate.parse(e.purchaseDate).displayDate()}")
@@ -578,17 +585,23 @@ fun CategoryForm(initial: Category?, onClose: () -> Unit, onSave: (String, Strin
         if(isAsset)Text("Esta transferência faz parte do histórico patrimonial. O registro preserva a consistência do patrimônio.")
         else if(deleting)Text(if (installment) "Só esta parcela será excluída. As outras parcelas e seus vencimentos serão preservados." else "Este registro será excluído. A ação não pode ser desfeita.")
         else {
-            if(!isCard) {OutlinedButton(enabled=!operation.busy,onClick=onPaid, modifier = Modifier.kattoFocusRing(CircleShape)){Text(if(e.paid)"Marcar como pendente" else if(e.kind=="income")"Confirmar recebimento" else "Confirmar pagamento")};TextButton(enabled=!operation.busy,onClick={editing=true}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Editar lançamento")}}
+            if (!isCard) {
+                KattoOutlinedButton(enabled = !operation.busy, onClick = onPaid) {
+                    Text(if (e.paid) "Marcar como pendente" else if (e.kind == "income") "Confirmar recebimento" else "Confirmar pagamento")
+                }
+                KattoTextButton(enabled = !operation.busy, onClick = { editing = true }) { Text("Editar lançamento") }
+            }
             if (hasPayment) {
                 Text("Esta fatura já tem pagamento registrado.")
             } else {
-                if (installment) TextButton(enabled = !operation.busy, onClick = { editing = true }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Editar parcela") }
-                TextButton(enabled = !operation.busy, onClick = { deleting = true }, modifier = Modifier.kattoFocusRing(CircleShape)) {
-                    Text(if (installment) "Excluir parcela" else "Excluir registro", color = MaterialTheme.colorScheme.error)
+                if (installment) KattoTextButton(enabled = !operation.busy, onClick = { editing = true }) { Text("Editar parcela") }
+                KattoTextButton(enabled = !operation.busy, onClick = { deleting = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text(if (installment) "Excluir parcela" else "Excluir registro")
                 }
             }
         }
-    }},confirmButton={TextButton(enabled=!operation.busy,onClick={if(deleting)onDelete() else onClose()}, modifier = Modifier.kattoFocusRing(CircleShape)){Text(if(deleting)"Excluir" else "Fechar")}},dismissButton={if(deleting)TextButton(enabled=!operation.busy,onClick={deleting=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Cancelar")}})
+    }},confirmButton={KattoTextButton(enabled=!operation.busy,onClick={if(deleting)onDelete() else onClose()}){Text(if(deleting)"Excluir" else "Fechar")}},dismissButton={if(deleting)KattoTextButton(enabled=!operation.busy,onClick={deleting=false}){Text("Cancelar")}})
 }
 
 

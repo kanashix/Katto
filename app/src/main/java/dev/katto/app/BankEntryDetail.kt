@@ -19,7 +19,7 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
     var query by remember { mutableStateOf("") }
     val rules = remember(manual.recurring) { manual.recurring.associateBy(Recurring::id) }
     val candidates = manual.entries.filter { BankLedgerIntegration.canLink(entry,it,rules) && it.id !in usedManualIds }
-    AlertDialog(onDismissRequest=onClose,title={Text(if(linking) "Vincular registro manual" else "Categoria do movimento")},text={
+    AlertDialog(onDismissRequest=onClose,title={KattoDialogMotionOwner();Text(if(linking) "Vincular registro manual" else "Categoria do movimento")},text={
         Column(verticalArrangement=Arrangement.spacedBy(Space.md)) {
             Text("${entry.title}\n${bankMoney(entry.amount,entry.bankCurrency)} · ${entry.date}")
             Text("Open Finance · ${if(entry.paid) "Confirmado pelo banco" else "Pendente no banco"}",style=MaterialTheme.typography.bodySmall)
@@ -38,7 +38,8 @@ fun BankEntryDetail(entry: Entry, snapshot: Snapshot, manual: Snapshot, usedManu
                 }
             } else {
                 if(entry.bankNeedsReview) Text("A categoria precisa de revisão. Escolha a classificação correta abaixo.")
-                OutlinedTextField(query,{query=it},label={Text("Buscar categoria")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(query,{query=it},label={Text("Buscar categoria")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                    colors = kattoOutlinedFieldColors())
                 LazyColumn(Modifier.heightIn(max=Space.huge+Space.huge+Space.huge+Space.huge)) {
                     items(BankLedger.categoryChoices(entry,snapshot.categories).filter { it.name.contains(query,true) },key={it.id}) { choice ->
                         Row(Modifier.fillMaxWidth().kattoFocusRing().clickable { category=choice.id }.padding(vertical=Space.xs)) {

@@ -1,6 +1,7 @@
 package dev.katto.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -34,13 +35,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,14 +72,14 @@ private fun pending(entry: Entry, bills: Map<Pair<String, YearMonth>, Long>): Bo
 @Composable fun Heading(text:String,action:String?=null,onAction:()->Unit={}) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
         Text(text,style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-        if(action!=null) TextButton(onClick=onAction, modifier = Modifier.kattoFocusRing(CircleShape)){Text(action)}
+        if(action!=null) KattoTextButton(onClick=onAction){Text(action)}
     }
 }
 @Composable fun EmptyState(title:String,body:String?=null,action:String?=null,onAction:()->Unit={}) {
     Column(Modifier.fillMaxWidth().padding(vertical=Space.lg),verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         Text(title,style=MaterialTheme.typography.titleMedium)
         if(body!=null) Text(body,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(action!=null) OutlinedButton(onClick=onAction, modifier = Modifier.kattoFocusRing(CircleShape)){Text(action)}
+        if(action!=null) KattoOutlinedButton(onClick=onAction){Text(action)}
     }
 }
 @Composable fun Stat(label:String,value:Long,modifier:Modifier=Modifier) {
@@ -107,20 +109,22 @@ fun Overview(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Seu resumo", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = onCustomize, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("tune"), null); Spacer(Modifier.width(Space.sm)); Text("Personalizar") }
+                KattoTextButton(onClick = onCustomize) { Icon(kattoIconVector("tune"), null); Spacer(Modifier.width(Space.sm)); Text("Personalizar") }
             }
         }
         item {
             val colors = MaterialTheme.colorScheme
-            Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = ShapeTokens.card) {
+            val projectionLinkColors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)
+            Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = ShapeTokens.wallet) {
                 Box {
-                    Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Saldo manual realizado hoje", style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.size(Space.lg))
                         }
-                        if (hideBalances) BalanceMask(MaterialTheme.typography.displaySmall)
-                        else AnimatedMoney(balance, MaterialTheme.typography.displaySmall)
+                        VisibleBalance(money(balance), MaterialTheme.typography.displaySmall, hideBalances) {
+                            AnimatedMoney(balance, MaterialTheme.typography.displaySmall)
+                        }
                         Column {
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 BalanceTile(
@@ -151,14 +155,14 @@ fun Overview(
                                     }.map(Entry::id)
                                     ProjectionAmount(if (current) "Saldo de hoje" else "Saldo em ${projection.cashDate.displayDate()}", money(projection.cash), hideBalances)
                                     ProjectionAmount("Entradas previstas", "+ ${money(projection.incomingTotal)}", hideBalances)
-                                    if (projection.incoming.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                    if (projection.incoming.isNotEmpty()) KattoTextButton(enabled = showProjection, colors = projectionLinkColors, onClick = {
                                         onProjectionEntries(ProjectionFilter("Entradas previstas", projection.incoming.map(Entry::id).toSet()))
-                                    }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver entradas previstas", color = colors.onPrimaryContainer) }
+                                    }) { Text("Ver entradas previstas") }
                                     ProjectionAmount("Saídas previstas", "− ${money(projection.outgoingTotal)}", hideBalances)
-                                    if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) TextButton(enabled = showProjection, onClick = {
+                                    if (projection.outgoing.isNotEmpty() || invoiceIds.isNotEmpty()) KattoTextButton(enabled = showProjection, colors = projectionLinkColors, onClick = {
                                         onProjectionEntries(ProjectionFilter("Saídas previstas", (projection.outgoing.map(Entry::id) + invoiceIds).toSet(),
                                             projection.invoices.values.sum()))
-                                    }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver saídas previstas", color = colors.onPrimaryContainer) }
+                                    }) { Text("Ver saídas previstas") }
                                     ProjectionAmount("Saldo projetado", money(projection.total), hideBalances)
                                     Text("Inclui lançamentos locais e faturas em aberto até o fim do período.", style = MaterialTheme.typography.bodySmall)
                                 }
@@ -193,7 +197,7 @@ fun Overview(
         widgets.forEach { widget ->
             item(key = widget) {
                 when (widget) {
-                    "evolution" -> KattoPanel { CumulativeSpending(s, m); TextButton(onClick = { navigate("Extrato") }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Ver lançamentos"); Icon(kattoIconVector("right"), null) } }
+                    "evolution" -> KattoPanel { CumulativeSpending(s, m); KattoTextButton(onClick = { navigate("Extrato") }) { Text("Ver lançamentos"); Icon(kattoIconVector("right"), null) } }
                     "accounts" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                             Heading("Seu dinheiro")
@@ -233,25 +237,24 @@ private fun BalanceTile(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.clip(ShapeTokens.mini).kattoFocusRing().clickable(role = Role.Button, onClickLabel = action, onClick = onClick),
-        shape = ShapeTokens.mini, color = colors.surface, contentColor = colors.onSurface,
+        modifier.clip(ShapeTokens.small).kattoFocusRing().clickable(role = Role.Button, onClickLabel = action, onClick = onClick),
+        shape = ShapeTokens.small, color = colors.surface, contentColor = colors.onSurface,
     ) {
         Column(Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Box(Modifier.fillMaxWidth()) {
                 Icon(kattoIconVector(icon), null, Modifier.size(Space.md), tint = colors.primary)
-                if (expanded != null) {
-                    Icon(
-                        kattoIconVector(if (expanded) "up" else "down"),
-                        contentDescription = null,
-                        modifier = Modifier.align(Alignment.CenterEnd).size(Space.md),
-                        tint = colors.onSurfaceVariant,
-                    )
-                }
+                Icon(
+                    kattoIconVector(when (expanded) { true -> "up"; false -> "down"; null -> "right" }),
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.CenterEnd).size(Space.md),
+                    tint = colors.onSurfaceVariant,
+                )
             }
             Text(label, style = MaterialTheme.typography.bodySmall)
             if (value == null) Text("Indisponível", style = MaterialTheme.typography.titleMedium)
-            else if (hideAmount) BalanceMask(MaterialTheme.typography.titleMedium)
-            else AnimatedMoney(value, MaterialTheme.typography.titleMedium)
+            else VisibleBalance(money(value), MaterialTheme.typography.titleMedium, hideAmount) {
+                AnimatedMoney(value, MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
@@ -268,7 +271,7 @@ fun AccountSummaryRow(
             supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         val style = MaterialTheme.typography.titleSmall
-        if (hideAmount) BalanceMask(style) else Text(value, style = style.withTabularDigits())
+        VisibleBalance(value, style, hideAmount)
         Icon(kattoIconVector("right"), null, modifier = Modifier.size(Space.md))
     }
 }
@@ -278,7 +281,8 @@ fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Uni
     val spending = remember(s.entries, m) { Finance.spendingByCategory(s.entries, m) }
     val total = spending.values.sum()
     val colors = MaterialTheme.colorScheme
-    val palette = nucleoChartColors(currentThemePalette(), colors.background.luminance() < 0.5f)
+    val palette = nucleoChartColors(currentThemePalette(), LocalKattoIsDark.current)
+    val openCategoryMonth = stringResource(R.string.spending_open_category_month)
     val percent = remember {
         NumberFormat.getPercentInstance(br).apply { maximumFractionDigits = 1 }
     }
@@ -295,10 +299,15 @@ fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Uni
                 var start = -90f
                 slices.forEachIndexed { index, value ->
                     val sweep = (value / sliceTotal * 360).toFloat()
-                    drawArc(palette[index % palette.size], start, sweep, useCenter = false,
+                    val gap = minOf(2f, sweep * 0.15f)
+                    val arcStroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                        stroke, pathEffect = if (index >= palette.size)
+                            androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(Space.xs.toPx(), Space.xs.toPx())) else null,
+                    )
+                    drawArc(palette[index % palette.size], start + gap / 2, sweep - gap, useCenter = false,
                         topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
                         size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        style = arcStroke)
                     start += sweep
                 }
             }
@@ -306,13 +315,22 @@ fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Uni
                 spending.entries.forEachIndexed { index, (id, amount) ->
                     val share = (amount.toDouble() / total).coerceIn(0.0, 1.0)
                     val participation = if (share > 0 && share < 0.001) "<${percent.format(0.001)}" else percent.format(share)
-                    HorizontalDivider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outline)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = Space.xxl).clip(ShapeTokens.small)
-                            .kattoFocusRing().clickable(role = Role.Button, onClick = { onCategoryEntries(id) }).padding(vertical = Space.sm),
+                            .kattoFocusRing().clickable(
+                                role = Role.Button,
+                                onClickLabel = openCategoryMonth,
+                                onClick = { onCategoryEntries(id) },
+                            ).padding(vertical = Space.sm),
                         horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(Space.sm).background(palette[index % palette.size], ShapeTokens.micro))
+                        val markerColor = palette[index % palette.size]
+                        if (index >= palette.size) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                repeat(3) { Box(Modifier.size(width = 2.dp, height = Space.sm).background(markerColor)) }
+                            }
+                        } else Box(Modifier.size(Space.sm).background(markerColor, ShapeTokens.micro))
                         Icon(keylineIconVector(keylineCategorySymbol(s.categories.firstOrNull { it.id == id }?.icon.orEmpty(), id)),
                             null, Modifier.size(Space.md), tint = colors.onSurfaceVariant)
                         Text(categoryName(s, id), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -324,9 +342,9 @@ fun SpendingChart(s: Snapshot, m: YearMonth, onCategoryEntries: (String?) -> Uni
                     }
                 }
             }
-            TextButton(onClick = { onCategoryEntries(null) }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(stringResource(R.string.spending_view_entries)) }
+            KattoTextButton(onClick = { onCategoryEntries(null) }) { Text(stringResource(R.string.spending_view_entries)) }
             Text(stringResource(R.string.spending_coverage), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            HorizontalDivider()
+            HorizontalDivider(color = colors.outline)
         } else {
             Text(stringResource(R.string.spending_empty), color = colors.onSurfaceVariant)
         }
@@ -386,7 +404,7 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
     val service=subscriptionFor(e.title,e.category,e.kind,knownSubscription)
         ?: subscriptionVisualFor(e.title,e.category,e.kind)
     val entryIcon: @Composable () -> Unit = {
-        if (service != null) SubscriptionBadge(service)
+        if (service != null) SubscriptionBadge(service, shape = CircleShape)
         else KeylineCategoryBadge(keylineLedgerSymbol(e, s.categories.firstOrNull { it.id == e.category }))
     }
     Box {
@@ -406,7 +424,7 @@ internal fun keylineLedgerSymbol(entry: Entry, category: Category?): String {
                             e.bankNeedsReview -> " · Revisar categoria"
                             else -> ""
                         }
-                        "Open Finance · ${if (e.paid) "Confirmado" else "Pendente no banco"}$review"
+                        stringResource(if (e.paid) R.string.entry_bank_confirmed else R.string.entry_bank_pending) + review
                     }
                     !e.paid -> "Pendente"
                     e.settledOn.isNotEmpty() && e.settledOn != e.date ->
@@ -483,7 +501,7 @@ internal fun LazyListScope.ledgerDays(
                     EntryRow(entry, snapshot, isPending(entry), showDate = false, tabularDigits = true) { onEntry(entry) }
                     if (!last) HorizontalDivider(
                         modifier = Modifier.padding(start = Space.xxl + Space.md + Space.md, end = Space.md),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = MaterialTheme.colorScheme.outline,
                     )
                 }
                 if (last) Spacer(Modifier.height(Space.md))
@@ -498,14 +516,29 @@ data class ProjectionFilter(val label: String, val ids: Set<String>, val invoice
 private fun ProjectionAmount(label: String, value: String, hideAmount: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        val style = MaterialTheme.typography.bodyMedium
-        if (hideAmount) BalanceMask(style) else Text(value, style = style.withTabularDigits())
+        VisibleBalance(value, MaterialTheme.typography.bodyMedium, hideAmount)
     }
 }
 
 @Composable
-private fun BalanceMask(style: TextStyle) {
-    Text("••••••", Modifier.clearAndSetSemantics { contentDescription = "Saldo oculto" }, style = style.withTabularDigits())
+private fun VisibleBalance(
+    value: String,
+    style: TextStyle,
+    hidden: Boolean,
+    revealedContent: @Composable () -> Unit = { Text(value, style = style.withTabularDigits()) },
+) {
+    val hiddenLabel = stringResource(R.string.balance_hidden)
+    Crossfade(
+        targetState = hidden,
+        animationSpec = if (LocalKattoMotionScale.current == 0f) snap() else MotionTokens.panel(),
+        // The outgoing amount still draws during the fade. Only the current state is announced.
+        modifier = Modifier.clearAndSetSemantics {
+            if (hidden) contentDescription = hiddenLabel else text = AnnotatedString(value)
+        },
+        label = "Visibilidade do saldo",
+    ) { masked ->
+        if (masked) Text("••••••", style = style.withTabularDigits()) else revealedContent()
+    }
 }
 
 @Composable
@@ -573,11 +606,16 @@ fun Ledger(
             item(key = "ledger-controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamento") },
-                        leadingIcon = { Icon(keylineIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        leadingIcon = { Icon(keylineIconVector("search"), null) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        colors = kattoOutlinedFieldColors())
                     KattoTabs(ledgerDirections, direction, { direction = it }, KattoTabStyle.LINE)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box {
-                            TextButton(onClick = { filtersOpen = true }, colors = filterColors, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Filtros") }
+                            TextButton(onClick = { filtersOpen = true }, colors = filterColors, modifier = Modifier.kattoFocusRing(CircleShape)) {
+                                Text(stringResource(R.string.ledger_filters))
+                                Spacer(Modifier.width(Space.xs))
+                                Icon(kattoIconVector(if (filtersOpen) "up" else "down"), null, Modifier.size(Space.md))
+                            }
                             DropdownMenu(expanded = filtersOpen, onDismissRequest = ::closeFilters) {
                                 if (choosingDay) {
                                     DropdownMenuItem(text = { Text("Voltar aos filtros") }, onClick = { choosingDay = false }, modifier = Modifier.kattoFocusRing())
@@ -596,7 +634,11 @@ fun Ledger(
                             }
                         }
                         Box {
-                            TextButton(onClick = { categoriesOpen = true }, colors = filterColors, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Categoria") }
+                            TextButton(onClick = { categoriesOpen = true }, colors = filterColors, modifier = Modifier.kattoFocusRing(CircleShape)) {
+                                Text(stringResource(R.string.ledger_category))
+                                Spacer(Modifier.width(Space.xs))
+                                Icon(kattoIconVector(if (categoriesOpen) "up" else "down"), null, Modifier.size(Space.md))
+                            }
                             DropdownMenu(expanded = categoriesOpen, onDismissRequest = { categoriesOpen = false }) {
                                 s.categories.forEach { option ->
                                     DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.id; categoriesOpen = false }, modifier = Modifier.kattoFocusRing())
@@ -623,7 +665,10 @@ fun Ledger(
                         spendingCategory?.let {
                             val label = it.takeUnless(String::isEmpty)?.let { id -> categoryName(s, id) }
                                 ?: stringResource(R.string.spending_scope)
-                            LedgerFilterChip(label, onClearSpendingCategory)
+                            LedgerFilterChip(
+                                stringResource(R.string.spending_month_filter, label, m.month.getDisplayName(java.time.format.TextStyle.SHORT, br).trimEnd('.'), m.year),
+                                onClearSpendingCategory,
+                            )
                         }
                     }
                     projection?.takeIf { it.invoices > 0 }?.let {
@@ -648,7 +693,7 @@ private fun LedgerFilterChip(label: String, clear: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     InputChip(selected = true, onClick = clear, label = { Text(label) }, interactionSource = interaction,
-        modifier = Modifier.kattoPressScale(interaction).semantics {
+        modifier = Modifier.kattoActionTarget().kattoPressScale(interaction).semantics {
         contentDescription = "Remover filtro $label"
     }.kattoFocusRing(), colors = InputChipDefaults.inputChipColors(selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary))
 }
@@ -692,16 +737,16 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
                         style = MaterialTheme.typography.bodySmall.withTabularDigits(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = refresh, enabled = phase == null,
+                KattoTextButton(onClick = refresh, enabled = phase == null,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "Sincronizar extrato bancário" }.kattoFocusRing(CircleShape)) { Text("Sincronizar") }
+                    modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "Sincronizar extrato bancário" }) { Text("Sincronizar") }
             }
             issue?.takeIf { phase == null }?.let {
                 Text(it, Modifier.padding(bottom = Space.sm), style = MaterialTheme.typography.bodySmall)
             }
             if (dates.size > 1) {
-                TextButton(onClick = { details = !details },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.kattoFocusRing(CircleShape)) {
+                KattoTextButton(onClick = { details = !details },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                     Text(if (details) "Ocultar horários" else "Ver horários por conexão")
                 }
                 if (details) dates.forEach { (name, time) ->
@@ -727,18 +772,28 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
         item {
             Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
-                Row(Modifier.fillMaxWidth()){listOf("S","T","Q","Q","S","S","D").forEach{Text(it,modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium)}}
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    java.time.DayOfWeek.entries.forEach { day ->
+                        val fullName = day.getDisplayName(java.time.format.TextStyle.FULL, br)
+                        val shortName = day.getDisplayName(java.time.format.TextStyle.SHORT, br).trimEnd('.')
+                            .replaceFirstChar { it.titlecase(br) }
+                        Text(shortName, modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = fullName },
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
                 (0 until ((offset+m.lengthOfMonth()+6)/7)).forEach{week->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(Space.xs)) {
-                        (0..6).forEach{day->
+                        for (day in 0..6) {
                             val value=week*7+day-offset+1
-                            val valid=value in 1..m.lengthOfMonth()
+                            if (value !in 1..m.lengthOfMonth()) {
+                                Spacer(Modifier.weight(1f))
+                                continue
+                            }
                             val has=value in pendingDays
-                            val selectedDay = valid && value == selected
+                            val selectedDay = value == selected
                             val colors = MaterialTheme.colorScheme
                             val dayModifier = Modifier.weight(1f).heightIn(min = Space.xxl)
-                                .then(if (valid) Modifier
-                                    .kattoFocusRing().selectable(
+                                .kattoFocusRing().selectable(
                                         selected = selectedDay,
                                         enabled = interactive,
                                         role = Role.RadioButton,
@@ -746,7 +801,7 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
                                     )
                                     .semantics {
                                         contentDescription = "Dia $value${if (has) ", com compromisso pendente" else ""}"
-                                    } else Modifier)
+                                    }
                             Surface(
                                 modifier = dayModifier,
                                 color = if (selectedDay) colors.primary else colors.surface,
@@ -758,11 +813,12 @@ private fun LedgerBankStatus(phase: BankSyncPhase?, partial: Boolean, issue: Str
                                     verticalArrangement = Arrangement.Center,
                                     modifier = Modifier.padding(vertical = Space.xs),
                                 ) {
-                                    Text(if (valid) "$value" else "", style = MaterialTheme.typography.bodyMedium)
+                                    Text("$value", style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (has) FontWeight.Bold else FontWeight.Normal)
                                     Box(
-                                        Modifier.size(Space.xs).background(
+                                        Modifier.size(Space.sm).background(
                                             if (has) (if (selectedDay) colors.onPrimary else colors.primary) else Color.Transparent,
-                                            ShapeTokens.micro,
+                                            CircleShape,
                                         ),
                                     )
                                 }
@@ -862,12 +918,12 @@ fun CardsScreen(
     LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         item {
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                if (!showArchived) FilledTonalButton(onClick = onAdd, modifier = Modifier.kattoFocusRing(CircleShape)) {
+                if (!showArchived) KattoTonalButton(onClick = onAdd) {
                     Icon(kattoIconVector("plus"), null)
                     Spacer(Modifier.width(Space.sm))
                     Text("Adicionar cartão")
                 }
-                if (s.cards.any(Card::archived)) TextButton(onClick = { showArchived = !showArchived }, modifier = Modifier.kattoFocusRing(CircleShape)) {
+                if (s.cards.any(Card::archived)) KattoTextButton(onClick = { showArchived = !showArchived }) {
                     Text(if (showArchived) "Ver cartões ativos" else "Ver cartões arquivados")
                 }
             }
@@ -900,6 +956,7 @@ fun CardsScreen(
         val remaining = remember(s.entries, bills) { Finance.pendingInstallments(s.entries, bills) }
         val purchases = invoice?.purchases.orEmpty()
         ModalBottomSheet(onDismissRequest = { detailId = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            KattoDialogMotionOwner()
             LazyColumn(
                 contentPadding = PaddingValues(start = Space.lg, end = Space.lg, bottom = Space.xl),
                 verticalArrangement = Arrangement.spacedBy(Space.md),
@@ -923,12 +980,12 @@ fun CardsScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         if (!card.archived) KattoPrimaryButton(onClick = { detailId = null; onPurchase(card) }, modifier = Modifier.fillMaxWidth()) { Text("Nova compra") }
-                        OutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) {
+                        KattoOutlinedButton(onClick = { pay = card }, enabled = due > 0, modifier = Modifier.fillMaxWidth()) {
                             Text(if (invoice?.status == InvoiceStatus.PAID) "Fatura paga" else "Pagar fatura")
                         }
                         if (!card.archived) {
-                            TextButton(onClick = { detailId = null; onCustomize(card) }, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) { Text("Personalizar capa") }
-                            TextButton(onClick = { detailId = null; onRemove(card) }, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) {
+                            KattoTextButton(onClick = { detailId = null; onCustomize(card) }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar capa") }
+                            KattoTextButton(onClick = { detailId = null; onRemove(card) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Excluir cartão", color = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -942,7 +999,10 @@ fun CardsScreen(
         val matches = remember(s.entries, due) { Finance.ofxInvoicePayments(s.entries, due) }
         var choice by remember(card.id) { mutableStateOf<String?>(null) }
         AlertDialog(
-            onDismissRequest = { pay = null }, title = { Text("Registrar pagamento?") },
+            onDismissRequest = { pay = null }, title = {
+                KattoDialogMotionOwner()
+                Text("Registrar pagamento?")
+            },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     if (matches.isEmpty()) Text("Registre o pagamento de ${money(due)} com a data de hoje.")
@@ -964,8 +1024,8 @@ fun CardsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { onPay(card, choice); pay = null }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Confirmar pagamento") } },
-            dismissButton = { TextButton(onClick = { pay = null }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Cancelar") } },
+            confirmButton = { KattoTextButton(onClick = { onPay(card, choice); pay = null }) { Text("Confirmar pagamento") } },
+            dismissButton = { KattoTextButton(onClick = { pay = null }) { Text("Cancelar") } },
         )
     }
 }
@@ -1054,7 +1114,7 @@ private val cardCycleDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern
         }
     }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.md)) {
-        item{FilledTonalButton(onClick=onAdd, modifier = Modifier.kattoFocusRing(CircleShape)){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
+        item{KattoTonalButton(onClick=onAdd){Text(if(subscriptions)"Adicionar assinatura" else "Adicionar recorrência")}}
         if (subscriptions) {
             item { Heading(stringResource(R.string.subscription_upcoming_title)) }
             if (upcomingCharges.isEmpty()) {
@@ -1119,9 +1179,10 @@ private val cardCycleDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern
             item { HorizontalDivider() }
             item { Text("Catálogo de assinaturas",style=MaterialTheme.typography.titleLarge) }
             item { Text("Marcas ajudam a reconhecer cobranças. A identificação não confirma contratação ou cancelamento.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { OutlinedTextField(catalogSearch,{catalogSearch=it},label={Text("Buscar assinatura")},leadingIcon={KattoIcon("search")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
+            item { OutlinedTextField(catalogSearch,{catalogSearch=it},label={Text("Buscar assinatura")},leadingIcon={KattoIcon("search")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = kattoOutlinedFieldColors()) }
             if (catalogSearch.isBlank()) {
-                item { TextButton(onClick={catalogExpanded=!catalogExpanded}, modifier = Modifier.kattoFocusRing(CircleShape)){Text(if(catalogExpanded) "Ocultar catálogo" else "Ver ${subscriptionCatalog.size} serviços")} }
+                item { KattoTextButton(onClick={catalogExpanded=!catalogExpanded}){Text(if(catalogExpanded) "Ocultar catálogo" else "Ver ${subscriptionCatalog.size} serviços")} }
             }
             if(catalogExpanded || catalogSearch.isNotBlank()) {
                 val matches=searchSubscriptions(catalogSearch)
@@ -1132,7 +1193,7 @@ private val cardCycleDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern
             }
         }
     }
-    remove?.let{r->AlertDialog(onDismissRequest={remove=null},title={Text("Encerrar ${r.title}?")},text={Text("Novas ocorrências deixarão de ser geradas. Os lançamentos já criados serão preservados e podem ser excluídos pelo Extrato. Isso não cancela um serviço contratado com a empresa.")},confirmButton={TextButton(onClick={onDelete(r);remove=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Encerrar recorrência")}},dismissButton={TextButton(onClick={remove=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})}
+    remove?.let{r->AlertDialog(onDismissRequest={remove=null},title={KattoDialogMotionOwner();Text("Encerrar ${r.title}?")},text={Text("Novas ocorrências deixarão de ser geradas. Os lançamentos já criados serão preservados e podem ser excluídos pelo Extrato. Isso não cancela um serviço contratado com a empresa.")},confirmButton={KattoTextButton(onClick={onDelete(r);remove=null}){Text("Encerrar recorrência")}},dismissButton={KattoTextButton(onClick={remove=null}){Text("Voltar")}})}
 }
 
 @Composable
@@ -1153,15 +1214,20 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
     }
     LaunchedEffect(tab) {
         val page = if (tab) 1 else 0
-        if (pager.settledPage != page) pager.scrollToPage(page)
+        if (pager.targetPage != page) {
+            if (reducedMotion) pager.scrollToPage(page)
+            else pager.animateScrollToPage(page, animationSpec = MotionTokens.response())
+        }
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal = ScreenHorizontalPadding).padding(top = Space.md)) {
             KattoTabs(listOf("Reservas", "Metas"), pager.currentPage,
                 { page -> scope.launch {
-                    if (!reducedMotion) pager.animateScrollToPage(page, animationSpec = MotionTokens.panel())
+                    if (!reducedMotion) pager.animateScrollToPage(page, animationSpec = MotionTokens.response())
                     else pager.scrollToPage(page)
-                } }, KattoTabStyle.PILL)
+                } }, KattoTabStyle.PILL,
+                pillPosition = { pager.currentPage + pager.currentPageOffsetFraction },
+            )
         }
         HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { page ->
             val planned = page == 1
@@ -1176,7 +1242,7 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
                 item { Text(if (planned) "Metas com prazo" else "Suas reservas", style = MaterialTheme.typography.headlineSmall) }
                 item { Text(if (planned) "Planeje quanto guardar por mês para chegar ao objetivo." else "Guarde no seu ritmo, sem prazo obrigatório.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                item { FilledTonalButton(onClick = { onAdd(planned) }, modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl).kattoFocusRing(CircleShape)) {
+                item { KattoTonalButton(onClick = { onAdd(planned) }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (planned) "Criar meta" else "Criar reserva")
                 } }
                 if (visible.isEmpty()) item {
@@ -1193,7 +1259,7 @@ fun GoalsScreen(s: Snapshot, tab: Boolean, onTab: (Boolean) -> Unit, onAdd: (Boo
 @Composable fun InvestmentsScreen(s:Snapshot,onAdd:()->Unit,onEdit:(Investment)->Unit) {
     val (archived, active) = remember(s.investments) { s.investments.partition { it.archived } }
     LazyColumn(contentPadding=contentPadding,verticalArrangement=Arrangement.spacedBy(Space.lg)) {
-        item{FilledTonalButton(onClick=onAdd, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Adicionar posição")}}
+        item{KattoTonalButton(onClick=onAdd){Text("Adicionar posição")}}
         item{Stat(stringResource(R.string.investment_active_total), active.sumOf { it.current })}
         item{Text("Registro manual de posições já existentes. Informe o valor aplicado e atualize o valor atual quando quiser. Sem cotação automática ou recomendação de investimento. Ajustar uma posição não movimenta o caixa.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(s.investments.isEmpty())item{EmptyState("Seus investimentos em um só lugar","Cadastre uma posição para acompanhar sua evolução em reais.")}
@@ -1240,7 +1306,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (reordering) "Alterar ordem" else "Suas categorias", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { reordering = !reordering }, colors = secondaryColors, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(if (reordering) "Concluir" else "Reordenar") }
+                KattoTextButton(onClick = { reordering = !reordering }, colors = secondaryColors) { Text(if (reordering) "Concluir" else "Reordenar") }
             }
         }
         item {
@@ -1252,7 +1318,7 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                         Text("Adicionar categoria", style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                TextButton(onClick = onRules, colors = secondaryColors, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(stringResource(R.string.manage_category_rules)) }
+                KattoTextButton(onClick = onRules, colors = secondaryColors) { Text(stringResource(R.string.manage_category_rules)) }
             }
         }
         if (reordering) {
@@ -1309,13 +1375,13 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
                 Text(stringResource(if (exportingBackup) R.string.backup_export_running else R.string.backup_export_action))
             }
         }
-        item{OutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth().kattoFocusRing(CircleShape)){Icon(kattoIconVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
+        item{KattoOutlinedButton(onClick=onRestore,modifier=Modifier.fillMaxWidth()){Icon(kattoIconVector("download"),null);Spacer(Modifier.width(Space.sm));Text("Restaurar arquivo")}}
         item{HorizontalDivider()}
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Heading("Importação de extratos")
                 Text("Revise os lançamentos de um arquivo OFX antes de salvar no aparelho.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = onImportOfx, enabled = !importingOfx, modifier = Modifier.fillMaxWidth().kattoFocusRing(CircleShape)) {
+                KattoOutlinedButton(onClick = onImportOfx, enabled = !importingOfx, modifier = Modifier.fillMaxWidth()) {
                     Text(if (importingOfx) "Lendo OFX…" else "Importar OFX")
                 }
             }
@@ -1323,8 +1389,8 @@ fun CategoriesScreen(s: Snapshot, onAdd: () -> Unit, onEdit: (Category) -> Unit,
         item{HorizontalDivider()}
         item{Heading("Lembretes de vencimento")}
         item{Text("Receba avisos sobre contas vencidas ou que vencem nos próximos três dias. Os avisos não mostram valores na tela bloqueada. A verificação é diária, com horário flexível.")}
-        item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);TextButton(onClick=onNotificationSettings, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Abrir configurações do Android")}}}
-        item{if(notificationsEnabled) OutlinedButton(onClick=onDisableNotifications, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Desativar avisos")} else OutlinedButton(onClick=onNotifications, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Ativar avisos no Android")}}
+        item{if(notificationsEnabled && !notificationsAllowed) {Text("O Android está bloqueando notificações deste aplicativo.",color=MaterialTheme.colorScheme.error);KattoTextButton(onClick=onNotificationSettings){Text("Abrir configurações do Android")}}}
+        item{if(notificationsEnabled) KattoOutlinedButton(onClick=onDisableNotifications){Text("Desativar avisos")} else KattoOutlinedButton(onClick=onNotifications){Text("Ativar avisos no Android")}}
         item{MenuRow("Open Finance",kattoIconVector("bank"),"Contas e transações com Pluggy",onOpenFinance)}
         if (!version.isNullOrBlank()) item { Text("Katto · versão $version", style = MaterialTheme.typography.bodySmall) }
     }

@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -52,7 +51,7 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
         }
         Text("${money(goal.saved)} de ${money(goal.target)}",style=MaterialTheme.typography.titleLarge.withTabularDigits())
         val colors = MaterialTheme.colorScheme
-        Box(Modifier.fillMaxWidth().height(Space.sm).clip(CircleShape).background(colors.outlineVariant).semantics {
+        Box(Modifier.fillMaxWidth().height(Space.sm).clip(CircleShape).background(colors.outline).semantics {
             contentDescription="Progresso de ${goal.name}: $percent por cento, ${money(goal.saved)} de ${money(goal.target)}"
             progressBarRangeInfo=ProgressBarRangeInfo(ratio,0f..1f)
         }) {
@@ -70,6 +69,6 @@ private fun describeGoalPlan(plan: GoalPlan): String = when (plan.status) {
             if (plan.status == GoalPlanStatus.ACTIVE) Text("Inclui este mês. Sem rendimentos.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick=onDeposit,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).kattoFocusRing(CircleShape)) { Text("Guardar ou resgatar") }
+        KattoOutlinedButton(onClick=onDeposit, modifier=Modifier.fillMaxWidth()) { Text("Guardar ou resgatar") }
     }
 }

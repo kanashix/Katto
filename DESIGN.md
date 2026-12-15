@@ -109,7 +109,7 @@ No editor de regras, **Atual** acompanha a categoria salva. Uma tentativa de gra
 
 ## Typography
 
-A revisão web 07 usa Figtree variável em WOFF2 em todas as telas e ativa dígitos tabulares no Extrato. Satoshi fica disponível como alternativa e nas revisões antigas. O Android usa Figtree variável em TTF, com pesos 400, 500, 600 e 700 e a escala tipográfica do Material 3. O Extrato ativa o recurso OpenType `tnum` no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
+A revisão web 07 usa Figtree variável em WOFF2 em todas as telas e ativa dígitos tabulares no Extrato. Satoshi fica disponível como alternativa e nas revisões antigas. No Android, a tabela OpenType `fvar` de `res/font/figtree.ttf` confirma o eixo variável `wght`, de 300 a 900. `Theme.kt` usa `FontVariation.weight` para os pesos 400, 500, 600, 700 e 800 na tipografia Material 3. O Extrato usa dígitos tabulares (`tnum`) no seletor de mês, no gráfico e nos valores e datas da lista. A fonte nativa vem do [Google Fonts](https://github.com/google/fonts/tree/7888febb355d9e2c2c4aa357d20734e383f2198f/ofl/figtree) e o APK inclui [a licença OFL](app/src/main/assets/licenses/figtree-OFL.txt).
 
 O título principal do aplicativo tem 28px no desktop e 26px no layout móvel. O valor principal do saldo usa 40px, reduzido a 34px na largura de até 360px. Texto auxiliar preserva hierarquia sem depender de baixa opacidade.
 
@@ -163,6 +163,28 @@ A [validação atual](docs/validation-v3.md) registra quais estados e renderiza�
 O contrato atualizado está em [tokens.json](preview/v6/tokens.json) e sua implementação em [styles.css](preview/v6/styles.css). A identidade original permanece; feedback usa rótulo/ícone além da cor. Não usar Firefly sobre Teal para texto pequeno (contraste 2,36:1). Claro/escuro alternam papéis semânticos, sem acrescentar cores à paleta. Sombras usam transparência de Firefly.
 
 Na web, as propriedades de cor, borda, raio, sombra, padding/margin/gap e movimento dos componentes usam tokens. Dimensões de gráficos e ícones podem exigir geometria própria. No Android, `Theme.kt` mantém `Space`, `ShapeTokens`, `ElevationTokens`, `MotionTokens` e a preferência Sistema/Claro/Escuro; declarar um token não significa que toda animação nativa já o utiliza. Raios não são espaçamento e usam uma escala de formas própria.
+
+### Referência vigente do Android
+
+O Resumo atual mostra Saldo previsto e Saldo bancário lado a lado no cartão de saldo. O olho alterna a visibilidade dos saldos, e os chevrons indicam como abrir o cálculo e as contas conectadas. As imagens da primeira fase com o saldo bancário em um cartão separado registram a versão anterior. A referência atual em claro e escuro vem de `NucleoComponentsTest`, com valores fictícios de demonstração. Defina `KATTO_PHASE3_CAPTURES` ao executar a suíte para gerar as imagens `saldos-visiveis` e `saldos-ocultos`.
+
+O cartão de saldo e a capa dos cartões têm raio de 24 dp, recuo de 16 dp e elementos internos de 8 dp. O raio dos painéis do Resumo é 20 dp. A borda que separa superfícies é discreta. Controles que dependem do contorno para identificar seu limite usam um traço de contraste maior. Abas, segmentados, chips e botões tonais usam o ripple do Android ao pressionar e o retorno padrão do Material 3 ou do Compose quando oferecem hover. O botão primário usa os passos de cor da marca para hover e pressão.
+
+Botões de ação e chips de filtro usam um alvo mínimo de 48 × 48 dp. Ações indisponíveis usam os tokens neutros de fundo e texto, sem sombra nem borda de ação. O chevron no saldo bancário abre as contas conectadas. O da capa do cartão indica que ela abre a fatura e as parcelas.
+
+[Tokens do Android](docs/android/tokens.json) registra a cor do rótulo do botão primário durante a pressão, por paleta e modo. [Notas de cor](docs/android/nucleo-token-overrides.md) registram os pares de feedback e o fundo de escurecimento dos modais.
+
+O rótulo do botão pressionado usa a cor normal de texto sobre a marca enquanto o par atingir 4,5:1. Maré escuro usa `#121417` sobre `#4A8A90` (4,68:1), pois com `#05272B` o contraste cai para 4,00:1. O registro dos oito valores está nos tokens do Android.
+
+Em Original claro, a marca `#C92A1D` e o erro-600 `#B42318` têm ΔE*ab 7,42, abaixo da meta de 15. O erro-700 `#912018` tem ΔE*ab 22,82, mas a decisão de 12 de dezembro de 2026 preserva a atribuição atual até revisão da identidade. Essa exceção mede a distinção entre funções, enquanto o texto branco sobre o fundo de erro atinge 6,57:1.
+
+`ThemeSettingsTest` mede os pares de leitura por função nas quatro paletas em claro e escuro e exige contraste de 4,5:1 para texto. O teste de distinção de marca e erro é separado e preserva os valores aprovados de Original claro.
+
+No Material 3, `outline` usa o token de borda. `outlineVariant` usa o neutro de maior contraste nos contornos interativos. `surfaceContainerHigh` usa o fundo elevado e `surfaceContainerHighest` usa o fundo suave. Os papéis secundário e terciário seguem a marca para ações e usam fundo suave e texto primário nos recipientes. O escurecimento dos modais usa preto com opacidade aplicada pelo painel, igual nas quatro paletas.
+
+No Extrato e na Agenda, ícones de categorias e marcas de serviços usam o mesmo espaço circular de 48 dp. Os HEX do catálogo são exclusivos da arte de marcas de terceiros. A tabela de cores aceita apenas chaves declaradas no catálogo e valida os formatos RGB e ARGB antes de convertê-los. O componente usa cores do tema para chaves ausentes. Arte transparente, como a do Google One, continua transparente.
+
+O gráfico de gastos usa o tema ativo para selecionar os tons. Quando uma cor se repete, as ocorrências adicionais ganham traço interrompido no anel e uma marca correspondente na legenda. Nome, porcentagem e valor continuam identificando cada categoria. Na Agenda, o ponto de 8 dp sinaliza compromisso pendente em conjunto com o dia em negrito e o anúncio ao leitor de tela. O preenchimento da célula indica a data selecionada, independentemente da pendência.
 
 Componentes reutilizáveis: ação primária/secundária, campo, chip, status, linha de movimento, indicador e navegação. Padrões: entrada contextual, conexão com estado, filtros combinados e correção de categoria. Os padrões web são demonstrativos e preservam o backend protegido existente. [Contrato de movimento](animated.md), [handoff Figma](docs/design/figma-v6.md) e [ADR 0010](docs/adr/0010-ui-themes-motion-and-previews.md) definem escopo e decisões.
 

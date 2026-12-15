@@ -1,5 +1,7 @@
 package dev.katto.app
 
+// Catalog HEX values identify third-party brands. UI colors come from the theme.
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import java.util.Locale
 
-// See docs/design/subscription-catalog.md for brand artwork and the bundled notices.
+// See docs/design/subscription-catalog.md for artwork and bundled notices.
 data class SubscriptionService(val id:String,val name:String,val category:String,val aliases:List<String>,val color:String,val plate:String,val paths:List<String>,val artwork:Int?=null) {
     val hasIcon: Boolean get() = artwork != null || paths.isNotEmpty()
 }
@@ -99,7 +102,16 @@ fun searchSubscriptions(query:String):List<SubscriptionService> {
     val words=norm(query).split(' ').filter { it.isNotEmpty() }
     return subscriptionCatalog.filter { service -> val haystack=norm(listOf(service.name,service.category).plus(service.aliases).joinToString(" ")); words.all { it in haystack } }
 }
-private fun assetColor(value:String):Color = Color(android.graphics.Color.parseColor(value))
+private val brandHex = Regex("#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
+// Only bundled catalog colors are converted. Badges resolve colors by exact key.
+private val catalogColors = subscriptionCatalog
+    .flatMap { listOf(it.color, it.plate) }
+    .toSet()
+    .associateWith { hex ->
+        require(brandHex.matches(hex)) { "Invalid subscription catalog color." }
+        val alpha = if (hex.length == 7) 0xFF000000L else 0L
+        Color(alpha or hex.substring(1).toLong(radix = 16))
+    }
 private fun brandVector(paths: List<String>): ImageVector =
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         paths.forEach { data ->
@@ -179,16 +191,21 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
     val icon = remember(name) { kattoIconVector(name) }
     Icon(imageVector = icon, contentDescription = null, modifier = modifier, tint = tint)
 }
-@Composable fun SubscriptionBadge(service:SubscriptionService?, modifier:Modifier=Modifier) {
+@Composable fun SubscriptionBadge(
+    service: SubscriptionService?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(Space.md),
+) {
     val artwork = service?.artwork
-    val plate = if (service != null && service.hasIcon) assetColor(service.plate)
-        else MaterialTheme.colorScheme.surfaceVariant
-    Box(modifier.size(Space.xxl).background(plate,RoundedCornerShape(Space.md)),contentAlignment=Alignment.Center) {
+    val plate = service?.takeIf(SubscriptionService::hasIcon)?.let { catalogColors[it.plate] }
+        ?: MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier.size(Space.xxl).background(plate, shape),contentAlignment=Alignment.Center) {
         when {
             artwork != null -> Image(painterResource(artwork), contentDescription = null, modifier = Modifier.size(Space.xl))
             service != null && service.hasIcon -> {
                 val image = remember(service.id) { brandVector(service.paths) }
-                Icon(image, contentDescription = null, modifier = Modifier.size(Space.lg), tint = assetColor(service.color))
+                Icon(image, contentDescription = null, modifier = Modifier.size(Space.lg),
+                    tint = catalogColors[service.color] ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> KattoIcon("repeat",Modifier.size(Space.lg))
         }
@@ -224,7 +241,8 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
     Column(verticalArrangement=Arrangement.spacedBy(Space.sm)) {
         TextButton(onClick={expanded=!expanded}, modifier = Modifier.kattoFocusRing(CircleShape)) { Text(if(expanded) "Ocultar sugestões de serviços" else "Escolher serviço do catálogo") }
         if(expanded) {
-            OutlinedTextField(query,{query=it},label={Text("Buscar serviço")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(query,{query=it},label={Text("Buscar serviço")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = kattoOutlinedFieldColors())
             val matches=searchSubscriptions(query)
             if(matches.isEmpty()) Text("Nenhum serviço encontrado.",style=MaterialTheme.typography.bodyMedium)
             matches.take(6).forEach { service ->

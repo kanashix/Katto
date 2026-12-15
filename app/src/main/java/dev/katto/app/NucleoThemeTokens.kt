@@ -18,13 +18,22 @@ internal data class NucleoColors(
     val brandHover: Color,
     val brandPressed: Color,
     val error: Color,
+    val onError: Color,
+    val errorContainer: Color,
+    val onErrorContainer: Color,
+    val disabledContainer: Color,
+    val disabledContent: Color,
     val success: Color,
     val warning: Color,
 )
 
 internal val LocalNucleoColors = staticCompositionLocalOf { nucleoColors(ThemePalette.ORIGINAL, false) }
+internal val LocalKattoIsDark = staticCompositionLocalOf { false }
 
 private val darkError = Color(0xFFF485A4)
+private val lightError = Color(0xFFB42318)
+private val error50 = Color(0xFFFEF3F2)
+private val darkErrorContainer = Color(0xFF4A1D24)
 
 internal fun nucleoChartColors(palette: ThemePalette, dark: Boolean): List<Color> = when (palette) {
     ThemePalette.ORIGINAL -> if (dark) listOf(Color(0xFFEE8A7D), Color(0xFFF5B8AF), Color(0xFFBFB7B3), Color(0xFF7A736F), Color(0xFFE05A44))
@@ -51,6 +60,11 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brandHover = Color(0xFFF5B8AF),
         brandPressed = Color(0xFFE05A44),
         error = darkError,
+        onError = Color(0xFF1A1514),
+        errorContainer = darkErrorContainer,
+        onErrorContainer = darkError,
+        disabledContainer = Color(0xFF3F3F3F),
+        disabledContent = Color(0xFFA0ACB9),
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -65,7 +79,12 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFFC92A1D),
         brandHover = Color(0xFFA92318),
         brandPressed = Color(0xFF8A1E15),
-        error = Color(0xFFB42318),
+        error = lightError,
+        onError = Color.White,
+        errorContainer = Color(0xFFFDE8E7),
+        onErrorContainer = Color(0xFF7F1D1D),
+        disabledContainer = Color(0xFFE2E7EA),
+        disabledContent = Color(0xFF606873),
         success = Color(0xFF067647),
         warning = Color(0xFFB54708),
     )
@@ -82,6 +101,11 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brandHover = Color(0xFFEDBE97),
         brandPressed = Color(0xFFD67A3E),
         error = darkError,
+        onError = Color(0xFF211711),
+        errorContainer = darkErrorContainer,
+        onErrorContainer = darkError,
+        disabledContainer = Color(0xFF3F3F3F),
+        disabledContent = Color(0xFFA0ACB9),
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -96,7 +120,12 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFFB44A12),
         brandHover = Color(0xFF96400F),
         brandPressed = Color(0xFF78340E),
-        error = Color(0xFFB42318),
+        error = lightError,
+        onError = Color.White,
+        errorContainer = error50,
+        onErrorContainer = lightError,
+        disabledContainer = Color(0xFFE2E7EA),
+        disabledContent = Color(0xFF606873),
         success = Color(0xFF067647),
         warning = Color(0xFFB54708),
     )
@@ -113,6 +142,11 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brandHover = Color(0xFFB2D2D3),
         brandPressed = Color(0xFF4A8A90),
         error = darkError,
+        onError = Color(0xFF131C1D),
+        errorContainer = darkErrorContainer,
+        onErrorContainer = darkError,
+        disabledContainer = Color(0xFF3F3F3F),
+        disabledContent = Color(0xFFA0ACB9),
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -127,7 +161,12 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFF166E78),
         brandHover = Color(0xFF125C64),
         brandPressed = Color(0xFF0F4A51),
-        error = Color(0xFFB42318),
+        error = lightError,
+        onError = Color.White,
+        errorContainer = error50,
+        onErrorContainer = lightError,
+        disabledContainer = Color(0xFFE2E7EA),
+        disabledContent = Color(0xFF606873),
         success = Color(0xFF067647),
         warning = Color(0xFFB54708),
     )
@@ -144,6 +183,11 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brandHover = Color(0xFFC2D3A3),
         brandPressed = Color(0xFF7A9A4E),
         error = darkError,
+        onError = Color(0xFF1C2413),
+        errorContainer = darkErrorContainer,
+        onErrorContainer = darkError,
+        disabledContainer = Color(0xFF3F3F3F),
+        disabledContent = Color(0xFFA0ACB9),
         success = Color(0xFF6FCF97),
         warning = Color(0xFFF0B25C),
     ) else NucleoColors(
@@ -158,7 +202,12 @@ internal fun nucleoColors(palette: ThemePalette, dark: Boolean): NucleoColors = 
         brand = Color(0xFF4E7027),
         brandHover = Color(0xFF415E22),
         brandPressed = Color(0xFF354D1D),
-        error = Color(0xFFB42318),
+        error = lightError,
+        onError = Color.White,
+        errorContainer = error50,
+        onErrorContainer = lightError,
+        disabledContainer = Color(0xFFE2E7EA),
+        disabledContent = Color(0xFF606873),
         success = Color(0xFF067647),
         warning = Color(0xFFB54708),
     )

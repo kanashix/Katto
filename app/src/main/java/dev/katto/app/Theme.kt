@@ -85,7 +85,7 @@ object ThemeSettings {
                     onClick = { ThemeSettings.save(context, option) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                     colors = segmentColors,
-                    modifier = Modifier.kattoPressScale(interaction).kattoFocusRing(),
+                    modifier = Modifier.kattoActionTarget().kattoPressScale(interaction).kattoFocusRing(),
                     interactionSource = interaction,
                 ) {
                     Text(option.label, maxLines = 1)
@@ -101,7 +101,7 @@ object ThemeSettings {
                     onClick = { ThemeSettings.savePalette(context, option) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemePalette.entries.size),
                     colors = segmentColors,
-                    modifier = Modifier.kattoPressScale(interaction).kattoFocusRing(),
+                    modifier = Modifier.kattoActionTarget().kattoPressScale(interaction).kattoFocusRing(),
                     interactionSource = interaction,
                 ) {
                     Text(option.label, maxLines = 1)
@@ -131,7 +131,7 @@ object MotionTokens {
     fun <T> settle() = spring<T>(dampingRatio = ratio(settleDamping, settleStiffness), stiffness = settleStiffness)
     fun <T> panel() = spring<T>(dampingRatio = ratio(24f, 120f), stiffness = 120f)
 
-    internal val digitSpring = FloatSpringSpec(ratio(settleDamping, settleStiffness), settleStiffness)
+    internal val monotonicMoneySpring = FloatSpringSpec(dampingRatio = 1f, stiffness = 360f)
 }
 object Space { val xs=4.dp; val sm=8.dp; val md=16.dp; val lg=24.dp; val xl=32.dp; val xxl=48.dp; val huge=64.dp }
 enum class InvoiceStatus(val label: String, val symbol: String) {
@@ -183,9 +183,9 @@ internal fun paletteScheme(palette: ThemePalette, dark: Boolean): ColorScheme {
     return scheme.copy(
         primary = colors.brand, onPrimary = colors.onBrand,
         primaryContainer = colors.soft, onPrimaryContainer = colors.ink,
-        secondary = colors.ink, onSecondary = colors.background,
+        secondary = colors.brand, onSecondary = colors.onBrand,
         secondaryContainer = colors.soft, onSecondaryContainer = colors.ink,
-        tertiary = colors.ink, onTertiary = colors.background,
+        tertiary = colors.brand, onTertiary = colors.onBrand,
         tertiaryContainer = colors.soft, onTertiaryContainer = colors.ink,
         background = colors.background, onBackground = colors.ink,
         surface = colors.elevated, onSurface = colors.ink,
@@ -193,13 +193,26 @@ internal fun paletteScheme(palette: ThemePalette, dark: Boolean): ColorScheme {
         surfaceTint = colors.brand, inverseSurface = inverse.background,
         inverseOnSurface = inverse.ink, inversePrimary = inverse.brand,
         surfaceBright = colors.elevated, surfaceDim = colors.background,
-        outline = colors.muted, outlineVariant = colors.border,
+        // Some Material 3 controls use outlineVariant for their visible boundary.
+        outline = colors.border, outlineVariant = colors.muted,
         surfaceContainer = colors.elevated, surfaceContainerLowest = colors.background,
-        surfaceContainerLow = colors.elevated, surfaceContainerHigh = colors.soft,
+        surfaceContainerLow = colors.elevated, surfaceContainerHigh = colors.elevated,
         surfaceContainerHighest = colors.soft,
-        error = colors.error, onError = colors.onBrand,
-        errorContainer = colors.elevated, onErrorContainer = colors.ink,
-        scrim = nucleoColors(palette, true).onBrand,
+        error = colors.error, onError = colors.onError,
+        errorContainer = colors.errorContainer, onErrorContainer = colors.onErrorContainer,
+        // Scrim uses one stable neutral source; the panel supplies its opacity separately.
+        scrim = androidx.compose.ui.graphics.Color.Black,
+    )
+}
+
+@Composable
+internal fun kattoOutlinedFieldColors(): TextFieldColors {
+    val colors = LocalNucleoColors.current
+    return OutlinedTextFieldDefaults.colors(
+        unfocusedBorderColor = colors.muted,
+        focusedBorderColor = colors.brand,
+        disabledBorderColor = colors.disabledContent,
+        errorBorderColor = colors.error,
     )
 }
 
@@ -212,6 +225,7 @@ fun KattoTheme(mode: ThemeMode? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalTonalElevationEnabled provides false,
         LocalNucleoColors provides nucleoColors(palette, dark),
+        LocalKattoIsDark provides dark,
         LocalKattoMotionScale provides motionScale,
     ) {
         MaterialTheme(

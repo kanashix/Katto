@@ -65,23 +65,23 @@ internal enum class BankReviewFilter(val label: String) {
 internal fun bankReviewEntries(entries: List<Entry>, accounts: Set<String>, selectedAccount: String?): List<Entry> =
     entries.filter { it.bankAccountId in accounts && (selectedAccount == null || it.bankAccountId == selectedAccount) }
 
-private enum class BankFeedbackTone { INFO, SUCCESS, ATTENTION, ERROR }
-private data class BankFeedback(val title: String, val description: String, val tone: BankFeedbackTone)
+internal enum class BankFeedbackTone { INFO, SUCCESS, ATTENTION, ERROR }
+internal data class BankFeedback(val title: String, val description: String, val tone: BankFeedbackTone)
 
 @Composable
-private fun BankFeedbackPanel(feedback: BankFeedback) {
+internal fun BankFeedbackPanel(feedback: BankFeedback) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalNucleoColors.current
     val (foreground, icon) = when (feedback.tone) {
         BankFeedbackTone.INFO -> colors.onSurface to "info"
         BankFeedbackTone.SUCCESS -> tokens.success to "check"
         BankFeedbackTone.ATTENTION -> tokens.warning to "info"
-        BankFeedbackTone.ERROR -> colors.error to "info"
+        BankFeedbackTone.ERROR -> colors.onErrorContainer to "close"
     }
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = ShapeTokens.surface,
-        color = colors.surfaceContainerLow,
+        color = if (feedback.tone == BankFeedbackTone.ERROR) colors.errorContainer else colors.surfaceContainerLow,
         contentColor = foreground,
     ) {
         Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -349,9 +349,9 @@ fun OpenFinanceScreen(
             if (authorized) item { TextButton(onClick={revoke=true},enabled=!controlsDisabled, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Remover autorização deste aparelho") } }
         }
     }
-    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}}) }
-    if(forget) AlertDialog(onDismissRequest={forget=false},title={Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
-    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre no Katto. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre novamente para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
+    disconnect?.let { value -> AlertDialog(onDismissRequest={disconnect=null},title={KattoDialogMotionOwner();Text("Desconectar ${value.institutionName}?")},text={Text("A conexão será removida da Pluggy e sua cópia bancária será apagada deste aparelho. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={disconnect=null;run { plugin.disconnect(value.id);loadCache();connections=plugin.connections();notice = BankFeedback("Instituição desconectada", "A cópia desta instituição foi removida do aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Desconectar")}},dismissButton={TextButton(onClick={disconnect=null}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}}) }
+    if(forget) AlertDialog(onDismissRequest={forget=false},title={KattoDialogMotionOwner();Text("Apagar a cópia bancária?")},text={Text("As contas e transações bancárias salvas neste aparelho serão removidas. Seus lançamentos manuais continuam disponíveis.")},confirmButton={TextButton(onClick={forget=false;run { BankSync.configure(context,false);autoSync=false;plugin.clearLocal();loadCache();connections=emptyList();accountId=null;notice = BankFeedback("Cópia bancária removida", "Os lançamentos manuais continuam disponíveis.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Apagar cópia")}},dismissButton={TextButton(onClick={forget=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
+    if(revoke) AlertDialog(onDismissRequest={revoke=false},title={KattoDialogMotionOwner();Text("Remover autorização do aparelho?")},text={Text("A cópia bancária e a autorização local serão removidas. Para usar Open Finance novamente, entre no Katto. As conexões bancárias continuam disponíveis na sua conta.")},confirmButton={TextButton(onClick={revoke=false;run { plugin.revokeDevice();loadCache();connections=emptyList();notice = BankFeedback("Autorização removida", "Entre novamente para usar Open Finance neste aparelho.", BankFeedbackTone.INFO) }}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Remover autorização")}},dismissButton={TextButton(onClick={revoke=false}, modifier = Modifier.kattoFocusRing(CircleShape)){Text("Voltar")}})
 }
 
 private fun partialSyncDetail(institutions: List<String>): String? {

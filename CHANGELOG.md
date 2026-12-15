@@ -2,11 +2,13 @@
 
 ## Em desenvolvimento
 
-- A navegação por teclado da prévia pode ir direto ao conteúdo. A animação de progresso da meta atualiza o preenchimento sem redimensionar o componente.
+- A navegação por teclado da prévia pode ir direto ao conteúdo.
 
-## 0.48.6 — Tons de cartões e categorias no Android
+## 0.48.6 — Ajustes do Núcleo no Android
 
 - A correção B1 faz cartões e categorias usarem os tons do tema Núcleo. As escolhas de cor existentes e os backups mantêm a mesma aparência.
+- Os passos A a E alinham bordas, raios e estados aos tokens do Núcleo e preservam as cores de Original claro. Extrato identifica o mês filtrado, Cartões indica que a capa abre os detalhes e Agenda distingue os dias da semana e os compromissos pendentes.
+- Os saldos e o progresso das metas usam as animações do Núcleo e respeitam a redução de movimento. A documentação registra o contraste, a tipografia e os estados atuais do Resumo.
 
 ## 0.48.5 — Visibilidade dos saldos no Android
 

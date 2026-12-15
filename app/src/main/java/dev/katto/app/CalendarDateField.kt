@@ -154,6 +154,7 @@ private fun CalendarDateDialog(
         }, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Confirmar") } },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.kattoFocusRing(CircleShape)) { Text("Cancelar") } },
     ) {
+        KattoDialogMotionOwner()
         DatePicker(
             state = state,
             showModeToggle = false,

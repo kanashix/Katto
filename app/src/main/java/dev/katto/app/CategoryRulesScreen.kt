@@ -264,7 +264,7 @@ fun CategoryRulesScreen(
     deletingRule?.let { rule ->
         AlertDialog(
             onDismissRequest = { deletingRule = null },
-            title = { Text(stringResource(R.string.category_rule_delete_title)) },
+            title = { KattoDialogMotionOwner(); Text(stringResource(R.string.category_rule_delete_title)) },
             text = { Text(stringResource(R.string.category_rule_delete_message)) },
             confirmButton = {
                 KattoPrimaryButton(onClick = {

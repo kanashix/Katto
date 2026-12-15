@@ -89,6 +89,7 @@ internal fun MoneyField(label: String, digits: String, onChange: (String) -> Uni
             }
         },
         label = { Text(label) },
+        colors = kattoOutlinedFieldColors(),
         modifier = Modifier.fillMaxWidth().fieldIssue(message),
         isError = message != null,
         singleLine = true,
