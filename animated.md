@@ -97,7 +97,9 @@ Agenda e Notificações usam crossfade quando se alterna entre essas duas págin
 - A mola de resposta (520/30) dá retorno à pressão. Botões, chips e abas usam escala visual de 0,96. Em Cofrinhos, a pílula acompanha a página.
 - A mola de pouso (90/15) controla o preenchimento da meta. O odômetro usa a mola criticamente amortecida de centavos e desloca os dígitos que mudam pela altura da linha. Se houver outra atualização antes do fim, a rolagem parte do quadro corrente, incluindo o deslocamento parcial. A semântica informa o valor final desde a atualização.
 - A mola de painel (120/24) controla a faixa do mês, o cálculo explicável, os avisos e o cadastro de cartão. O cálculo continua abrindo abaixo do controle. O painel acompanha o dedo e o fundo escurece com a folha.
-- O olho do Resumo alterna máscara e saldo por opacidade, com a mola de painel. A semântica reflete imediatamente o estado selecionado, inclusive enquanto o valor anterior desaparece da tela. Com movimento reduzido a troca é imediata.
+- Ao ocultar saldos no Resumo, a máscara substitui o valor no primeiro quadro. A mola de resposta anima só a revelação explícita. A semântica reflete a escolha imediatamente e, com movimento reduzido, a revelação também é instantânea.
+- No Android 13 ou posterior, o Katto desativa a captura da miniatura em Recentes. Os prints com a tela aberta continuam disponíveis.
+- Os blocos personalizáveis do Resumo entram juntos com um deslocamento de 8 dp e uma transição curta de opacidade. Ao sair de Personalizar, blocos ativados expandem e aparecem, enquanto blocos ocultados recolhem e desaparecem. A mola de resposta acompanha trocas rápidas e a escala zero aplica a mudança imediatamente.
 - Com a escala de animações do Android em zero, os controles chegam ao estado final imediatamente. Os indicadores indeterminados viram uma faixa estática ou texto. Arrastar e deslizar manualmente continuam disponíveis.
 
 ## Auditoria de movimento D1–D8 — decisões e cobertura

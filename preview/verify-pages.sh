@@ -7,6 +7,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 downloaded="$scratch/public"
 figtree_required=false
+googleone_required=false
 
 check_file() {
   local route=$1 destination=$2 file=$3 mime=$4 response status effective type attempt
@@ -27,6 +28,9 @@ check_file() {
         && cmp -s "$expected" "$downloaded"; then
         if [[ "$file" == v7/styles.css ]] && grep -Fq 'Figtree-Variable.woff2' "$downloaded"; then
           figtree_required=true
+        fi
+        if [[ "$file" == v7/subscriptions.js ]] && grep -Fq 'assets/brands/googleone.svg' "$downloaded"; then
+          googleone_required=true
         fi
         printf 'Verificado: /%s (%s)\n' "$route" "$mime"
         return 0
@@ -55,4 +59,7 @@ ASSETS
 # Deploys anteriores à Figtree continuam elegíveis para verificação após rollback.
 if [[ "$figtree_required" == true ]]; then
   check_file assets/fonts/Figtree-Variable.woff2 assets/fonts/Figtree-Variable.woff2 assets/fonts/Figtree-Variable.woff2 font/woff2
+fi
+if [[ "$googleone_required" == true ]]; then
+  check_file v7/assets/brands/googleone.svg v7/assets/brands/googleone.svg v7/assets/brands/googleone.svg image/svg+xml
 fi

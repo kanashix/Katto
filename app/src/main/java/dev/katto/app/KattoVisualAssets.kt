@@ -212,7 +212,7 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
     }
 }
 @Composable fun KattoExpandableNavigation(tabs:List<String>, selected:String, onSelect:(String)->Unit) {
-    val names=mapOf("Resumo" to "dashboard","Extrato" to "receipt","Agenda" to "calendar","Planejar" to "pig")
+    val showLabel = !LocalKattoNarrowWindow.current && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
     Surface(color=MaterialTheme.colorScheme.background, modifier=Modifier.fillMaxWidth(),tonalElevation=0.dp) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(Space.sm).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(50)).padding(Space.xs),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             tabs.forEach { tab ->
@@ -227,8 +227,8 @@ internal fun KattoIcon(name: String, modifier: Modifier = Modifier, tint: Color 
                         .semantics { contentDescription = tab }.padding(horizontal = Space.sm),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    KattoIcon(names[tab] ?: "grid",Modifier.size(20.dp),if(active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                    if(active){Spacer(Modifier.width(Space.xs));Text(tab,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimary,maxLines=1)}
+                    KattoIcon(kattoTabIcons[tab] ?: "grid",Modifier.size(20.dp),if(active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    if(active && showLabel){Spacer(Modifier.width(Space.xs));Text(tab,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimary,maxLines=1)}
                 }
             }
         }

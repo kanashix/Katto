@@ -316,7 +316,12 @@ export function createOpenFinanceApi(env: Env, provider: Provider, now: () => nu
         if (!await auth.limit('browser:' + session.id, 20)) return fail(429, 'RATE_LIMIT', 'Aguarde antes de tentar novamente.');
         if (path.endsWith('/cancel')) {
           await body(request, []);
-          await query("UPDATE app_connect_sessions SET state='cancelled' WHERE client_id=? AND id=? AND state='active'", clientId, session.id).run();
+          const cancelled = await query("UPDATE app_connect_sessions SET state='cancelled' WHERE client_id=? AND id=? AND state='active'", clientId, session.id).run();
+          if (cancelled.meta.changes !== 1) {
+            const current = await sessionByBrowser(request);
+            if (current.state === 'completed') return json({ received: true, connected: true });
+            if (current.state !== 'cancelled') return fail(409, 'CONNECT_SESSION_CLOSED', 'Volte ao Katto para verificar a tentativa.');
+          }
           return json({ received: true });
         }
         const data = await body(request, ['itemId']);

@@ -123,7 +123,7 @@ A [galeria](preview/board.html) organiza seis telas reais interativas, e o [prev
 
 ## Elevation & Depth
 
-A composição final é plana. Superfícies e navegação são distinguidas por contraste tonal, contornos e estado selecionado; dispositivo, diálogo e item arrastado têm `box-shadow: none`. O diálogo usa backdrop Firefly com transparência e blur de 4px para comunicar a interrupção, preservando foco e Escape/Back. O cartão não utiliza halo ou refração decorativa.
+A composição é plana. Superfícies e navegação se distinguem por contraste tonal, contornos e estado selecionado. Diálogos usam o fundo de sobreposição da plataforma e preservam o foco e as ações Escape ou Voltar. O fundo Firefly com desfoque pertence à prévia histórica.
 
 ## Shapes
 
@@ -131,16 +131,16 @@ Raios observados: 8px em badges, 12px em campos e controles secundários, 16px e
 
 ## Components
 
-- **Buttons:** fundo Teal e texto Barley no tema claro; o principal tem raio de 16px, padding de 16px/24px e altura mínima de 52px. Tema escuro troca para Barley/Firefly. Pressão usa escala 0.97; foco tem contorno de 3px e afastamento de 4px. Estado desabilitado permanece legível.
-- **Fields:** superfície Mercury, contorno Teal, raio de 12px, padding de 16px e texto de 15px. Erros têm texto e contorno; semântica não depende de vermelho.
+- **Botões:** na v7, o principal usa Red com texto Rich Black. No Android, usa os tokens de ação e texto contrastante da paleta ativa. Foco, pressão e desabilitado usam os estados do componente compartilhado.
+- **Campos:** usam superfície, texto e contorno do tema ativo. Erros aparecem junto ao campo e combinam texto e contorno.
 - **Navigation:** quatro destinos na base e atalhos auxiliares; ícone e rótulo acompanham a seleção. Os rótulos da navegação usam 11px no preview. Navegação lateral permanece restrita ao preview amplo.
 - **Categories:** lista inspirada em Revolut com nome, ícone e grupo; IDs preservam o histórico. A visão de seleção por grupo inspirada em Cleo altera as opções dos próximos lançamentos da demonstração. Estado usa marca de seleção e contorno.
-- **Reordering:** alças, estado arrastado e botões de mover para cima/baixo. Alterar ordem ou visibilidade dos blocos não muda valores financeiros.
+- **Reordenação:** alças e botões permitem mover itens. No editor do Resumo do Android, a mensagem de gravação ocupa um espaço reservado e os controles ficam indisponíveis até concluir. Alterar a ordem ou a visibilidade dos blocos preserva os valores financeiros.
 - **Cards:** prévia grande e modelos inspirados em MoonPay, sempre na paleta. Nome, fatura, vencimento e parcelas permanecem legíveis; sem marca de banco não conectado.
-- **Charts:** curva temporal, barras de receitas/despesas/restante e anel com legenda selecionável. Hachura identifica despesas nas barras; valores, sinais e rótulos permitem diferenciar categorias com cores repetidas. Pagamento de fatura não duplica consumo.
+- **Gráficos:** o gráfico de gastos por categoria usa barras horizontais com nome, ícone, valor e percentual. Selecionar uma categoria abre o Extrato filtrado no mesmo mês. A curva de evolução e as barras de receitas, despesas e saldo previsto têm funções próprias.
 - **Motion:** botões usam 180ms e `cubic-bezier(.16,1,.3,1)` para fundo e transformação; transições respeitam movimento reduzido. Não há pulsação contínua nem indicação fictícia de sincronização.
 
-A [validação atual](docs/validation-v3.md) registra quais estados e renderizações foram exercitados, distinguindo preview de evidência Android.
+A [validação da revisão histórica](docs/validation-v3.md) registra os estados exercitados na v3.
 
 ## Do's and Don'ts
 
@@ -184,7 +184,7 @@ No Material 3, `outline` usa o token de borda. `outlineVariant` usa o neutro de 
 
 No Extrato e na Agenda, ícones de categorias e marcas de serviços usam o mesmo espaço circular de 48 dp. Os HEX do catálogo são exclusivos da arte de marcas de terceiros. A tabela de cores aceita apenas chaves declaradas no catálogo e valida os formatos RGB e ARGB antes de convertê-los. O componente usa cores do tema para chaves ausentes. Arte transparente, como a do Google One, continua transparente.
 
-O gráfico de gastos usa o tema ativo para selecionar os tons. Quando uma cor se repete, as ocorrências adicionais ganham traço interrompido no anel e uma marca correspondente na legenda. Nome, porcentagem e valor continuam identificando cada categoria. Na Agenda, o ponto de 8 dp sinaliza compromisso pendente em conjunto com o dia em negrito e o anúncio ao leitor de tela. O preenchimento da célula indica a data selecionada, independentemente da pendência.
+As barras de gastos usam os tons analíticos do tema ativo. Nome, ícone, porcentagem e valor identificam cada categoria mesmo quando um tom se repete. Na Agenda, o ponto de 8 dp sinaliza compromisso pendente em conjunto com o dia em negrito e o anúncio ao leitor de tela. O preenchimento da célula indica a data selecionada, independentemente da pendência.
 
 Componentes reutilizáveis: ação primária/secundária, campo, chip, status, linha de movimento, indicador e navegação. Padrões: entrada contextual, conexão com estado, filtros combinados e correção de categoria. Os padrões web são demonstrativos e preservam o backend protegido existente. [Contrato de movimento](animated.md), [handoff Figma](docs/design/figma-v6.md) e [ADR 0010](docs/adr/0010-ui-themes-motion-and-previews.md) definem escopo e decisões.
 
@@ -192,7 +192,7 @@ Componentes reutilizáveis: ação primária/secundária, campo, chip, status, l
 
 A nova paleta enviada pelo usuário substitui a anterior **somente no preview web atual**: Rich Black `#0A0A11`, Platinum `#E2E7EA`, Red `#F22F16` e Black Olive `#3F3F3F`. [tokens.json](preview/v7/tokens.json) registra a intenção; o CSS define misturas das cores para superfícies e divisórias, com nomes semânticos. O histórico v6, Figma e Android preservam suas cores até outro pedido.
 
-Vermelho indica a ação/seleção principal. Texto sobre vermelho usa Rich Black, evitando rótulo claro de contraste insuficiente. Feedback e valores financeiros não dependem de cor: sinais, ícones e palavras continuam presentes. Tipografia Satoshi, tokens de espaço e formas existentes permanecem.
+Vermelho indica ação ou seleção principal. Texto sobre vermelho usa Rich Black. Sinais, ícones e rótulos identificam os estados e valores financeiros. A v7 usa Figtree com dígitos tabulares no Extrato.
 
 [Componentes EaseUI](docs/design/easeui-integration.md): navegação expansível, abas de filtro e tema usam React/Motion com classes CSS e tokens do Katto. Inputs, modal e funções financeiras da demonstração permanecem reutilizados. [animated.md](animated.md) registra os tempos e fallback de movimento reduzido.
 

@@ -7,7 +7,9 @@ const connectScript = String.raw`
   const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket');
   history.replaceState(null, '', location.pathname);
   const status = document.getElementById('status'), start = document.getElementById('start');
+  const returnToApp = document.getElementById('return-to-app');
   let browserToken, widget, itemId, finishing = false;
+  let cancellation = 'idle';
   function message(text) { status.textContent = text; }
   async function post(path, data, authenticated) {
     const response = await fetch('/api/open-finance/connect-sessions/' + path, {
@@ -17,6 +19,28 @@ const connectScript = String.raw`
     });
     if (!response.ok) throw new Error('connection request failed');
     return response.json();
+  }
+  async function cancel() {
+    if (finishing || cancellation === 'pending' || cancellation === 'done') return;
+    cancellation = 'pending';
+    start.disabled = true;
+    message('Encerrando a tentativa…');
+    try {
+      const result = await post('cancel', {}, true);
+      cancellation = 'done';
+      start.hidden = true;
+      message(result.connected
+        ? 'Autorização já confirmada. Volte ao Katto para sincronizar suas contas.'
+        : 'Tentativa encerrada. Você pode abrir uma nova tentativa no Katto.');
+      returnToApp.focus();
+    } catch (_) {
+      cancellation = 'retry';
+      message('Não foi possível confirmar o cancelamento. Tente novamente ou volte ao Katto para verificar.');
+      start.textContent = 'Tentar cancelar novamente';
+      start.hidden = false;
+      start.disabled = false;
+      start.focus();
+    }
   }
   async function complete() {
     finishing = true;
@@ -51,6 +75,8 @@ const connectScript = String.raw`
     });
   }
   start.addEventListener('click', async () => {
+    if (cancellation === 'retry') { await cancel(); return; }
+    if (cancellation !== 'idle') return;
     if (itemId && browserToken) { await complete(); return; }
     start.disabled = true;
     message('Preparando a conexão…');
@@ -64,22 +90,22 @@ const connectScript = String.raw`
         connectToken: result.connectToken, includeSandbox: false, forceOauthInBrowser: true,
         language: 'pt', countries: ['BR'],
         onSuccess: async (data) => {
-          if (!data || !data.item || typeof data.item.id !== 'string') return;
+          if (cancellation !== 'idle' || !data || !data.item || typeof data.item.id !== 'string') return;
           widgetResponded = true;
           itemId = data.item.id; await complete();
         },
         onError: () => {
+          if (cancellation !== 'idle' || finishing) return;
           widgetResponded = true;
           message('A instituição não concluiu a conexão. Siga as orientações do Connect ou volte ao Katto.');
         },
         onClose: async () => {
-          if (finishing) return;
+          if (finishing || cancellation !== 'idle') return;
           widgetResponded = true;
-          try { await post('cancel', {}, true); } catch (_) {}
-          message('Conexão encerrada. Você pode abrir uma nova tentativa no Katto.');
-          start.hidden = true;
+          await cancel();
         },
         onLoadError: () => {
+          if (cancellation !== 'idle' || finishing) return;
           widgetResponded = true;
           message('Não foi possível abrir o Connect. Confira a internet e inicie uma nova conexão no Katto.');
         }
@@ -120,7 +146,7 @@ a{color:#04704E;text-underline-offset:4px}.small{font-size:13px;margin-top:var(-
 </style></head><body><main><div class="brand">Katto</div><h1>${oauthReturn ? 'Volte ao Katto' : 'Conecte seu banco'}</h1>
 <p>${oauthReturn ? 'O aplicativo verifica a autorização no servidor antes de mostrar suas contas.' : 'Você escolhe a instituição e autoriza o compartilhamento pelo Pluggy Connect. O Katto consulta suas contas e transações.'}</p>
 ${oauthReturn ? status : '<button id="start" type="button">Continuar para o banco</button>'}
-<a class="return" href="katto://open-finance/complete">Voltar ao Katto</a>
+<a class="return" id="return-to-app" href="katto://open-finance/complete">Voltar ao Katto</a>
 ${oauthReturn ? '' : status + '<p class="small">Se seus bancos estão no <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">Meu Pluggy</a>, selecione MeuPluggy na próxima etapa. A disponibilidade depende da sua conta Pluggy.</p>'}
 </main><script nonce="${nonce}">${script}</script></body></html>`;
   return new Response(html, { headers: {

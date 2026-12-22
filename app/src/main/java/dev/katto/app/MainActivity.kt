@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
         enableEdgeToEdge()
         financeReturn.receive(intent)
         setContent {
@@ -165,6 +168,7 @@ class MainActivity : ComponentActivity() {
     var ofxBusy by remember { mutableStateOf(false) }
     var ofxError by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf("") }
+    var dashboardBeforeEditing by remember { mutableStateOf<DashboardLayout?>(null) }
     var newCardSaved by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
     var selectedSubscription by remember { mutableStateOf<Recurring?>(null) }
@@ -339,6 +343,14 @@ class MainActivity : ComponentActivity() {
     var duplicateFeedback by remember { mutableStateOf<OpenFinanceStore.DuplicateUndo?>(null) }
     BackHandler(page !in tabs) { if (page != "Revisar OFX" || !busy) backFromPage() }
     val canvasColor = MaterialTheme.colorScheme.background
+    val activeTab = if (page in tabs) page else "Planejar"
+    val selectTab: (String) -> Unit = { tab ->
+        projectionFilter = null
+        spendingCategory = null
+        page = tab
+    }
+    val rail: @Composable () -> Unit = { KattoNavigationRail(tabs, activeTab, selectTab) }
+    KattoAdaptiveFrame(rail.takeUnless { page == "Revisar OFX" }) { usesRail ->
     Scaffold(
         containerColor = canvasColor,
         topBar={ TopAppBar(title={Text(when(page) {
@@ -354,7 +366,9 @@ class MainActivity : ComponentActivity() {
             }
             if (page != "Dados e privacidade") IconButton(onClick={page="Dados e privacidade"}, modifier = Modifier.kattoFocusRing(CircleShape)) { Icon(kattoIconVector("settings"),"Dados e privacidade") }
         }) },
-        bottomBar={ if (page != "Revisar OFX") KattoExpandableNavigation(tabs,if(page in tabs)page else "Planejar") { projectionFilter=null;spendingCategory=null;page=it } },
+        bottomBar = {
+            if (!usesRail && page != "Revisar OFX") KattoExpandableNavigation(tabs, activeTab, selectTab)
+        },
         floatingActionButton = {
             if (page in listOf("Resumo", "Extrato", "Agenda")) {
                 val interaction = remember { MutableInteractionSource() }
@@ -422,10 +436,18 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                "Resumo" -> Overview(combined,month,{projectionFilter=null;spendingCategory=null;page=it},{dialog="entry"},
-                    widgets=s.dashboard.order.filterNot { it in s.dashboard.hidden },onCustomize={dialog="dashboard"},
-                    onProjectionEntries={spendingCategory=null;projectionFilter=it;page="Extrato"},
-                    onCategoryEntries={projectionFilter=null;spendingCategory=it ?: ALL_SPENDING_CATEGORIES;page="Extrato"})
+                "Resumo" -> {
+                    val layout = if (dialog == "dashboard") dashboardBeforeEditing ?: s.dashboard else s.dashboard
+                    Overview(combined,month,{projectionFilter=null;spendingCategory=null;page=it},{dialog="entry"},
+                        widgets = layout.order,
+                        hiddenWidgets = layout.hidden,
+                        onCustomize = {
+                            dashboardBeforeEditing = s.dashboard
+                            dialog = "dashboard"
+                        },
+                        onProjectionEntries={spendingCategory=null;projectionFilter=it;page="Extrato"},
+                        onCategoryEntries={projectionFilter=null;spendingCategory=it ?: ALL_SPENDING_CATEGORIES;page="Extrato"})
+                }
                 "Extrato" -> Ledger(
                     combined, month, bankPhase,
                     bankSyncError ?: bankReadError ?: bankState?.bank?.partialSyncDetail(),
@@ -511,6 +533,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
     }
     CompositionLocalProvider(LocalFormOperation provides FormOperation(busy,formError)) {
     snapshot?.let { s ->

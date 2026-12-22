@@ -20,7 +20,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     env:
       PAGES_PROJECT: katto-preview
       PAGES_PUBLIC_URL: https://katto-preview.pages.dev
@@ -31,25 +31,29 @@ jobs:
         with:
           node-version: '24'
       - name: Preparar arquivos da prévia
+        timeout-minutes: 3
         run: |
           python3 preview/assets/fonts/fetch-fonts.py
           bash preview/build-pages.sh "$RUNNER_TEMP/katto-preview"
       - name: Instalar Chromium para testar a prévia
+        timeout-minutes: 6
         working-directory: preview
         run: |
           npx --yes pnpm@11.25.0 install --frozen-lockfile --ignore-scripts
           npx --yes pnpm@11.25.0 exec playwright install --with-deps --only-shell chromium
       - name: Testar layout e fluxos da prévia em claro e escuro
+        timeout-minutes: 4
         env:
           KATTO_PREVIEW_URL: http://127.0.0.1:8916/v7/index.html
         run: |
           python3 -m http.server 8916 --bind 127.0.0.1 --directory "$RUNNER_TEMP/katto-preview" &
           trap 'kill "$!"' EXIT
           curl --fail --silent --show-error --retry 5 --retry-connrefused "$KATTO_PREVIEW_URL" --output /dev/null
-          node preview/v7/typography-qa.cjs
-          node preview/v7/category-study-qa.cjs
+          python3 -B -m unittest discover -s preview -p 'test_pages_*.py'
+          npm --prefix preview test
       - name: Localizar último deploy validado
         id: previous
+        timeout-minutes: 2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
@@ -58,6 +62,7 @@ jobs:
         run: python3 preview/pages-deployment.py prepare
       - name: Publicar na Cloudflare Pages
         id: publish
+        timeout-minutes: 6
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
@@ -65,13 +70,14 @@ jobs:
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Configure CLOUDFLARE_ACCOUNT_ID nos secrets do GitHub Actions}"
           : "${CLOUDFLARE_API_TOKEN:?Configure CLOUDFLARE_PAGES_API_TOKEN nos secrets do GitHub Actions}"
-          npx --yes wrangler@4.162.0 pages deploy "$RUNNER_TEMP/katto-preview" \
+          timeout --kill-after=10s 5m npx --yes wrangler@4.162.0 pages deploy "$RUNNER_TEMP/katto-preview" \
             --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA" \
             --commit-message "$PAGES_RUN_LABEL"
       - name: Verificar prévia pública e arquivos do layout
         id: verify
-        run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RUNNER_TEMP/katto-preview"
+        run: timeout --kill-after=5s 90s bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RUNNER_TEMP/katto-preview"
       - name: Registrar deploy validado
+        timeout-minutes: 2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
@@ -79,21 +85,23 @@ jobs:
         run: python3 preview/pages-deployment.py record
       - name: Restaurar último deploy validado
         id: rollback
-        if: ${{ failure() && steps.publish.outcome == 'success' && steps.verify.outcome == 'failure' }}
+        if: ${{ failure() && steps.previous.outcome == 'success' && (steps.publish.outcome == 'failure' || steps.verify.outcome == 'failure') }}
+        timeout-minutes: 4
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           ROLLBACK_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
         run: python3 preview/pages-deployment.py restore
       - name: Verificar a prévia restaurada
         id: verify_restored
-        if: ${{ failure() && steps.rollback.outcome == 'success' }}
+        if: ${{ failure() && steps.rollback.outputs.restored == 'true' }}
         env:
           RESTORED_URL: ${{ steps.rollback.outputs.url }}
-        run: bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RESTORED_URL"
+        run: timeout --kill-after=5s 90s bash preview/verify-pages.sh "$PAGES_PUBLIC_URL" "$RESTORED_URL"
       - name: Alertar sobre o resultado do rollback
         id: rollback_alert
-        if: ${{ !cancelled() && (steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.rollback.outputs.restored == 'true' || steps.rollback.outcome == 'failure') }}
         env:
           ROLLBACK_OUTCOME: ${{ steps.rollback.outcome }}
           RESTORED_CHECK: ${{ steps.verify_restored.outcome }}

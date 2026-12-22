@@ -64,16 +64,18 @@ O layout responde a larguras de 320 a 1440 px. Controles usam HTML semântico, r
 
 ## Reproduzir a verificação do preview
 
-Abrir a prévia não exige Node nem instalação. Apenas para executar os testes automatizados, use Node.js compatível com Playwright 1.62.1 e pnpm:
+Para testar a v7, mantenha o servidor local acima aberto. Em outro terminal, a partir da raiz do projeto, execute:
 
 ```bash
 python3 preview/assets/fonts/fetch-fonts.py
 cd preview
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm exec playwright install chromium --only-shell
 pnpm test
 ```
 
-O script abre o arquivo local, testa navegação, edição, persistência, arraste, foco, valores negativos, temas e overflow em 320/390/768/1440 px. Relatórios e capturas vão para `../build/preview-qa`, ignorado pelo Git. `KATTO_QA_OUTPUT` permite outro destino; `KATTO_PLAYWRIGHT_MODULE` permite reutilizar uma instalação local da mesma versão do Playwright.
+O comando roda as mesmas suítes v7 do GitHub Actions para tipografia e fluxos em claro e escuro. O QA histórico continua disponível com `node qa.cjs` após preparar a fonte Satoshi.
+
+Da raiz do projeto, `python3 -B -m unittest discover -s preview -p 'test_pages_*.py'` simula o rollback sem Cloudflare, GitHub ou credenciais. No Actions, a verificação pública tem prazo de 90 segundos. Se ela falhar ou a publicação retornar um erro, a recuperação confere a versão ativa antes de restaurar a anterior. Se o estado da publicação continuar indefinido, a execução sinaliza o erro para conferência no Pages.
 
 Para conferir a ancoragem dos controles, sirva esta pasta com `python3 -m http.server 8916` e execute `node v7/layout-anchors-qa.cjs` em outro terminal. O teste usa Playwright e as dependências de `cloud/`, mede deslocamentos com e sem movimento reduzido e usa respostas sintéticas para login e conexão bancária. O limite é 1 px por eixo.

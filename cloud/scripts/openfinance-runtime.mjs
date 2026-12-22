@@ -189,6 +189,15 @@ async function smoke() {
     assert.deepEqual(listed.body.connections.map(connection => connection.id), [ITEM]);
     checks.ownedConnection = true;
 
+    const providerCallsBeforeCancellation = outbound.length;
+    const lateCancel = await call('/api/open-finance/connect-sessions/cancel', 'POST', boot.body.accessToken, {});
+    assert.equal(lateCancel.response.status, 200);
+    assert.deepEqual(lateCancel.body, { received: true, connected: true });
+    assert.equal(outbound.length, providerCallsBeforeCancellation);
+    const stillConnected = await call('/api/open-finance/connections', 'GET', pair.accessToken);
+    assert.deepEqual(stillConnected.body.connections.map(connection => connection.id), [ITEM]);
+    checks.lateCancellationPreservesConnection = true;
+
     // The explicit email mapping also preserves an administrative owner's existing Items.
     await db.prepare('INSERT INTO app_email_owners(client_id,email_hash,owner_id) VALUES (?,?,?)')
       .bind(CLIENT, hash(AUTH_EMAIL), OWNER).run();

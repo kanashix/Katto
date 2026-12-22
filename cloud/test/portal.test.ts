@@ -19,6 +19,8 @@ function inlineScript(html: string) {
 async function gateway(options: {
   ticket?: string;
   completeFailures?: number;
+  cancelFailures?: number;
+  cancelAlreadyConnected?: boolean;
   sdkFailure?: boolean;
   sdkStalls?: boolean;
   duringInit?: 'load-error' | 'success';
@@ -31,11 +33,13 @@ async function gateway(options: {
   const listeners = new Map<string, () => Promise<void>>();
   const status = { textContent: '' };
   const start = { textContent: 'Continuar para o banco', hidden: false, disabled: false,
+    focus: () => operations.push('start:focus'),
     addEventListener: (event: string, handler: () => Promise<void>) => listeners.set(event, handler) };
   const calls: Array<{ path: string; init: BrowserRequestInit; body: Record<string, unknown> }> = [];
   const sdkScripts: Array<Record<string, unknown>> = [];
   let widgetOptions: Record<string, any> | undefined;
   let failures = options.completeFailures ?? 0;
+  let cancelFailures = options.cancelFailures ?? 0;
   let destroyed = false;
   class SyntheticConnect {
     constructor(config: Record<string, any>) { widgetOptions = config; }
@@ -56,7 +60,12 @@ async function gateway(options: {
     location: { hash: options.ticket === undefined ? '#ticket=' + TICKET : options.ticket ? '#ticket=' + options.ticket : '', pathname: '/open-finance/connect' },
     history: { replaceState: (_state: unknown, _title: string, url: string) => { operations.push('history:clear'); assert.equal(url, '/open-finance/connect'); } },
     document: {
-      getElementById: (id: string) => { if (id === 'status') return status; if (id === 'start') return start; throw new Error('Unexpected DOM lookup.'); },
+      getElementById: (id: string) => {
+        if (id === 'status') return status;
+        if (id === 'start') return start;
+        if (id === 'return-to-app') return { focus: () => operations.push('return-to-app:focus') };
+        throw new Error('Unexpected DOM lookup.');
+      },
       createElement: (name: string) => {
         assert.equal(name, 'script');
         return { remove: () => operations.push('sdk:remove') };
@@ -78,7 +87,10 @@ async function gateway(options: {
         if (failures-- > 0) return Response.json({ error: 'synthetic failure' }, { status: 503 });
         return Response.json({ connected: true });
       }
-      if (path.endsWith('/cancel')) return Response.json({ received: true });
+      if (path.endsWith('/cancel')) {
+        if (cancelFailures-- > 0) return Response.json({ error: 'synthetic failure' }, { status: 503 });
+        return Response.json({ received: true, connected: options.cancelAlreadyConnected });
+      }
       throw new Error('Unexpected gateway request.');
     },
     AbortSignal,
@@ -179,6 +191,28 @@ test('closing the widget cancels only its browser session', async () => {
   assert(page.calls[1].path.endsWith('/cancel'));
   assert.deepEqual(page.calls[1].body, {});
   assert.equal(new Headers(page.calls[1].init.headers).get('Authorization'), 'Bearer ' + BROWSER_TOKEN);
+  assert.equal(page.start.hidden, true);
+  assert.match(page.status.textContent, /Tentativa encerrada/);
+  assert(page.operations.includes('return-to-app:focus'));
+});
+
+test('a failed cancellation can retry the same session without announcing completion early', async () => {
+  const page = await gateway({ cancelFailures: 1 });
+  await page.click();
+  await page.widget().onClose();
+  assert.match(page.status.textContent, /Não foi possível confirmar o cancelamento/);
+  assert.equal(page.start.textContent, 'Tentar cancelar novamente');
+  assert(page.operations.includes('start:focus'));
+  assert.equal(await page.click(), true);
+  assert.deepEqual(page.calls.map(call => call.path.split('/').at(-1)), ['bootstrap', 'cancel', 'cancel']);
+  assert.match(page.status.textContent, /Tentativa encerrada/);
+});
+
+test('closing after server completion preserves the confirmed authorization message', async () => {
+  const page = await gateway({ cancelAlreadyConnected: true });
+  await page.click();
+  await page.widget().onClose();
+  assert.match(page.status.textContent, /Autorização já confirmada/);
   assert.equal(page.start.hidden, true);
 });
 

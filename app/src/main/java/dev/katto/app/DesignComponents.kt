@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -34,8 +35,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -404,8 +407,15 @@ private fun CardCoverArt(texture: CardTexture, ink: Color) {
 
 @Composable
 fun CumulativeSpending(s: Snapshot, month: YearMonth) {
-    val expenses = s.entries.filter { it.kind == "expense" && (it.bankAccountId.isEmpty() || it.bankCurrency=="BRL" && it.bankStatus=="POSTED" && it.bankManualEntryId.isEmpty()) && inMonth(it, month) }
-    val daily = (1..month.lengthOfMonth()).map { day -> expenses.filter { LocalDate.parse(it.date).dayOfMonth <= day }.sumOf { it.amount } }
+    val daily = remember(s.entries, month) {
+        val expenses = s.entries.asSequence()
+            .filter { it.kind == "expense" && (it.bankAccountId.isEmpty() ||
+                it.bankCurrency == "BRL" && it.bankStatus == "POSTED" && it.bankManualEntryId.isEmpty()) }
+            .map { LocalDate.parse(it.date) to it.amount }
+            .filter { (date, _) -> YearMonth.from(date) == month }
+            .toList()
+        (1..month.lengthOfMonth()).map { day -> expenses.sumOf { (date, amount) -> if (date.dayOfMonth <= day) amount else 0L } }
+    }
     val total = daily.lastOrNull() ?: 0L
     val primary = MaterialTheme.colorScheme.onSurface
     val chartFill = MaterialTheme.colorScheme.surfaceVariant
@@ -489,13 +499,21 @@ fun dashboardWidgetName(id: String) = when (id) {
 }
 
 @Composable
-fun DragHandle(label: String, icon: ImageVector = kattoIconVector("grip"), onMove: (Int) -> Unit) {
+fun DragHandle(
+    label: String,
+    icon: ImageVector = kattoIconVector("grip"),
+    enabled: Boolean = true,
+    onMove: (Int) -> Unit,
+) {
     val density = LocalDensity.current
     val threshold = with(density) { 48.dp.toPx() }
     var movement by remember { mutableFloatStateOf(0f) }
     Box(
-        Modifier.size(Space.xxl).semantics { contentDescription = "Segure e arraste para mover $label. As setas também alteram a ordem." }
-            .pointerInput(label, threshold) {
+        Modifier.size(Space.xxl).semantics {
+            if (enabled) contentDescription = "Segure e arraste para mover $label. As setas também alteram a ordem."
+        }
+            .pointerInput(label, threshold, enabled) {
+                if (!enabled) return@pointerInput
                 detectDragGesturesAfterLongPress(onDragStart = { movement = 0f }, onDragCancel = { movement = 0f }, onDragEnd = { movement = 0f }) { change, amount ->
                     change.consume()
                     movement += amount.y
@@ -509,21 +527,30 @@ fun DragHandle(label: String, icon: ImageVector = kattoIconVector("grip"), onMov
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardEditor(order: List<String>, hidden: Set<String>, onMove: (String, Int) -> Unit, onToggle: (String) -> Unit, onClose: () -> Unit) {
+    val busy = LocalFormOperation.current.busy
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     KattoDialogMotionOwner()
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Space.lg).padding(bottom = Space.huge), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         Text("Seu resumo, do seu jeito", style = MaterialTheme.typography.headlineSmall)
-        Text("Escolha o que aparece e altere a ordem. O saldo continua sempre visível.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text("Escolha o que aparece e altere a ordem. O cartão de saldo fica no topo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.padding(top = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text("Salvando o resumo…", style = MaterialTheme.typography.bodySmall,
+                    modifier = if (busy) Modifier else Modifier.alpha(0f).clearAndSetSemantics {})
+            }
+        }
         order.forEachIndexed { index, id ->
             KattoPanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(id !in hidden, { onToggle(id) }, modifier = Modifier.kattoFocusRing())
+                    Checkbox(id !in hidden, { onToggle(id) },
+                        modifier = Modifier.kattoFocusRing().semantics { contentDescription = dashboardWidgetName(id) },
+                        enabled = !busy)
                     Text(dashboardWidgetName(id), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    DragHandle(dashboardWidgetName(id)) { onMove(id, it) }
+                    DragHandle(dashboardWidgetName(id), enabled = !busy) { onMove(id, it) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    KattoTextButton(onClick = { onMove(id, -1) }, enabled = index > 0) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
-                    KattoTextButton(onClick = { onMove(id, 1) }, enabled = index < order.lastIndex) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
+                    KattoTextButton(onClick = { onMove(id, -1) }, enabled = !busy && index > 0) { Icon(kattoIconVector("arrow-up"), null); Spacer(Modifier.width(Space.sm)); Text("Subir") }
+                    KattoTextButton(onClick = { onMove(id, 1) }, enabled = !busy && index < order.lastIndex) { Icon(kattoIconVector("arrow-down"), null); Spacer(Modifier.width(Space.sm)); Text("Descer") }
                 }
             }
         }

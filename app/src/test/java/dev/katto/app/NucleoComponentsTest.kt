@@ -11,9 +11,11 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.BroadcastFrameClock
@@ -27,6 +29,8 @@ import androidx.compose.runtime.snapshots.Snapshot as ComposeSnapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -83,6 +87,44 @@ class NucleoComponentsTest {
     )
 
     @Test fun categoryLegendOpensMatchingMonthAndFilterInBothModes() = checkCategoryFilter()
+
+    @Test fun dashboardEditorMakesSavingVisibleAndReenablesControlsInBothModes() {
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            val busy = mutableStateOf(false)
+            var changes = 0
+            withScreen(mode, "personalizar-resumo", controlledFrames = true, content = {
+                Text("Resumo")
+                CompositionLocalProvider(LocalFormOperation provides FormOperation(busy.value)) {
+                    DashboardEditor(listOf("accounts", "categories"), emptySet(), { _, _ -> changes++ },
+                        { changes++; busy.value = true }, {})
+                }
+            }) {
+                val sheet = appearanceSheet()
+                fun checkbox() = sheet.nodes().first {
+                    it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Checkbox
+                }
+                fun checkboxOffset() = checkbox().boundsInRoot.top -
+                    sheet.nodes().first { "Seu resumo, do seu jeito" in it.labels() }.boundsInRoot.top
+                sheet.readPixels()
+                val initialOffset = checkboxOffset()
+                capture(sheet, mode, "personalizar-resumo")
+                assertTrue(requireNotNull(checkbox().config[SemanticsActions.OnClick].action).invoke())
+                appearanceSheet()
+                assertEquals(1, changes)
+                assertTrue(checkbox().config.contains(SemanticsProperties.Disabled))
+                assertTrue(sheet.nodes().filter { it.labels().any { label -> label == "Subir" || label == "Descer" } }
+                    .all { it.config.contains(SemanticsProperties.Disabled) })
+                assertTrue(sheet.nodes().any { "Salvando o resumo…" in it.labels() })
+                assertEquals(initialOffset, checkboxOffset(), 1f)
+                capture(sheet, mode, "personalizar-salvando")
+                busy.value = false
+                appearanceSheet()
+                assertFalse(checkbox().config.contains(SemanticsProperties.Disabled))
+                assertTrue(requireNotNull(checkbox().config[SemanticsActions.OnClick].action).invoke())
+                assertEquals(2, changes)
+            }
+        }
+    }
 
     @Test fun goalsPillTracksIntermediatePagerPositionInBothModes() {
         for ((isReduced, mode) in listOf(false, true).flatMap { scale ->
@@ -492,6 +534,205 @@ class NucleoComponentsTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w360dp-h820dp-mdpi")
+    fun hidingBalanceDrawsOnlyTheMaskInTheFirstFrame() {
+        val context = RuntimeEnvironment.getApplication()
+        val amount = money(12_345)
+        val demo = snapshot.copy(entries = listOf(income.copy(amount = 12_345)), bankBalance = null)
+        val previous = ThemeSettings.balancesHidden(context)
+        try {
+            for (motionOff in listOf(false, true)) {
+                reducedMotion = motionOff
+                for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                    ThemeSettings.saveBalancesHidden(context, false)
+                    withScreen(mode, "saldo-privacidade-360", controlledFrames = true, width = 360, content = {
+                        Overview(demo, month, {}, {}, widgets = emptyList())
+                    }) { root ->
+                        assertEquals(360, root.width)
+                        val bounds = root.nodes().first { amount in it.labels() }.boundsInRoot
+                        val visible = root.balancePixels(bounds)
+                        capture(root, mode, "saldo-12345-visivel")
+
+                        root.press("Ocultar saldos")
+                        advanceFrames(1)
+                        assertTrue(root.nodes().any { "Saldo oculto" in it.labels() })
+                        assertFalse(root.nodes().any { amount in it.labels() })
+                        val firstFrame = root.balancePixels(bounds)
+                        capture(root, mode, "saldo-12345-oculto-primeiro-quadro")
+
+                        settle(root, width = 360)
+                        assertFalse(visible.contentEquals(firstFrame))
+                        assertTrue("The first hidden frame must match the settled mask at $mode, reduced=$motionOff",
+                            firstFrame.contentEquals(root.balancePixels(bounds)))
+
+                        root.press("Mostrar saldos")
+                        advanceFrames(1)
+                        root.press("Ocultar saldos")
+                        advanceFrames(1)
+                        assertTrue("Hiding again must cancel the reveal", firstFrame.contentEquals(root.balancePixels(bounds)))
+                    }
+                }
+            }
+        } finally {
+            ThemeSettings.saveBalancesHidden(context, previous)
+        }
+    }
+
+    @Test
+    fun dashboardWidgetsAnimateTheirVisibilityAndCanReverseWhileMoving() {
+        for (motionOff in listOf(false, true)) {
+            reducedMotion = motionOff
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                val hideAccounts = mutableStateOf(false)
+                withScreen(mode, "widgets-do-resumo", controlledFrames = true, content = {
+                    Overview(snapshot, month, {}, {},
+                        widgets = listOf("accounts", "upcoming"),
+                        hiddenWidgets = if (hideAccounts.value) setOf("accounts") else emptySet())
+                }) { root ->
+                    fun nextWidgetTop() = root.nodes().first { "Próximos compromissos" in it.labels() }.boundsInRoot.top
+
+                    val expanded = nextWidgetTop()
+                    capture(root, mode, "widget-visivel")
+                    hideAccounts.value = true
+                    val exitFrames = List(8) {
+                        advanceFrames(1)
+                        root.layoutForCapture()
+                        root.readPixels()
+                        nextWidgetTop()
+                    }
+                    capture(root, mode, "widget-saida")
+                    settle(root)
+                    val collapsed = nextWidgetTop()
+                    assertTrue("Collapsed position $collapsed must be above $expanded. Exit: $exitFrames", collapsed < expanded)
+                    if (motionOff) assertEquals(collapsed, exitFrames.last())
+                    else assertTrue("Exit $expanded → $collapsed: $exitFrames", exitFrames.any { it > collapsed && it < expanded })
+                    assertFalse(root.nodes().any { "Seu dinheiro" in it.labels() })
+                    capture(root, mode, "widget-oculto")
+
+                    hideAccounts.value = false
+                    val enterFrames = List(8) {
+                        advanceFrames(1)
+                        root.layoutForCapture()
+                        root.readPixels()
+                        nextWidgetTop().also { top ->
+                            if (top > collapsed && top < expanded) capture(root, mode, "widget-entrada")
+                        }
+                    }
+                    if (motionOff) assertEquals(expanded, enterFrames.last())
+                    else assertTrue("Enter $collapsed → $expanded: $enterFrames", enterFrames.any { it > collapsed && it < expanded })
+                    hideAccounts.value = true
+                    advanceFrames(3)
+                    hideAccounts.value = false
+                    settle(root)
+                    root.readPixels()
+                    assertEquals(expanded, nextWidgetTop())
+                    assertEquals(1, root.nodes().count { "Seu dinheiro" in it.labels() })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun overviewAdaptsToCompactWindowsLargeTextAndLandscapeNavigation() {
+        val tabs = listOf("Resumo", "Extrato", "Agenda", "Planejar")
+        for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            for ((width, height) in listOf(320 to 820, 840 to 400, 1000 to 820)) {
+                val largeText = width == 320
+                val selected = mutableStateOf("Resumo")
+                val select: (String) -> Unit = { selected.value = it }
+                withScreen(mode, "resumo-adaptavel", controlledFrames = true, width = width, height = height, content = {
+                    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (largeText) 1.5f else 1f)) {
+                        KattoAdaptiveFrame(rail = { KattoNavigationRail(tabs, selected.value, select) }) { rail ->
+                            Scaffold(bottomBar = {
+                                if (!rail) KattoExpandableNavigation(tabs, selected.value, select)
+                            }) { padding ->
+                                Box(Modifier.padding(padding)) {
+                                    Overview(snapshot, month, {}, {}, widgets = emptyList())
+                                }
+                            }
+                        }
+                    }
+                }) { root ->
+                    val nav = root.nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) != null }.toList()
+                    assertEquals(4, nav.size)
+                    assertTrue(nav.all { it.touchBoundsInRoot.width >= 48 && it.touchBoundsInRoot.height >= 48 })
+                    val heading = root.nodes().first { "Seu resumo" in it.labels() }.boundsInRoot
+                    fun actionBounds(label: String) =
+                        root.nodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }.boundsInRoot
+                    val projection = actionBounds("Como foi calculado o saldo previsto?")
+                    val bank = actionBounds("Contas conectadas")
+                    if (largeText) {
+                        val customize = root.nodes().first { "Personalizar" in it.labels() }.boundsInRoot
+                        assertTrue(customize.top >= heading.bottom - 1f)
+                        assertEquals(projection.left, bank.left)
+                        assertTrue(bank.top >= projection.bottom)
+                    } else {
+                        assertEquals(projection.top, bank.top)
+                        assertTrue(heading.left >= (width - 720) / 2)
+                    }
+                    if (height < 480) {
+                        assertTrue(nav.all { it.boundsInRoot.right <= heading.left })
+                        assertTrue(tabs.all { tab ->
+                            root.nodes().any { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == tab } }
+                        })
+                    } else assertTrue(nav.all { it.boundsInRoot.top >= height - 100 })
+                    capture(root, mode, "resumo-adaptavel-${width}x$height")
+                    assertTrue(requireNotNull(nav[2].config[SemanticsActions.OnClick].action).invoke())
+                    assertEquals("Agenda", selected.value)
+                    settle(root, width, height)
+                    root.readPixels()
+                    val updated = root.nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) != null }.toList()
+                    assertEquals(true, updated[2].config[SemanticsProperties.Selected])
+                }
+            }
+        }
+    }
+
+    @Test
+    fun compactLedgerRowPlacesTheAmountBelowTheTitle() {
+        val title = "Compra de supermercado para a semana"
+        val entry = home.copy(title = title, amount = 123_456_789)
+        withScreen(ThemeMode.DARK, "extrato-compacto", width = 320, content = {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                KattoAdaptiveFrame { EntryRow(entry, snapshot) {} }
+            }
+        }) { root ->
+            capture(root, ThemeMode.DARK, "extrato-compacto-320")
+            val labels = root.nodes().flatMap { it.labels() }.toSet()
+            assertTrue(title in labels)
+            assertTrue("−${money(entry.amount)}" in labels)
+            val colors = paletteScheme(ThemePalette.ORIGINAL, dark = true)
+            val pixels = root.readPixels()
+            // ListItem exposes the same semantic bounds for each merged label. Compare the rendered lines.
+            fun textRows(color: Int) = (0 until root.height).filter { y ->
+                (root.width / 4 until root.width).any { x -> pixels[y * root.width + x] == color }
+            }
+            val titleRows = textRows(colors.onSurface.toArgb())
+            val supportingRows = textRows(colors.onSurfaceVariant.toArgb())
+            assertTrue("The amount and details must start below the title", supportingRows.first() > titleRows.last())
+        }
+    }
+
+    @Test
+    fun monthlyChartPreservesItsDateAndBankFilters() {
+        val bank = home.copy(id = "posted", amount = 1_600, bankAccountId = "checking",
+            bankCurrency = "BRL", bankStatus = "POSTED")
+        val entries = listOf(
+            home.copy(amount = 2_300),
+            bank,
+            bank.copy(id = "pending", amount = 7_000, bankStatus = "PENDING"),
+            bank.copy(id = "linked", amount = 8_000, bankManualEntryId = home.id),
+            bank.copy(id = "foreign", amount = 9_000, bankCurrency = "USD"),
+            home.copy(id = "previous-month", amount = 5_000, date = month.atDay(1).minusDays(1).toString()),
+        )
+        withScreen(ThemeMode.LIGHT, "gastos-mensais-filtrados", content = {
+            CumulativeSpending(snapshot.copy(entries = entries), month)
+        }) { root ->
+            assertTrue(root.nodes().any { money(3_900) in it.labels() })
+        }
+    }
+
     @Test fun projectedBalanceDisplaysAChevronInBothThemes() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             withScreen(mode, "saldo-previsto", content = {
@@ -782,6 +1023,8 @@ class NucleoComponentsTest {
     private fun withScreen(
         mode: ThemeMode, name: String, palette: ThemePalette = ThemePalette.ORIGINAL,
         controlledFrames: Boolean = false,
+        width: Int = 390,
+        height: Int = 820,
         content: @Composable () -> Unit, inspect: ((View) -> Unit)? = null,
     ) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -811,7 +1054,7 @@ class NucleoComponentsTest {
                 }
             }
             val root = activity.window.decorView
-            settle(root)
+            settle(root, width, height)
             assertEquals(scale, effectiveScale)
             assertTrue("$name / $mode", root.nodes().any { it.labels().isNotEmpty() })
             if (inspect == null) capture(root, mode, name) else inspect(root)
@@ -835,13 +1078,33 @@ class NucleoComponentsTest {
         }
     }
 
-    private fun settle(root: View) {
+    private fun settle(root: View, width: Int = 390, height: Int = 820) {
         repeat(4) {
-            root.measure(View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(820, View.MeasureSpec.EXACTLY))
-            root.layout(0, 0, 390, 820)
+            root.layoutForCapture(width, height)
             if (testClock == null) shadowOf(Looper.getMainLooper()).idleFor(120, TimeUnit.MILLISECONDS)
             else advanceFrames(8)
+        }
+    }
+
+    private fun View.layoutForCapture(width: Int = 390, height: Int = 820) {
+        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        layout(0, 0, width, height)
+    }
+
+    private fun View.balancePixels(bounds: androidx.compose.ui.geometry.Rect): IntArray {
+        val left = bounds.left.toInt()
+        val top = bounds.top.toInt()
+        val sampleWidth = bounds.right.toInt() - left
+        val sampleHeight = bounds.bottom.toInt() - top
+        val pixels = IntArray(sampleWidth * sampleHeight)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            draw(Canvas(bitmap))
+            bitmap.getPixels(pixels, 0, sampleWidth, left, top, sampleWidth, sampleHeight)
+            return pixels
+        } finally {
+            bitmap.recycle()
         }
     }
 

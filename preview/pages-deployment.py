@@ -68,9 +68,9 @@ def prepare():
 
 
 def owned_by_run(deployment):
-    metadata = deployment["deployment_trigger"]["metadata"]
-    return (metadata["commit_hash"] == os.environ["GITHUB_SHA"]
-            and metadata["commit_message"] == os.environ["PAGES_RUN_LABEL"])
+    metadata = ((deployment or {}).get("deployment_trigger") or {}).get("metadata") or {}
+    return (metadata.get("commit_hash") == os.environ["GITHUB_SHA"]
+            and metadata.get("commit_message") == os.environ["PAGES_RUN_LABEL"])
 
 
 def record():
@@ -97,16 +97,35 @@ def record():
 
 def restore():
     target = get_target(os.environ["ROLLBACK_DEPLOYMENT"])
-    active = pages()["canonical_deployment"]
-    if active["id"] != target["id"]:
-        if not owned_by_run(active):
+    ambiguous_publish = os.environ["PUBLISH_OUTCOME"] == "failure"
+    for attempt in range(6):
+        project = pages()
+        active = project["canonical_deployment"]
+        if owned_by_run(active) and active["id"] != target["id"]:
+            break
+        if active["id"] != target["id"]:
             raise RuntimeError("Outro deploy está ativo. Rollback interrompido para preservá-lo.")
+        if not ambiguous_publish:
+            print("O deploy validado já está ativo.")
+            break
+        latest = project.get("latest_deployment")
+        stage = ((latest or {}).get("latest_stage") or {}).get("status")
+        if owned_by_run(latest) and stage in {"failure", "canceled"}:
+            print("A publicação falhou antes de ficar ativa. O deploy anterior foi preservado.")
+            return
+        if attempt < 5:
+            time.sleep(5)
+    else:
+        raise RuntimeError("A publicação não pôde ser confirmada. O deploy anterior ainda está ativo; confira o estado no Cloudflare Pages.")
+
+    if active["id"] != target["id"]:
         pages(f"/deployments/{target['id']}/rollback", {})
 
     for attempt in range(6):
         if pages()["canonical_deployment"]["id"] == target["id"]:
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                 print(f"url={target['url']}", file=output)
+                print("restored=true", file=output)
             print(f"Deploy validado restaurado: {target['id']}")
             return
         if attempt < 5:

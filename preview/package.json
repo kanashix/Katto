@@ -2,6 +2,6 @@
   "name": "katto-design-preview",
   "version": "0.3.0",
   "private": true,
-  "scripts": { "test": "node qa.cjs" },
+  "scripts": { "test": "node v7/typography-qa.cjs && node v7/category-study-qa.cjs" },
   "devDependencies": { "playwright": "1.62.1" }
 }

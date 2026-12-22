@@ -2,11 +2,11 @@
 
 Aplicativo Android de finanças pessoais em reais. Funciona com banco local e sem anúncios. O uso manual dispensa cadastro; Open Finance exige entrada com Google ou e-mail e senha, além do consentimento bancário. Criado a partir dos requisitos de 13/11/2026; a revisão visual atual usa a paleta e os exemplos enviados pelo usuário.
 
-## APK Android atual — 0.48.6
+## APK Android atual — 0.48.7
 
-[Baixar APK](downloads/Katto-0.48.6.apk) · [Google Drive](https://drive.google.com/file/d/1HpNhACbFj9wy5ZB_IOPznR0AupIL7to0/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
+[Baixar APK](downloads/Katto-0.48.7.apk) · [Google Drive](https://drive.google.com/file/d/1LLazibzsmtrGl7t_11CVS9DB-ZKYDyBv/view?usp=drivesdk) · [Versões e integridade](downloads/README.md).
 
-No Resumo, toque em uma categoria da legenda para abrir o Extrato filtrado no mesmo mês. Em **Planejar → Categorias**, revise e edite as regras de categorização. Em **Assinaturas**, consulte as próximas cobranças com data e forma de pagamento. [Auditoria de design](docs/design/auditoria-categorias-2026-12-06.md).
+No Resumo, toque em uma barra de categoria para abrir o Extrato filtrado no mesmo mês. Em **Planejar → Categorias**, revise e edite as regras de categorização. Em **Assinaturas**, consulte as próximas cobranças com data e forma de pagamento. [Auditoria de design](docs/design/auditoria-categorias-2026-12-06.md).
 
 No Android, os ícones Solar Linear e os logos coloridos do Extrato ficam centralizados na altura de cada lançamento. O cadastro de cartão mantém as ações ao alcance quando o teclado abre. Os formulários destacam a seleção com preenchimento e marca.
 
@@ -36,7 +36,7 @@ Em **Configurações → Aparência**, escolha Original, Brasa, Maré ou Musgo. 
 
 | Módulo | Comportamento implementado |
 | --- | --- |
-| Resumo | Saldo manual realizado, saldo projetado e saldo bancário em um cartão separado no topo, evolução dos gastos, barras do mês e anel por categoria; ordem e visibilidade dos blocos personalizáveis. |
+| Resumo | Saldo manual realizado, saldo projetado e saldo bancário no bloco principal. Evolução dos gastos, barras do mês e barras horizontais por categoria. Toque em uma categoria para abrir o Extrato filtrado no mesmo mês. Ordem e visibilidade dos blocos personalizáveis. |
 | Extrato | Lançamentos agrupados por data, busca e filtros, status bancário compacto e revisão de categorias. |
 | Agenda | Calendário mensal navegável com seleção de dia e compromissos. |
 | Avisos | WorkManager diário com janela flexível; contas atrasadas ou nos próximos três dias; permissão contextual Android 13+. Ativar/desativar em Dados e privacidade. |

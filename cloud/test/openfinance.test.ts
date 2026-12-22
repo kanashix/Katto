@@ -554,8 +554,21 @@ test('a cancelled browser attempt cannot be revived by a later Item observation'
   const cancelled = await f.handle('/api/open-finance/connect-sessions/cancel', 'POST', active.accessToken, {});
   assert(cancelled.ok);
   assert.equal(f.row('SELECT state FROM app_connect_sessions WHERE id=?', active.id)?.state, 'cancelled');
+  const retry = await f.handle('/api/open-finance/connect-sessions/cancel', 'POST', active.accessToken, {});
+  assert.deepEqual(await retry.json(), { received: true });
   await f.api.observeItem(f.item(ITEM_A, active.providerUserId));
   assert.equal(f.rows('SELECT id FROM app_connections').length, 0);
+});
+
+test('late cancellation reports an existing completion without changing its Item', async (t) => {
+  const f = fixture(t);
+  const connected = await f.connection((await f.device(OWNER_A)).accessToken);
+  const before = f.rows('SELECT * FROM app_connections');
+  f.provider.calls.length = 0;
+  const result = await f.handle('/api/open-finance/connect-sessions/cancel', 'POST', connected.accessToken, {});
+  assert.deepEqual(await result.json(), { received: true, connected: true });
+  assert.deepEqual(f.rows('SELECT * FROM app_connections'), before);
+  assert.equal(f.provider.calls.length, 0);
 });
 
 test('cancellation while provider verification is in-flight prevents a late connection attachment', { timeout: 3_000 }, async (t) => {

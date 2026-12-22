@@ -1,8 +1,17 @@
 # Changelog
 
-## Em desenvolvimento
+## 0.48.7 — Revisão do Resumo e da publicação
+
+- O gráfico de gastos por categoria usa barras horizontais e abre o Extrato filtrado no mesmo mês.
+- O editor do Resumo sinaliza a gravação e desabilita os controles até concluir. Em tela estreita ou com texto ampliado, Personalizar fica abaixo do título.
+- O portal do Open Finance indica falha de cancelamento e permite repetir a tentativa. Uma autorização já concluída mantém a conexão.
+- A prévia limita a verificação pública a 90 segundos e confere a versão ativa antes de restaurar. O teste padrão cobre a v7 em claro e escuro.
+- O guia visual descreve os temas, a fonte Figtree e os componentes atuais. A arte do Google One usa o vetor, sem o PNG antigo.
 
 - A navegação por teclado da prévia pode ir direto ao conteúdo.
+- No Android, ocultar os saldos no Resumo coloca a máscara no primeiro quadro. No Android 13 ou posterior, Recentes usa uma miniatura sem o conteúdo financeiro.
+- Os blocos personalizáveis do Resumo animam a entrada e a saída ao mostrar ou ocultar um bloco.
+- No Android, o conteúdo se adapta à largura útil da janela, a navegação vai para a lateral em janelas largas e baixas e os valores ganham mais espaço em telas compactas ou com texto ampliado.
 
 ## 0.48.6 — Ajustes do Núcleo no Android
 
